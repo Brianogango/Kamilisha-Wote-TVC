@@ -1,0 +1,135 @@
+/* Kamilisha Wote: shared site styles */
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:#FFF8EC}
+img{max-width:100%}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #F4B400;outline-offset:2px}
+.kw-menu{cursor:pointer}
+.kw-mnav{display:none;position:absolute;left:24px;right:24px;top:100px;background:#FFFFFF;border-radius:20px;box-shadow:0 20px 48px rgba(36,23,14,.25);padding:8px;flex-direction:column;z-index:30}
+.kw-mnav.open{display:flex}
+.kw-mnav a{padding:14px 16px;border-radius:12px;font:600 16px Poppins,sans-serif;color:#24170E;text-decoration:none}
+.kw-mnav a:hover{background:#FFF8EC}
+.kw-mnav .kw-mcta{margin-top:6px;text-align:center;background:#F4B400;color:#24170E}
+.kw-wa{position:fixed;right:20px;bottom:20px;z-index:40;width:60px;height:60px;border-radius:50%;background:#1F6B3A;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 28px rgba(0,0,0,.28)}
+.kw-wa:hover{background:#185730}
+@media (min-width:901px){.kw-mnav{display:none!important}}
+@media (max-width:900px){
+  [style*="position:absolute;right:48px"]{display:none!important}
+}
+@media (max-width:640px){
+  [style*="max-width:1200px"]{padding-left:20px!important;padding-right:20px!important}
+  .kw-top{padding-left:12px!important;padding-right:12px!important}
+  .kw-mnav{left:12px;right:12px}
+  .kw-bar{padding-left:12px!important}
+  .kw-bar img{height:46px!important}
+  .kw-bar a span span:first-child{font-size:16px!important}
+  .kw-nav a[href="apply.html"]{padding:10px 16px!important;font-size:14px!important}
+  h1{font-size:36px!important;line-height:1.12!important}
+  h2{font-size:28px!important;line-height:1.2!important}
+  [style*="padding:48px 56px"]{padding:32px 24px!important}
+  [style*="padding:40px"]{padding:26px 22px!important}
+  [style*="padding:36px 40px"]{padding:26px 22px!important}
+  [style*="padding-top:96px"]{padding-top:64px!important}
+  [style*="padding-bottom:96px"]{padding-bottom:64px!important}
+  [style*="min-height:720px"]{min-height:0!important}
+  .kw-wa{width:54px;height:54px;right:14px;bottom:14px}
+}
+
+/* ---------- Motion ---------- */
+@keyframes kwRise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes kwFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes kwBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes kwZoom{from{transform:scale(1)}to{transform:scale(1.06)}}
+@keyframes kwPulse{0%{box-shadow:0 0 0 0 rgba(31,107,58,.55),0 12px 28px rgba(0,0,0,.28)}70%{box-shadow:0 0 0 18px rgba(31,107,58,0),0 12px 28px rgba(0,0,0,.28)}100%{box-shadow:0 0 0 0 rgba(31,107,58,0),0 12px 28px rgba(0,0,0,.28)}}
+@keyframes kwSpin{to{transform:rotate(360deg)}}
+@keyframes kwGlow{0%,100%{opacity:.55}50%{opacity:1}}
+body{animation:kwFadeIn .5s ease both}
+.kw-hero-in>*{animation:kwRise .8s cubic-bezier(.2,.7,.2,1) both}
+.kw-hero-in>*:nth-child(2){animation-delay:.12s}.kw-hero-in>*:nth-child(3){animation-delay:.24s}.kw-hero-in>*:nth-child(4){animation-delay:.36s}.kw-hero-in>*:nth-child(5){animation-delay:.48s}.kw-hero-in>*:nth-child(6){animation-delay:.6s}
+.kw-float{animation:kwRise .9s .5s cubic-bezier(.2,.7,.2,1) both,kwBob 5s 1.4s ease-in-out infinite}
+.kw-float+.kw-float{animation-delay:.8s,2.4s}
+.kw-ken{animation:kwZoom 14s ease-in-out infinite alternate}
+section svg circle[fill="#F4B400"]{animation:kwGlow 6s ease-in-out infinite}
+/* hover life */
+a,button{transition:transform .2s ease,box-shadow .2s ease,background-color .2s ease,color .2s ease}
+a[style*="border-radius:999px"]:hover,button[style*="border-radius:999px"]:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(36,23,14,.22)}
+a[style*="border-radius:999px"]:active,button[style*="border-radius:999px"]:active{transform:translateY(0)}
+.kw-nav .kw-l{position:relative}
+.kw-nav .kw-l::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;background:#F4B400;transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
+.kw-nav .kw-l:hover::after{transform:scaleX(1)}
+.kw-lift{transition:transform .25s ease,box-shadow .25s ease}
+.kw-lift:hover{transform:translateY(-6px);box-shadow:0 20px 40px rgba(36,23,14,.14)}
+.kw-lift img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.kw-lift:hover img{transform:scale(1.06)}
+.kw-lift:hover svg[viewBox="0 0 24 24"]:last-child{transform:translateX(4px)}
+.kw-lift svg{transition:transform .25s ease}
+.kw-rv.kw-rv{opacity:0;transform:translateY(28px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+.kw-rv.kw-rv.kw-in{opacity:1;transform:none}
+details summary{transition:color .2s}details summary:hover{color:#6B3A1E}
+details[open]>*:not(summary){animation:kwRise .4s ease both}
+.kw-mnav.open{animation:kwRise .25s ease both}
+.kw-step:not([hidden]){animation:kwRise .45s ease both}
+
+/* ---------- Buttons ---------- */
+a[style*="border-radius:999px"],button[style*="border-radius:999px"],.kw-chip{position:relative;overflow:hidden;isolation:isolate}
+a[style*="border-radius:999px"]::before,button[style*="border-radius:999px"]::before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);z-index:-1;pointer-events:none}
+a[style*="border-radius:999px"]:hover::before,button[style*="border-radius:999px"]:hover::before{animation:kwShine .7s ease}
+@keyframes kwShine{to{left:120%}}
+.kw-ripple{position:absolute;border-radius:50%;transform:scale(0);background:rgba(255,255,255,.5);pointer-events:none;animation:kwRipple .6s ease-out forwards;z-index:-1}
+@keyframes kwRipple{to{transform:scale(4);opacity:0}}
+a[style*="border-radius:999px"] svg,button svg{transition:transform .25s ease}
+a[style*="border-radius:999px"]:hover svg{transform:translateX(3px)}
+.kw-chip:hover{transform:translateY(-2px)}
+.kw-chip[aria-selected="true"]{animation:kwPop .3s ease}
+@keyframes kwPop{50%{transform:scale(1.08)}}
+/* ---------- Menu ---------- */
+.kw-nav .kw-l{transition:color .2s ease,transform .2s ease}
+.kw-nav .kw-l:hover{color:#6B3A1E!important;transform:translateY(-1px)}
+.kw-bars{position:relative;width:20px;height:14px;display:block}
+.kw-bars i{position:absolute;left:0;width:20px;height:2.2px;border-radius:2px;background:#6B3A1E;transition:transform .3s cubic-bezier(.2,.7,.2,1),opacity .2s ease,top .3s ease}
+.kw-bars i:nth-child(1){top:0}.kw-bars i:nth-child(2){top:6px}.kw-bars i:nth-child(3){top:12px}
+.kw-menu[aria-expanded="true"] .kw-bars i:nth-child(1){top:6px;transform:rotate(45deg)}
+.kw-menu[aria-expanded="true"] .kw-bars i:nth-child(2){opacity:0;transform:scaleX(.2)}
+.kw-menu[aria-expanded="true"] .kw-bars i:nth-child(3){top:6px;transform:rotate(-45deg)}
+.kw-menu:hover{background:#F9DC94!important}
+.kw-mnav{transform-origin:top right}
+.kw-mnav.open{animation:kwDrop .32s cubic-bezier(.2,.7,.2,1) both}
+@keyframes kwDrop{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
+.kw-mnav.open a{animation:kwSlide .4s cubic-bezier(.2,.7,.2,1) both}
+.kw-mnav.open a:nth-child(2){animation-delay:.04s}.kw-mnav.open a:nth-child(3){animation-delay:.08s}.kw-mnav.open a:nth-child(4){animation-delay:.12s}.kw-mnav.open a:nth-child(5){animation-delay:.16s}.kw-mnav.open a:nth-child(6){animation-delay:.2s}
+@keyframes kwSlide{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.kw-mnav a{transition:background-color .2s ease,padding-left .2s ease}
+.kw-mnav a:not(.kw-mcta):hover{padding-left:22px}
+
+/* ---------- Calm hierarchy ---------- */
+.kw-primary::before{animation:kwShine 1.1s ease 1.8s}
+.kw-ghost{border-radius:0!important}
+.kw-ghost:hover{color:#F4B400!important}
+.kw-ghost:hover svg{transform:translateX(4px)}
+.kw-js .kw-wa{opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .35s ease,transform .35s ease}
+.kw-js .kw-wa.kw-show{opacity:1;transform:none;pointer-events:auto}
+@media (max-width:640px){
+  .kw-nav > a[href="apply.html"]{display:none!important}
+  .kw-hero{background:#3A1F0E url(hero-m.jpg) center 84px / 100% auto no-repeat!important}
+  .kw-shade{background:linear-gradient(180deg,#3A1F0E 0,#3A1F0E 84px,rgba(58,31,14,0) 110px,rgba(58,31,14,.2) 230px,rgba(58,31,14,.92) 340px,#3A1F0E 384px)!important}
+  .kw-hero-box{padding-top:350px!important;padding-bottom:48px!important}
+  .kw-hero-box > div{gap:18px!important}
+  .kw-primary{padding:14px 24px!important;font-size:16px!important}
+  .kw-ghost{font-size:15px!important;padding:14px 4px!important}
+  .kw-benefits{display:grid!important;grid-template-columns:1fr 1fr;gap:20px 16px!important;padding:28px 20px!important}
+  .kw-benefits > div{justify-content:flex-start!important;padding:0!important;gap:10px!important;align-items:flex-start!important}
+  .kw-benefits > div:last-child{grid-column:1 / -1}
+  .kw-benefits svg{width:26px;height:26px;flex:none}
+  .kw-benefits span{font-size:14px!important}
+  .kw-benefits br{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.kw-rv{opacity:1!important;transform:none!important}}
+/* calm hierarchy, all pages */
+.kw-ghost-d:hover{color:#6B3A1E!important;text-decoration:underline!important;text-decoration-thickness:2px!important;text-underline-offset:6px}
+.kw-ghost svg{transition:transform .25s ease}
+.kw-ghost-d svg{flex:none}
+/* full name always shown beside the logo */
+.kw-bar > a:first-child{min-width:0}
+.kw-sub{display:block!important;white-space:nowrap}
+@media (max-width:1180px){.kw-nav{gap:18px!important}}
+@media (max-width:640px){.kw-sub{font-size:10px!important;letter-spacing:.6px!important;margin-top:4px!important}}
+@media (max-width:360px){.kw-sub{font-size:9px!important;letter-spacing:.3px!important}}

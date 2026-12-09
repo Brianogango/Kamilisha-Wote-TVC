@@ -1,0 +1,36 @@
+# Kamilisha Wote website
+
+A ready-to-host static website: plain HTML, CSS and a little JavaScript. No build step, no database.
+
+## Pages
+- index.html: Home
+- courses.html: Find your course (search, category and class-time filters, sorting)
+- course-tailoring.html, course-music.html, course-painting.html, course-languages.html, course-sign-language.html, course-ministry.html: one page per course
+- admissions.html: How to join, requirements, class times, fees and FAQ
+- careers.html, about.html, contact.html
+- apply.html: 4-step application form
+
+## How forms work
+Applications and contact messages go two ways:
+1. **Email.** Each submission is emailed to kamilishawote@gmail.com through FormSubmit (formsubmit.co), a free form-to-email service. No account is needed.
+   - The very first time the live site sends a form, FormSubmit emails an activation link to kamilishawote@gmail.com. Click it once. Until then, no applications are delivered by email.
+   - To use a different inbox, change the address at the bottom of assets/site.js (KW_EMAIL_ENDPOINT).
+   - Emails stay in that Gmail inbox. Make a Gmail label or filter for "New application" to keep them together.
+2. **WhatsApp.** After submitting, the learner gets a "Send on WhatsApp" button with their details already filled in, addressed to 0714 636 234.
+
+If the email can't be sent (for example, no internet), the page says so and points the learner to WhatsApp or a phone call.
+
+Email only works once the site is hosted on the internet. It does not work in the Claude preview.
+
+## Hosting
+Upload the whole folder (keep the assets folder next to the pages) to any web host: cPanel hosting, Netlify, GitHub Pages or Cloudflare Pages all work.
+
+## Still to fill in
+Search the pages for text in square brackets, such as [fee], [amount], [duration], [date], [time], [number] and [Next intake month], and replace it with real details:
+- Course fees, registration fee and monthly instalment amounts
+- Course durations
+- Class times and the next intake date
+- M-Pesa Paybill number
+- Trainer names and photos (About page)
+
+Photos and the logo were cut from the course posters. Swap in the original logo file and real photos of the institute when you have them (same file names in assets/).
