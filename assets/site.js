@@ -48,7 +48,7 @@ window.kwEmail = function (subject, fields) {
   var items = [];
   picks.forEach(function (sec) {
     q('h2, [style*="display:grid"] > *, [style*="flex-wrap:wrap"] > *, ul > li, details, p', sec).forEach(function (el) {
-      if (el.closest('.kw-rv') || el.closest('header') || el.closest('form')) return;
+      if (el.closest('.kw-rv') || el.closest('header') || el.closest('form') || el.closest('details')) return;
       items.push(el);
     });
   });

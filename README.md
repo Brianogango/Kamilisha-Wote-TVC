@@ -16,7 +16,7 @@ Applications and contact messages go two ways:
    - The very first time the live site sends a form, FormSubmit emails an activation link to kamilishawote@gmail.com. Click it once. Until then, no applications are delivered by email.
    - To use a different inbox, change the address at the bottom of assets/site.js (KW_EMAIL_ENDPOINT).
    - Emails stay in that Gmail inbox. Make a Gmail label or filter for "New application" to keep them together.
-2. **WhatsApp.** After submitting, the learner gets a "Send on WhatsApp" button with their details already filled in, addressed to 0714 636 234.
+2. **WhatsApp.** After submitting, the learner gets a "Send on WhatsApp" button with their details already filled in, addressed to 0708 219 112.
 
 If the email can't be sent (for example, no internet), the page says so and points the learner to WhatsApp or a phone call.
 

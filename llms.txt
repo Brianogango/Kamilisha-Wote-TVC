@@ -1,0 +1,28 @@
+# Kamilisha Wote Vocational Training Institute
+
+> TVETA registered and accredited vocational training institute at Varsity Ville Estate, along the Eastern Bypass, opposite the new Naivas Supermarket, Nairobi, Kenya. Practical, hands-on short courses open to every level of education (no KCSE needed), with day, evening and weekend classes, fees payable in instalments by M-Pesa, and a certificate on completion.
+
+- Phone and WhatsApp: 0708 219 112 (+254708219112)
+- Email: kamilishawote@gmail.com
+- Location: Varsity Ville Estate, along the Eastern Bypass, opposite the new Naivas Supermarket, Nairobi
+- Apply online: https://brianogango.github.io/Kamilisha-Wote-TVC/apply.html
+- Slogan: "Building skills. Growing careers. Transforming the future."
+
+## Courses
+
+- [Tailoring and Dressmaking](https://brianogango.github.io/Kamilisha-Wote-TVC/course-tailoring.html): Design and make clothes people love to wear, from kitenge and Ankara to suits, and turn the skill into a job or your own fashion business. Classes: Full-time, part-time and weekends. Careers: Fashion designer, Professional tailor, Apparel workshop manager, Entrepreneur.
+- [Music and Audio Production](https://brianogango.github.io/Kamilisha-Wote-TVC/course-music.html): Learn to play, record, mix and produce music in a working studio, and build a career on stage, in the studio or at events. Classes: Full-time, part-time and weekends. Careers: Music producer, Sound engineer, Studio recordist, Live sound technician, DJ and performer.
+- [Painting and Fine Arts](https://brianogango.github.io/Kamilisha-Wote-TVC/course-painting.html): Develop your eye and your hand, from sketching to oil painting and murals, and learn to exhibit and sell your work. Classes: Full-time, part-time and weekends. Careers: Professional painter, Visual artist, Muralist, Art instructor, Gallery curator, Graphic illustrator.
+- [German and French Language Study](https://brianogango.github.io/Kamilisha-Wote-TVC/course-languages.html): Speak German or French with confidence, from your first words to level B2, and prepare for international exams, work and travel. Classes: Morning, evening and Saturday classes. Careers: Translator and interpreter, Tour guide and hospitality expert, Customer care specialist, Foreign service and NGO professional, International tutor.
+- [Kenyan Sign Language (KSL)](https://brianogango.github.io/Kamilisha-Wote-TVC/course-sign-language.html): Learn Kenyan Sign Language from the basics to interpreting, and help bridge the gap for Deaf people in your church, school and community. Classes: Morning, evening and Saturday classes. Careers: Certified KSL interpreter, Special needs educator, Community liaison, Hospital and court interpreter, Customer service specialist.
+- [Art of Event Decor](https://brianogango.github.io/Kamilisha-Wote-TVC/course-event-decor.html): Turn ordinary spaces into beautiful weddings, parties and corporate events, and build a decor business people book again and again. Classes: Full-time, part-time and weekends. Careers: Event decorator, Wedding and party stylist, Decor business owner, Event planner.
+- [Ministry and Leadership](https://brianogango.github.io/Kamilisha-Wote-TVC/course-ministry.html): Grow as a servant leader. Learn to preach, care for people and run a ministry well, with practical internships and community projects. Classes: Evening and weekend modules. Careers: Church and ministry leader, Youth pastor, NGO or community coordinator, Chaplain, Faith-based administrator, Ethical leadership consultant.
+
+## Key pages
+
+- [Home](https://brianogango.github.io/Kamilisha-Wote-TVC/): overview, benefits and common questions
+- [All courses](https://brianogango.github.io/Kamilisha-Wote-TVC/courses.html): search and filter every course
+- [Admissions and fees](https://brianogango.github.io/Kamilisha-Wote-TVC/admissions.html): how to join, requirements, fees and instalments, FAQ
+- [Careers](https://brianogango.github.io/Kamilisha-Wote-TVC/careers.html): jobs and business ideas for each course
+- [About](https://brianogango.github.io/Kamilisha-Wote-TVC/about.html): mission, vision, values and approach
+- [Contact](https://brianogango.github.io/Kamilisha-Wote-TVC/contact.html): phone, WhatsApp, email, map and message form
