@@ -27,6 +27,9 @@ If the email can't be sent (for example, no internet), the page says so and poin
 
 Email only works once the site is hosted on the internet. It does not work in the Claude preview.
 
+## Adding news, events and photos
+Everything on the News and Gallery pages comes from one file: `assets/content.js`. On GitHub, open it, click the pencil to edit, copy an entry, paste it at the top of its list and change the words. Upload photos to `assets/photos/` first (Add file > Upload files), then point the entry at them, for example `photo: 'assets/photos/open-day.jpg'`. Commit, and the site updates within a few minutes.
+
 ## Hosting
 Upload the whole folder (keep the assets folder next to the pages) to any web host: cPanel hosting, Netlify, GitHub Pages or Cloudflare Pages all work.
 
