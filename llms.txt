@@ -26,3 +26,9 @@
 - [Careers](https://brianogango.github.io/Kamilisha-Wote-TVC/careers.html): jobs and business ideas for each course
 - [About](https://brianogango.github.io/Kamilisha-Wote-TVC/about.html): mission, vision, values and approach
 - [Contact](https://brianogango.github.io/Kamilisha-Wote-TVC/contact.html): phone, WhatsApp, email, map and message form
+- [Students](https://brianogango.github.io/Kamilisha-Wote-TVC/students.html): student hub, requests for fee statements, letters and certificates, key rules
+- [Pay fees](https://brianogango.github.io/Kamilisha-Wote-TVC/pay-fees.html): M-Pesa Paybill steps and payment confirmation form
+- [Intakes and calendar](https://brianogango.github.io/Kamilisha-Wote-TVC/intakes.html): intake months, term dates, public holidays, class times
+- [Downloads](https://brianogango.github.io/Kamilisha-Wote-TVC/downloads.html): printable application form, fee structure, joining instructions, student rules
+- [News and events](https://brianogango.github.io/Kamilisha-Wote-TVC/news.html): intakes, new courses, open days, graduation
+- [Gallery](https://brianogango.github.io/Kamilisha-Wote-TVC/gallery.html): photos of classes and learners

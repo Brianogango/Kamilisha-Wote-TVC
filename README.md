@@ -9,6 +9,11 @@ A ready-to-host static website: plain HTML, CSS and a little JavaScript. No buil
 - admissions.html: How to join, requirements, class times, fees and FAQ
 - careers.html, about.html, contact.html
 - apply.html: 4-step application form
+- students.html: student hub with a request form (fee statements, letters, certificates)
+- pay-fees.html: M-Pesa steps and a payment confirmation form
+- intakes.html: intakes, academic calendar, holidays
+- downloads.html: links to printable documents (print-application.html, print-fees.html, print-joining.html, print-rules.html)
+- news.html, gallery.html
 
 ## How forms work
 Applications and contact messages go two ways:
@@ -30,7 +35,9 @@ Search the pages for text in square brackets, such as [fee], [amount], [duration
 - Course fees, registration fee and monthly instalment amounts
 - Course durations
 - Class times and the next intake date
-- M-Pesa Paybill number
+- M-Pesa Paybill number (pay-fees.html, print-fees.html, print-application.html)
+- Intake months, term dates and event dates (intakes.html, news.html)
+- Materials lists and rules (print-joining.html, print-rules.html)
 - Trainer names and photos (About page)
 
 Photos and the logo were cut from the course posters. Swap in the original logo file and real photos of the institute when you have them (same file names in assets/).
