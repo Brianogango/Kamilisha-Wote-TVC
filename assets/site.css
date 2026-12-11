@@ -133,3 +133,11 @@ a[style*="border-radius:999px"]:hover svg{transform:translateX(3px)}
 @media (max-width:1180px){.kw-nav{gap:18px!important}}
 @media (max-width:640px){.kw-sub{font-size:10px!important;letter-spacing:.6px!important;margin-top:4px!important}}
 @media (max-width:360px){.kw-sub{font-size:9px!important;letter-spacing:.3px!important}}
+/* fees list: three columns on wide screens, a tidy stacked card per course on phones */
+@media (max-width:640px){
+  .kw-fees-h{display:none!important}
+  .kw-fees-r{grid-template-columns:1fr!important;gap:4px!important;padding:16px 20px!important}
+  .kw-fees-r span:last-child{font-size:14px}
+  .kw-wa{width:50px!important;height:50px!important;right:12px!important;bottom:12px!important}
+  .kw-wa svg{width:24px;height:24px}
+}
