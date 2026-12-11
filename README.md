@@ -30,14 +30,12 @@ Email only works once the site is hosted on the internet. It does not work in th
 ## Hosting
 Upload the whole folder (keep the assets folder next to the pages) to any web host: cPanel hosting, Netlify, GitHub Pages or Cloudflare Pages all work.
 
-## Still to fill in
-Search the pages for text in square brackets, such as [fee], [amount], [duration], [date], [time], [number] and [Next intake month], and replace it with real details:
-- Course fees, registration fee and monthly instalment amounts
-- Course durations
-- Class times and the next intake date
+## Details you can add later
+The pages use plain wording where real details are not known yet, for example "Pay in instalments", "Intake is ongoing, ask us for the next start date" and "We send you the Paybill number when we call". When you have the real details, add them here:
+- Course fees, registration fee and instalment amounts (admissions.html, print-fees.html)
 - M-Pesa Paybill number (pay-fees.html, print-fees.html, print-application.html)
-- Intake months, term dates and event dates (intakes.html, news.html)
+- Start dates, open day and graduation dates (intakes.html, news.html)
 - Materials lists and rules (print-joining.html, print-rules.html)
-- Trainer names and photos (About page)
+- Trainer names and photos (about.html)
 
 Photos and the logo were cut from the course posters. Swap in the original logo file and real photos of the institute when you have them (same file names in assets/).
