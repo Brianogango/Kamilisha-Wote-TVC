@@ -53,6 +53,19 @@ router.get('/site', async (req, res) => {
   });
 });
 
+/* GET /api/content: news, events, gallery photos and trainer profiles staff publish from the admin.
+   Only published items, and never a trainer's phone or email. */
+router.get('/content', async (req, res) => {
+  const news = await db.all("SELECT id, title, body, created_at FROM posts WHERE published AND kind = 'news' ORDER BY created_at DESC, id DESC LIMIT 12");
+  const events = await db.all("SELECT id, title, body, event_date, location FROM posts WHERE published AND kind = 'event' AND event_date >= CURRENT_DATE ORDER BY event_date, id LIMIT 12");
+  const gallery = (await db.all('SELECT category, caption, stored_name FROM gallery WHERE published ORDER BY sort_order, id DESC LIMIT 200'))
+    .map(g => ({ category: g.category, caption: g.caption, url: '/media/' + g.stored_name }));
+  const trainers = (await db.all('SELECT name, title, courses, bio, photo FROM trainers WHERE show_on_site AND is_active ORDER BY sort_order, name LIMIT 50'))
+    .map(t => ({ name: t.name, title: t.title, courses: t.courses, bio: t.bio, photo: t.photo ? '/media/' + t.photo : null }));
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ news: news.map(n => ({ title: n.title, body: n.body, date: n.created_at })), events: events.map(e => ({ title: e.title, body: e.body, date: e.event_date, location: e.location })), gallery, trainers });
+});
+
 /* POST /api/mpesa/callback/:token: Safaricom's answer to an M-Pesa prompt sent from the student portal.
    The token is a secret only this server and Safaricom know; anything else is ignored. */
 router.post('/mpesa/callback/:token', async (req, res) => {

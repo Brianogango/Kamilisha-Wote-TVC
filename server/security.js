@@ -86,6 +86,8 @@ function otpauthUri(secret, account, issuer) {
 /* ---------- Rate limit for every request (kept in memory, per IP address) ---------- */
 
 function rateLimit({ windowMs, max, message }) {
+  // RATE_LIMIT_SCALE (default 1) is only for the automated tests, which send many requests a minute from one address
+  max *= Math.max(1, Number(process.env.RATE_LIMIT_SCALE) || 1);
   const hits = new Map();
   setInterval(() => {
     const cut = Date.now() - windowMs;

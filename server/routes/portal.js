@@ -250,6 +250,30 @@ router.post('/fees/confirm', async (req, res) => {
   res.redirect('/portal/fees');
 });
 
+// A receipt for one of the student's own checked payments
+router.get('/receipts/:id', async (req, res) => {
+  const st = req.student;
+  const p = await db.one("SELECT * FROM payments WHERE id = ? AND status = 'verified' AND (student_id = ? OR (application_id IS NOT NULL AND application_id = ?))",
+    util.toInt(req.params.id), st.id, st.application_id || -1);
+  if (!p) { req.flash('That receipt is not available. Receipts appear once the office has checked a payment.', 'warn'); return res.redirect('/portal/fees'); }
+  res.render('portal/receipt', { title: 'Receipt ' + util.receiptNo(p), active: 'fees', p, student: st, fees: await students.feeSummary(st), verifier: null });
+});
+
+router.get('/results', async (req, res) => {
+  const st = req.student;
+  const results = require('../results');
+  const r = await results.forStudent(st);
+  const fees = await students.feeSummary(st);
+  res.render('portal/results', { title: 'My results', active: 'results', st, r, fees, PASS: results.PASS });
+});
+
+router.get('/certificate', async (req, res) => {
+  const st = req.student;
+  if (!st.certificate_no) { req.flash('Your certificate is not ready yet.', 'warn'); return res.redirect('/portal/results'); }
+  const course = await db.one('SELECT * FROM courses WHERE name = ?', st.course);
+  res.render('portal/certificate', { title: 'My certificate', active: 'results', st, course });
+});
+
 router.get('/statement', async (req, res) => {
   const st = req.student;
   res.render('portal/statement', { title: 'Fee statement', st, fees: await students.feeSummary(st) });

@@ -544,3 +544,62 @@ input[type=date]{min-width:0}
 }
 @media screen and (min-width:861px){.letter .dl{grid-template-columns:auto 1fr auto 1fr}.letter>.right{margin:0}}
 @media (max-width:860px){.tabs[role=tablist]:not(.vertical){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs[role=tablist] button{white-space:nowrap}}
+/* Receipts */
+.receipt{max-width:720px;margin:0 auto}
+.rcpt-amount{display:flex;flex-direction:column;align-items:flex-start;margin:18px 0 14px;padding:12px 16px;border-radius:14px;background:var(--green-soft);border:1px solid #CFE3D6}
+.rcpt-amount b{font:800 30px/1.1 var(--head);color:var(--green);font-variant-numeric:tabular-nums}
+@media print{.receipt{box-shadow:none;border:1px solid #ccc}}
+/* Certificate */
+.cert{max-width:980px;margin:0 auto;background:#fff;border-radius:6px;padding:14px;box-shadow:var(--shadow);aspect-ratio:1.414/1}
+.cert-in{height:100%;border:3px double var(--brown);outline:6px solid var(--gold-soft);outline-offset:-12px;padding:28px 40px;display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:4px;
+  background:radial-gradient(circle at 50% 40%,#FFFDF6 0%,#fff 70%)}
+.cert-logo{width:74px;height:74px;object-fit:contain}
+.cert-school{font:800 22px var(--head);color:var(--brown);letter-spacing:.04em;text-transform:uppercase}
+.cert-sub{font-size:12.5px;color:var(--muted)}
+.cert h1{font:700 30px/1.2 Georgia,"Times New Roman",serif;color:var(--ink);margin:14px 0 6px;letter-spacing:.02em}
+.cert-line{margin:2px 0;color:#4A3524;font-size:15px}
+.cert-name{font:700 italic 34px/1.2 Georgia,"Times New Roman",serif;color:var(--brown-d);border-bottom:1px solid var(--line);padding:2px 24px 6px;margin:4px 0}
+.cert-course{font:700 22px var(--head);color:var(--ink);margin:2px 0}
+.cert-foot{display:grid;grid-template-columns:1fr auto 1fr;gap:24px;width:100%;margin-top:auto;padding-top:22px;font-size:13px;color:var(--muted);align-items:end}
+.cert-foot .sig{display:block;border-bottom:1px solid var(--ink);height:30px;margin-bottom:4px}
+.cert-meta{font-size:12.5px}
+@media (max-width:700px){.cert{aspect-ratio:auto}.cert-in{padding:20px 14px}.cert h1{font-size:22px}.cert-name{font-size:24px}.cert-course{font-size:17px}.cert-foot{grid-template-columns:1fr;gap:10px}}
+@page cert{size:A4 landscape;margin:8mm}
+@media print{.cert{page:cert;box-shadow:none;max-width:none;padding:0}}
+/* Marks sheet */
+.marksheet{overflow:auto;max-height:calc(100vh - 300px)}
+.marksheet table{min-width:100%}
+.marksheet th small{display:block;font-weight:500;color:var(--muted);font-size:11px;text-transform:none;letter-spacing:0}
+.marksheet td input{width:70px;text-align:right;padding:6px 8px;min-height:36px}
+.marksheet td:first-child{position:sticky;left:0;background:#fff;z-index:1;min-width:180px}
+
+/* Website content */
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.card.soft{background:var(--cream,#FFF8EC);box-shadow:none}
+.content-split{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr)}
+@media (max-width:960px){.content-split{grid-template-columns:1fr}}
+.citem{border-top:1px solid var(--line,#EFE4D3);padding:8px 0}
+.citem:first-child{border-top:0}
+.citem>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer;list-style:none;padding:4px 2px}
+.citem>summary::-webkit-details-marker{display:none}
+.citem>summary::after{content:"Edit";margin-left:auto;font-size:13px;font-weight:600;color:var(--brown,#6B3A1E)}
+.citem[open]>summary::after{content:"Close"}
+.citem>form{padding:10px 2px 6px}
+.citem .avatar{width:34px;height:34px;border-radius:50%;object-fit:cover}
+.photogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.photogrid .photo{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line,#EFE4D3);border-radius:12px;padding:8px;background:#fff}
+.photogrid .photo.off img{opacity:.45}
+.photogrid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
+.photogrid input[type=text],.photogrid select{width:100%;min-width:0}
+.photogrid .row>select{flex:1}
+.content-split textarea{min-height:58px}
+.content-split .card.soft{padding:14px 16px}
+.content-split .card.soft .shead{margin-bottom:6px}
+.content-split .field{margin-bottom:8px}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line-2)}
+.plist li:first-child{border-top:0}
+.plist li>span:first-child{display:flex;flex-direction:column;min-width:0}
+.plist small{color:var(--muted)}
+/* On a student's page the fee summary sits above the tabs, so the tab panels get a little less room */
+@media (min-width:861px){.below-fee .scrollpanel{max-height:max(250px,calc(100vh - 412px))}}

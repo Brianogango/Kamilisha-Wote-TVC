@@ -1,0 +1,18 @@
+<section class="cert" aria-label="Certificate">
+  <div class="cert-in">
+    <img class="cert-logo" src="/admin/logo.png" alt="">
+    <div class="cert-school"><%= s.school_name %></div>
+    <div class="cert-sub"><%= s.address %></div>
+    <h1>Certificate of completion</h1>
+    <p class="cert-line">This is to certify that</p>
+    <div class="cert-name"><%= st.name %></div>
+    <p class="cert-line">admission number <b><%= st.admission_no %></b>, has successfully completed the course</p>
+    <div class="cert-course"><%= st.course %></div>
+    <p class="cert-line"><%= course && course.duration ? course.duration : '' %><%= st.final_grade && st.final_grade !== 'Completed' ? (course && course.duration ? ', ' : '') + 'awarded with ' + st.final_grade : '' %><%= st.final_score != null && st.final_grade !== 'Completed' ? ' (' + st.final_score + '%)' : '' %></p>
+    <div class="cert-foot">
+      <div><span class="sig"></span>Principal</div>
+      <div class="cert-meta">Certificate no. <b><%= st.certificate_no %></b><br>Issued <%= u.date(st.completed_on, false) %></div>
+      <div><span class="sig"></span>Head of studies</div>
+    </div>
+  </div>
+</section>

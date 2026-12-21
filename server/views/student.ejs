@@ -30,10 +30,11 @@
       <p class="small mt" style="margin-bottom:0;color:#E9D7BC">Registration fee (separate, not refundable): <%= fees.registration.verified ? u.money(fees.registration.paid, s.currency) + ' verified' : fees.registration.pending ? 'waiting to be checked' : 'not on record' %></p>
     </section>
 
-  <section class="card tabcard" aria-label="Details, payments, documents and history">
+  <section class="card tabcard below-fee" aria-label="Details, payments, results, documents and history">
     <div class="tabs" role="tablist" data-tabs>
       <button type="button" role="tab" id="t-det" aria-controls="p-det" aria-selected="true">Details</button>
       <button type="button" role="tab" id="t-pay" aria-controls="p-pay">Payments<span class="n"><%= fees.list.length %></span></button>
+      <button type="button" role="tab" id="t-res" aria-controls="p-res">Results<% if (st.certificate_no) { %><span class="n">✓</span><% } %></button>
       <button type="button" role="tab" id="t-docs" aria-controls="p-docs">Documents<span class="n"><%= docs.length %></span></button>
       <button type="button" role="tab" id="t-hist" aria-controls="p-hist">History<span class="n"><%= activity.length %></span></button>
       <% if (requests.length) { %><button type="button" role="tab" id="t-req" aria-controls="p-req">Requests<span class="n"><%= requests.length %></span></button><% } %>
@@ -86,6 +87,30 @@
       <% } %>
     </section>
 
+    </div>
+    <div role="tabpanel" id="p-res" aria-labelledby="t-res" class="scrollpanel" hidden>
+      <div id="results"></div>
+      <% if (st.certificate_no) { %>
+        <div class="callout green" style="margin-bottom:10px"><b>Completed on <%= u.date(st.completed_on, false) %></b><div class="small">Certificate <b><%= st.certificate_no %></b><%= st.final_grade ? ' · ' + st.final_grade : '' %><%= st.final_score != null ? ' (' + st.final_score + '%)' : '' %></div></div>
+        <a class="btn" href="/admin/results/student/<%= st.id %>/certificate">Print the certificate</a>
+      <% } %>
+      <% if (!result.items.length) { %><p class="muted small">No assessments are set up for <%= st.course %> yet. <% if (can('results')) { %>Add them under <a href="/admin/results">Results and certificates</a>.<% } %></p>
+      <% } else { %>
+      <table class="cards mt"><thead><tr><th>Assessment</th><th>Type</th><th class="right">Score</th><th class="right">Counts</th></tr></thead><tbody>
+        <% for (const a of result.items) { %><tr><td><%= a.name %></td><td data-label="Type"><%= a.kind === 'practical' ? 'Practical' : 'Theory' %></td><td data-label="Score" class="right num"><%= a.score == null ? '—' : a.score + ' / ' + a.max_score %></td><td data-label="Counts" class="right num"><%= a.weight %></td></tr><% } %>
+      </tbody></table>
+      <p class="mt"><b>Final mark: <%= result.pct == null ? '—' : result.pct + '%' %></b><%= result.grade ? ' · ' + result.grade : '' %> <span class="small muted">(<%= result.entered %> of <%= result.items.length %> marked · <%= result.practicalShare %>% practical · pass mark <%= PASS %>%)</span></p>
+      <% } %>
+      <% if (!st.certificate_no && can('students.edit')) { %>
+        <% if (certBlockers.length) { %><div class="callout gold small" style="margin:10px 0"><b>Before the certificate:</b><ul style="margin:4px 0 0;padding-left:18px"><% for (const b of certBlockers) { %><li><%= b %></li><% } %></ul></div><% } %>
+        <form method="post" action="/admin/results/student/<%= st.id %>/complete" data-confirm="Mark <%= st.name %> as having completed the course and issue a certificate number?">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>">
+          <% const feesOk = fees.total != null && fees.balance <= 0; %>
+          <% if (certBlockers.length && feesOk && user.role === 'admin') { %><label class="check"><input type="checkbox" name="override" value="1"> Issue without complete results (administrator)</label><% } %>
+          <button class="btn<%= certBlockers.length ? ' secondary' : ' green' %>" type="submit"<%= certBlockers.length && !(feesOk && user.role === 'admin') ? ' disabled' : '' %>>Complete the course and issue the certificate</button>
+          <p class="small muted" style="margin:6px 0 0">Certificates are only released once all fees are paid.</p>
+        </form>
+      <% } %>
     </div>
     <div role="tabpanel" id="p-docs" aria-labelledby="t-docs" class="scrollpanel" hidden>
     <%- include('partials/documents', { docs, kinds, editable: can('students.edit'), uploadAction: '/admin/students/' + st.id + '/documents', consentAction: '/admin/students/' + st.id + '/consent',

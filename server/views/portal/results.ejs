@@ -1,0 +1,32 @@
+<%- include('top') %>
+<div class="pagehead"><div><h1>My results</h1><p><%= st.course %> · pass mark <%= PASS %>% · <%= r.practicalShare %>% practical</p></div><% if (st.certificate_no) { %><a class="btn" href="/portal/certificate"><%- u.icon('award') %> My certificate</a><% } %></div>
+<div class="pstats">
+  <div class="card hl"><span class="qi gold"><%- u.icon('award') %></span><span><span class="label">Final mark<%= r.complete ? '' : ' so far' %></span><span class="value"><%= r.pct == null ? '—' : r.pct + '%' %></span><span class="sub"><%= r.grade || (r.items.length ? r.entered + ' of ' + r.items.length + ' marked' : 'No assessments yet') %></span></span></div>
+  <div class="card"><span class="qi green"><%- u.icon('check') %></span><span><span class="label">Marked</span><span class="value"><%= r.entered %> / <%= r.items.length %></span></span></div>
+  <div class="card"><span class="qi"><%- u.icon('badge') %></span><span><span class="label">Certificate</span><span class="value" style="font-size:18px"><%= st.certificate_no ? 'Ready' : 'Not yet' %></span><span class="sub"><%= st.certificate_no ? st.certificate_no : fees.balance > 0 ? 'Released once fees are paid' : 'After your final marks' %></span></span></div>
+</div>
+<div class="split">
+  <section class="card" aria-labelledby="h-marks">
+    <div class="shead"><span class="sicon"><%- u.icon('list') %></span><h2 id="h-marks">Assessments</h2></div>
+    <% if (!r.items.length) { %><div class="empty"><%- u.icon('award') %><p>Your trainers have not set up the assessments yet. Your marks show here as they are entered.</p></div><% } else { %>
+    <div class="tablewrap scrollpanel" style="box-shadow:none"><table class="cards"><thead><tr><th>Assessment</th><th>Type</th><th class="right">Mark</th><th class="right">Counts</th></tr></thead><tbody>
+      <% for (const a of r.items) { %><tr><td><b><%= a.name %></b></td><td data-label="Type"><%= a.kind === 'practical' ? 'Practical' : 'Theory' %></td><td data-label="Mark" class="right num"><%= a.score == null ? 'Not yet' : a.score + ' / ' + a.max_score %></td><td data-label="Counts" class="right num"><%= a.weight %></td></tr><% } %>
+    </tbody></table></div><% } %>
+  </section>
+  <section class="card" aria-labelledby="h-cert">
+    <div class="shead"><span class="sicon green"><%- u.icon('award') %></span><h2 id="h-cert">Your certificate</h2></div>
+    <% if (st.certificate_no) { %>
+      <p>Congratulations. You completed the course on <b><%= u.date(st.completed_on, false) %></b><%= st.final_grade && st.final_grade !== 'Completed' ? ' with ' + st.final_grade : '' %>.</p>
+      <a class="btn" href="/portal/certificate">View and print</a>
+    <% } else { %>
+      <ul class="ticks">
+        <% const feeDone = fees.balance != null && fees.balance <= 0; %>
+        <li class="<%= feeDone ? 'done' : 'todo' %>"><%= feeDone ? 'Fees fully paid' : 'Pay all your fees' %><%= fees.balance > 0 ? ' (' + u.money(fees.balance, s.currency) + ' to go)' : '' %></li>
+        <li class="<%= r.complete ? 'done' : 'todo' %>"><%= r.complete ? 'All assessments marked' : 'Finish every assessment' %></li>
+        <li class="<%= r.complete && r.passed ? 'done' : 'todo' %>"><%= r.complete && r.passed ? 'Passed' : 'Reach the pass mark of ' + PASS + '%' %></li>
+      </ul>
+      <p class="small muted" style="margin:8px 0 0">The office issues your certificate once all three are done.</p>
+    <% } %>
+  </section>
+</div>
+<%- include('bottom') %>

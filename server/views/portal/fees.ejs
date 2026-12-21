@@ -36,7 +36,7 @@
       <% if (!shown.length) { %><div class="empty"><%- u.icon('money') %><p>No payments yet. When you pay, it shows here.</p></div><% } else { %>
       <table class="cards"><thead><tr><th>Date</th><th>For</th><th>Reference</th><th class="right">Amount</th><th>Status</th></tr></thead><tbody>
       <% for (const p of shown) { %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td data-label="For"><%= p.purpose %></td><td data-label="Reference"><%= p.method %> <%= p.reference || '' %></td><td data-label="Amount" class="right num nowrap"><%= u.money(p.amount, s.currency) %></td>
-        <td><span class="badge b-<%= p.status %>"><%= p.status === 'verified' ? 'Received' : 'Being checked' %></span></td></tr><% } %>
+        <td><span class="badge b-<%= p.status %>"><%= p.status === 'verified' ? 'Received' : 'Being checked' %></span><% if (p.status === 'verified') { %> <a class="small" href="/portal/receipts/<%= p.id %>">Receipt</a><% } %></td></tr><% } %>
       </tbody></table>
       <% } %>
     </div>

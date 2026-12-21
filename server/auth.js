@@ -31,13 +31,13 @@ function passwordProblem(pw) {
 const nullProto = o => Object.freeze(Object.assign(Object.create(null), o));
 const roles = nullProto({
   admin: { label: 'Administrator', about: 'Everything, including staff accounts and settings' },
-  admissions: { label: 'Admissions', about: 'Applications, students, messages, intakes and reply templates' },
+  admissions: { label: 'Admissions', about: 'Applications, students, results, messages, intakes, website news and reply templates' },
   bursar: { label: 'Bursar', about: 'Payments and fees, and can read applications and students' },
 });
 
 const perms = nullProto({
-  admin: ['applications', 'applications.edit', 'applications.delete', 'students', 'students.edit', 'messages', 'payments', 'payments.edit', 'fees', 'intakes', 'templates', 'settings', 'users'],
-  admissions: ['applications', 'applications.edit', 'students', 'students.edit', 'messages', 'payments', 'intakes', 'templates'],
+  admin: ['applications', 'applications.edit', 'applications.delete', 'students', 'students.edit', 'messages', 'payments', 'payments.edit', 'fees', 'intakes', 'templates', 'settings', 'users', 'results', 'content'],
+  admissions: ['applications', 'applications.edit', 'students', 'students.edit', 'messages', 'payments', 'intakes', 'templates', 'results', 'content'],
   bursar: ['applications', 'students', 'payments', 'payments.edit', 'fees'],
 });
 

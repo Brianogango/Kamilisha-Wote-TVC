@@ -5,6 +5,7 @@
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://kamilisha:devpass@127.0.0.1:5432/kamilisha_test';
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
 process.env.MAIL_TRANSPORT = 'memory';
+process.env.RATE_LIMIT_SCALE = '10'; // the whole run comes from one address in well under a minute
 process.env.APP_SECRET = 'test-secret-for-the-test-run-only-1234567890';
 // uploaded documents go to a throwaway folder
 process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'kw-test-'));
@@ -591,4 +592,162 @@ test('fees are fixed at enrolment and the portal shows what is due next', async 
     Object.assign(config.mpesa, saved.mpesa);
     config.publicUrl = saved.publicUrl;
   }
+});
+
+test('the fees owed list shows who owes and emails a reminder', async () => {
+  const st = await db.one("SELECT * FROM students WHERE name = 'Wanjiku Reg'");
+  await db.run("UPDATE students SET email = 'wanjiku@example.com', last_reminded_at = NULL WHERE id = ?", st.id);
+  const list = await staff.req('/admin/owed?show=all');
+  assert.equal(list.status, 200);
+  assert.match(list.text_, /Wanjiku Reg/);
+  assert.match(list.text_, /wa\.me\/254/);
+  const csv = await staff.req('/admin/owed?show=all&export=csv');
+  assert.match(csv.headers.get('content-type'), /csv/);
+  assert.match(csv.text_, /Wanjiku Reg/);
+  mail.outbox.length = 0;
+  const r = await staff.post(`/admin/owed/${st.id}/remind`, {}, '/admin/owed?show=all');
+  assert.equal(r.status, 302);
+  const m = mail.outbox.find(x => x.to === 'wanjiku@example.com');
+  assert.ok(m, 'reminder emailed');
+  assert.match(m.text, /KES [\d,]+/);
+  assert.match(m.text, /Paybill \d+/);
+  assert.ok((await db.one('SELECT last_reminded_at FROM students WHERE id = ?', st.id)).last_reminded_at);
+  // anyone reminded in the last few days is skipped by "email everyone"
+  mail.outbox.length = 0;
+  await staff.post('/admin/owed/remind-all', {}, '/admin/owed');
+  assert.ok(!mail.outbox.some(x => x.to === 'wanjiku@example.com'));
+});
+
+test('receipts are printed for checked payments only, and students see only their own', async () => {
+  const st = await db.one("SELECT * FROM students WHERE name = 'Wanjiku Reg'");
+  const ok = await db.one("SELECT * FROM payments WHERE reference = 'TLD1STK001'");
+  const pending = await db.one("SELECT * FROM payments WHERE reference = 'TLC7QWE123'");
+  const r = await staff.req(`/admin/payments/${ok.id}/receipt`);
+  assert.equal(r.status, 200);
+  assert.match(r.text_, new RegExp('RCT-\\d{4}-' + String(ok.id).padStart(6, '0')));
+  assert.match(r.text_, /TLD1STK001/);
+  assert.equal((await staff.req(`/admin/payments/${pending.id}/receipt`)).status, 302);
+  const wanjiku = new Browser();
+  await wanjiku.post('/portal/login', { login: st.admission_no, password: 'wanjiku portal password' }, '/portal/login');
+  assert.match((await wanjiku.req('/portal/fees')).text_, new RegExp(`/portal/receipts/${ok.id}`));
+  const own = await wanjiku.req(`/portal/receipts/${ok.id}`);
+  assert.equal(own.status, 200);
+  assert.match(own.text_, /TLD1STK001/);
+  assert.equal((await wanjiku.req(`/portal/receipts/${pending.id}`)).status, 302);
+  // another student cannot open it
+  const amina = new Browser();
+  const a = await db.one('SELECT admission_no FROM students WHERE id = ?', studentId);
+  await amina.post('/portal/login', { login: a.admission_no, password: 'my portal password' }, '/portal/login');
+  const other = await amina.req(`/portal/receipts/${ok.id}`);
+  assert.equal(other.status, 302);
+  assert.ok(!/TLD1STK001/.test(other.text_));
+});
+
+test('marks, final results and certificates', async () => {
+  await db.run('DELETE FROM hits'); // many requests in a row from one address
+  const results = require('../server/results');
+  assert.deepEqual(results.compute([{ id: 1, kind: 'practical', max_score: 100, weight: 70 }, { id: 2, kind: 'theory', max_score: 50, weight: 30 }], { 1: 80, 2: 40 }),
+    { pct: 80, complete: true, grade: 'Distinction', passed: true, practicalShare: 70, entered: 2 });
+  const st = await db.one('SELECT * FROM students WHERE id = ?', studentId);
+  const course = await db.one('SELECT id FROM courses WHERE name = ?', st.course);
+  const sheet = '/admin/results/course/' + course.id;
+  await staff.post(sheet + '/assessments', { name: 'Practical project', kind: 'practical', max_score: '100', weight: '70' }, sheet);
+  await staff.post(sheet + '/assessments', { name: 'Theory test', kind: 'theory', max_score: '50', weight: '30' }, sheet);
+  const [pr, th] = await db.all('SELECT id FROM assessments WHERE course = ? ORDER BY id', st.course);
+  assert.ok(pr && th);
+  // above the maximum, or not a number, is not saved
+  await staff.post(sheet + '/marks', { [`m_${st.id}_${pr.id}`]: '101', [`m_${st.id}_${th.id}`]: 'abc' }, sheet);
+  assert.equal(await db.val('SELECT COUNT(*) FROM marks WHERE student_id = ?', st.id), 0);
+  // a student of another course is ignored
+  const other = await db.one("SELECT id FROM students WHERE name = 'Wanjiku Reg'");
+  await staff.post(sheet + '/marks', { [`m_${other.id}_${pr.id}`]: '50' }, sheet);
+  assert.equal(await db.val('SELECT COUNT(*) FROM marks WHERE student_id = ?', other.id), 0);
+  await staff.post(sheet + '/marks', { [`m_${st.id}_${pr.id}`]: '80', [`m_${st.id}_${th.id}`]: '40' }, sheet);
+  assert.equal(await db.val('SELECT COUNT(*) FROM marks WHERE student_id = ?', st.id), 2);
+  assert.match((await staff.req(sheet)).text_, /Distinction/);
+
+  // no certificate while fees are owed, not even for an administrator
+  const fees = await require('../server/students').feeSummary(st);
+  assert.ok(fees.balance > 0);
+  await staff.post(`/admin/results/student/${st.id}/complete`, { override: '1' }, '/admin/students/' + st.id);
+  assert.equal((await db.one('SELECT certificate_no FROM students WHERE id = ?', st.id)).certificate_no, null);
+  // once the fees are cleared it is issued, numbered and locked
+  await db.run("INSERT INTO payments (student_id, name, phone, amount, method, reference, purpose, status, source, created_at, verified_at) VALUES (?, ?, ?, ?, 'M-Pesa', 'TLZ9CLEAR01', 'Full course fee', 'verified', 'staff', now(), now())",
+    st.id, st.name, st.phone, fees.balance);
+  await staff.post(`/admin/results/student/${st.id}/complete`, {}, '/admin/students/' + st.id);
+  const done = await db.one('SELECT * FROM students WHERE id = ?', st.id);
+  assert.match(done.certificate_no, /^KW\/CERT\/\d{4}\/0001$/);
+  assert.equal(done.status, 'completed');
+  assert.equal(done.final_grade, 'Distinction');
+  assert.equal(done.final_score, 80);
+  await staff.post(sheet + '/marks', { [`m_${st.id}_${pr.id}`]: '10' }, sheet);
+  assert.equal(await db.val('SELECT score FROM marks WHERE student_id = ? AND assessment_id = ?', st.id, pr.id), 80);
+  const cert = await staff.req(`/admin/results/student/${st.id}/certificate`);
+  assert.equal(cert.status, 200);
+  assert.ok(cert.text_.includes(done.certificate_no));
+  // the student sees the results and can print the certificate
+  const stu = new Browser();
+  await stu.post('/portal/login', { login: st.admission_no, password: 'my portal password' }, '/portal/login');
+  const res = await stu.req('/portal/results');
+  assert.equal(res.status, 200);
+  assert.match(res.text_, /Distinction/);
+  const pc = await stu.req('/portal/certificate');
+  assert.equal(pc.status, 200);
+  assert.ok(pc.text_.includes(done.certificate_no));
+  // a student without a certificate is sent back
+  const w = new Browser();
+  const wr = await db.one("SELECT admission_no FROM students WHERE name = 'Wanjiku Reg'");
+  await w.post('/portal/login', { login: wr.admission_no, password: 'wanjiku portal password' }, '/portal/login');
+  assert.equal((await w.req('/portal/certificate')).status, 302);
+});
+
+test('staff publish news, events, photos and trainers to the website', async () => {
+  await db.run('DELETE FROM hits'); // many requests in a row from one address
+  await staff.post('/admin/content/posts/new', { kind: 'news', title: 'Graduation photos are up', body: 'See the gallery.', published: '1' }, '/admin/content');
+  await staff.post('/admin/content/posts/new', { kind: 'news', title: 'Draft only', published: '0' }, '/admin/content');
+  await staff.post('/admin/content/posts/new', { kind: 'event', title: 'Open day', event_date: '2099-03-14', location: 'Main hall', published: '1' }, '/admin/content');
+  await staff.post('/admin/content/posts/new', { kind: 'event', title: 'No date', published: '1' }, '/admin/content');
+  assert.ok(!(await db.one("SELECT 1 FROM posts WHERE title = 'No date'")), 'an event needs a date');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+  // a file pretending to be a photo is refused
+  await staff.upload('/admin/content/photos/new', { category: 'Graduation', caption: 'Fake' }, { data: Buffer.from('<script>alert(1)</script>'), type: 'image/png', name: 'x.png' }, '/admin/content');
+  assert.ok(!(await db.one("SELECT 1 FROM gallery WHERE caption = 'Fake'")));
+  await staff.upload('/admin/content/photos/new', { category: 'Graduation', caption: 'Class of 2026', published: '1' }, { data: png, type: 'image/png', name: 'grad.png' }, '/admin/content');
+  const photo = await db.one("SELECT * FROM gallery WHERE caption = 'Class of 2026'");
+  assert.ok(photo);
+  await staff.upload('/admin/content/trainers/new', { name: 'Mary Atieno', title: 'Head of Tailoring', phone: '0711000111', email: 'mary@example.com', bio: 'Twenty years in fashion.', show_on_site: '1', sort_order: '1' }, { data: png, type: 'image/png', name: 'mary.png' }, '/admin/content');
+  await staff.upload('/admin/content/trainers/new', { name: 'Hidden Trainer', sort_order: '2' }, null, '/admin/content');
+  const page = await staff.req('/admin/content');
+  assert.equal(page.status, 200);
+  assert.match(page.text_, /Mary Atieno/);
+
+  const api = await new Browser().req('/api/content');
+  const j = JSON.parse(api.text_);
+  assert.deepEqual(j.news.map(n => n.title), ['Graduation photos are up']);
+  assert.deepEqual(j.events.map(e => [e.title, e.date, e.location]), [['Open day', '2099-03-14', 'Main hall']]);
+  assert.deepEqual(j.gallery, [{ category: 'Graduation', caption: 'Class of 2026', url: '/media/' + photo.stored_name }]);
+  assert.deepEqual(j.trainers.map(t => t.name), ['Mary Atieno']);
+  assert.ok(!/0711000111|mary@example\.com/.test(api.text_), 'trainer contacts stay private');
+  const img = await new Browser().req('/media/' + photo.stored_name);
+  assert.equal(img.status, 200);
+  assert.match(img.headers.get('content-type'), /image\/png/);
+  assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+  for (const p of ['/media/../.env', '/media/' + photo.stored_name.replace('.png', '.svg'), '/media/abc.png']) assert.equal((await new Browser().req(p)).status, 404, p);
+
+  // hiding and deleting take things off the site, and the photo file goes too
+  await staff.post(`/admin/content/photos/${photo.id}`, { category: 'Graduation', caption: 'Class of 2026', sort_order: '1' }, '/admin/content');
+  assert.equal(JSON.parse((await new Browser().req('/api/content')).text_).gallery.length, 0);
+  await staff.post(`/admin/content/photos/${photo.id}`, { delete: '1' }, '/admin/content');
+  assert.equal((await new Browser().req('/media/' + photo.stored_name)).status, 404);
+  const post = await db.one("SELECT id FROM posts WHERE title = 'Open day'");
+  await staff.post(`/admin/content/posts/${post.id}`, { delete: '1' }, '/admin/content');
+  assert.equal(JSON.parse((await new Browser().req('/api/content')).text_).events.length, 0);
+
+  // the bursar cannot change the website or results
+  const bursar = new Browser();
+  await bursar.post('/admin/login', { email: 'bursar@example.com', password: 'bursar password 1' }, '/admin/login');
+  assert.equal((await bursar.req('/admin/content')).status, 403);
+  assert.equal((await bursar.req('/admin/results')).status, 403);
+  assert.equal((await bursar.req('/admin/owed')).status, 200);
+  for (const p of ['/admin/owed', '/admin/results', '/admin/content', '/admin/users/log']) assert.equal((await staff.req(p)).status, 200, p);
 });

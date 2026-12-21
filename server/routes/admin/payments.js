@@ -100,6 +100,16 @@ module.exports = function (need) {
     res.render('payment', { title: 'Payment ' + (p.reference || '#' + p.id), active: 'payments', p, app, student, matches, verifier });
   });
 
+  // A printable receipt, only for payments that were checked
+  router.get('/:id/receipt', load, async (req, res) => {
+    const p = req.pay;
+    if (p.status !== 'verified') { req.flash('Receipts are only for verified payments.', 'warn'); return res.redirect('/admin/payments/' + p.id); }
+    const student = p.student_id ? await db.one('SELECT * FROM students WHERE id = ?', p.student_id) : null;
+    const fees = student ? await require('../../students').feeSummary(student) : null;
+    const verifier = p.verified_by ? (await db.one('SELECT name FROM users WHERE id = ?', p.verified_by)) : null;
+    res.render('receipt', { title: 'Receipt ' + require('../../util').receiptNo(p), active: 'payments', p, student, fees, verifier, back: '/admin/payments/' + p.id });
+  });
+
   router.post('/:id/status', need('payments.edit'), load, async (req, res) => {
     const p = req.pay;
     const status = statuses.payments[req.body.status] ? req.body.status : p.status;

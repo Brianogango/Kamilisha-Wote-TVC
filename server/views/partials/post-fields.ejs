@@ -1,0 +1,8 @@
+<div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+  <div class="field"><label for="<%= idp %>-kind">Type</label><select id="<%= idp %>-kind" name="kind"><option value="news"<%= p.kind !== 'event' ? ' selected' : '' %>>News</option><option value="event"<%= p.kind === 'event' ? ' selected' : '' %>>Event</option></select></div>
+  <div class="field"><label for="<%= idp %>-date">Event date <span class="muted small">(events only)</span></label><input id="<%= idp %>-date" name="event_date" type="date" value="<%= p.event_date || '' %>"></div>
+  <div class="field"><label for="<%= idp %>-loc">Place</label><input id="<%= idp %>-loc" name="location" type="text" maxlength="150" value="<%= p.location || '' %>" placeholder="e.g. Main hall"></div>
+</div>
+<div class="field"><label for="<%= idp %>-title">Title</label><input id="<%= idp %>-title" name="title" type="text" maxlength="150" value="<%= p.title || '' %>" required></div>
+<div class="field"><label for="<%= idp %>-body">Text</label><textarea id="<%= idp %>-body" name="body" rows="2" maxlength="5000"><%= p.body || '' %></textarea></div>
+<label class="check small"><input type="checkbox" name="published" value="1"<%= p.published ? ' checked' : '' %>> Show on the website</label>
