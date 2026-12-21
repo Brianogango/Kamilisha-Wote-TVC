@@ -12,9 +12,8 @@ const { clean, toInt } = util;
 
 module.exports = function (need) {
   const router = express.Router();
-  const d = () => db.get();
 
-  router.get('/', (req, res) => {
+  router.get('/', async (req, res) => {
     const q = { status: clean(req.query.status, 20), course: clean(req.query.course, 150), q: clean(req.query.q, 100), account: clean(req.query.account, 20) };
     const where = [];
     const params = [];
@@ -22,62 +21,62 @@ module.exports = function (need) {
     if (q.course) { where.push('s.course = ?'); params.push(q.course); }
     if (q.account === 'none') where.push('s.password_hash IS NULL');
     if (q.account === 'yes') where.push('s.password_hash IS NOT NULL');
-    if (q.q) { const l = '%' + q.q + '%'; where.push('(s.name LIKE ? OR s.phone LIKE ? OR s.email LIKE ? OR s.admission_no LIKE ?)'); params.push(l, l, l, l); }
+    if (q.q) { const l = '%' + q.q + '%'; where.push('(s.name ILIKE ? OR s.phone ILIKE ? OR s.email ILIKE ? OR s.admission_no ILIKE ?)'); params.push(l, l, l, l); }
     const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const paidSql = `(SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id)))`;
     if (req.query.export === 'csv') {
-      const rows = d().prepare(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC`).all(...params);
-      require('../../security').audit(req, 'export', 'students CSV');
+      const rows = await db.all(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC`, ...params);
+      await require('../../security').audit(req, 'export', 'students CSV');
       res.set('Content-Type', 'text/csv; charset=utf-8');
       res.set('Content-Disposition', 'attachment; filename="students.csv"');
       return res.send(util.csv(rows.map(r => [r.admission_no, r.name, r.phone, r.email, r.course, r.intake, r.class_time, students.statuses[r.status], r.total_fee, r.paid, r.total_fee == null ? '' : r.total_fee - r.paid, r.password_hash ? 'Yes' : 'No', util.date(r.created_at, false)]),
         ['Admission number', 'Name', 'Phone', 'Email', 'Course', 'Intake', 'Classes', 'Status', 'Total fee', 'Paid', 'Balance', 'Portal account', 'Joined']));
     }
-    const total = d().prepare(`SELECT COUNT(*) n FROM students s ${sql}`).get(...params).n;
+    const total = await db.val(`SELECT COUNT(*) n FROM students s ${sql}`, ...params);
     const pg = util.paginate(total, req.query.page);
-    const rows = d().prepare(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC LIMIT ? OFFSET ?`).all(...params, pg.per, pg.offset);
-    const courses = d().prepare('SELECT name FROM courses ORDER BY sort_order, name').all().map(c => c.name);
-    const owed = d().prepare(`SELECT COALESCE(SUM(MAX(s.total_fee - ${paidSql}, 0)),0) n FROM students s WHERE s.status = 'active' AND s.total_fee IS NOT NULL`).get().n;
+    const rows = await db.all(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC LIMIT ? OFFSET ?`, ...params, pg.per, pg.offset);
+    const courses = (await db.all('SELECT name FROM courses ORDER BY sort_order, name')).map(c => c.name);
+    const owed = await db.val(`SELECT COALESCE(SUM(GREATEST(s.total_fee - ${paidSql}, 0)),0) n FROM students s WHERE s.status = 'active' AND s.total_fee IS NOT NULL`);
     res.render('students', { title: 'Students', active: 'students', rows, pg, q, courses, owed, statuses: students.statuses });
   });
 
   // Enrol an applicant: makes the student record and admission number
-  router.post('/enrol', need('students.edit'), (req, res) => {
-    const app = d().prepare('SELECT * FROM applications WHERE id = ?').get(toInt(req.body.application_id));
+  router.post('/enrol', need('students.edit'), async (req, res) => {
+    const app = await db.one('SELECT * FROM applications WHERE id = ?', toInt(req.body.application_id));
     if (!app) return res.redirect('/admin/applications');
-    const already = d().prepare('SELECT id FROM students WHERE application_id = ?').get(app.id);
+    const already = await db.one('SELECT id FROM students WHERE application_id = ?', app.id);
     if (already) return res.redirect('/admin/students/' + already.id);
-    const s = students.enrolFromApplication(app, req.user.id);
-    logActivity('student', s.id, req.user.id, 'status', { body: `Enrolled from application ${app.ref}. Admission number ${s.admission_no}.` });
+    const s = await students.enrolFromApplication(app, req.user.id);
+    await logActivity('student', s.id, req.user.id, 'status', { body: `Enrolled from application ${app.ref}. Admission number ${s.admission_no}.` });
     req.flash(`${s.name} is now student ${s.admission_no}. Next, send the portal invite.`);
     res.redirect('/admin/students/' + s.id);
   });
 
-  function load(req, res, next) {
-    const s = d().prepare('SELECT * FROM students WHERE id = ?').get(toInt(req.params.id));
+  async function load(req, res, next) {
+    const s = await db.one('SELECT * FROM students WHERE id = ?', toInt(req.params.id));
     if (!s) return res.status(404).render('error', { title: 'Not found', message: 'That student does not exist.' });
     req.student = s;
     next();
   }
 
-  router.get('/:id', load, (req, res) => {
+  router.get('/:id', load, async (req, res) => {
     const s = req.student;
-    const fees = students.feeSummary(s);
-    const app = s.application_id ? d().prepare('SELECT id, ref, created_at FROM applications WHERE id = ?').get(s.application_id) : null;
-    const regPaid = students.registrationPaid({ application_id: s.application_id, student_id: s.id, course: s.course });
-    const courses = d().prepare('SELECT * FROM courses ORDER BY sort_order, name').all();
-    const intakes = d().prepare('SELECT name FROM intakes ORDER BY is_open DESC, id DESC').all();
-    const requests = d().prepare('SELECT id, subject, status, created_at FROM messages WHERE student_id = ? ORDER BY id DESC LIMIT 20').all(s.id);
+    const fees = await students.feeSummary(s);
+    const app = s.application_id ? (await db.one('SELECT id, ref, created_at FROM applications WHERE id = ?', s.application_id)) : null;
+    const regPaid = await students.registrationPaid({ application_id: s.application_id, student_id: s.id, course: s.course });
+    const courses = await db.all('SELECT * FROM courses ORDER BY sort_order, name');
+    const intakes = await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC');
+    const requests = await db.all('SELECT id, subject, status, created_at FROM messages WHERE student_id = ? ORDER BY id DESC LIMIT 20', s.id);
     const inviteLink = req.session.data.inviteLink && req.session.data.inviteLink.id === s.id ? req.session.data.inviteLink.url : null;
     if (inviteLink) delete req.session.data.inviteLink;
     res.render('student', {
       title: s.name, active: 'students', st: s, fees, app, regPaid, courses, intakes, requests, inviteLink,
-      statuses: students.statuses, activity: activityFor('student', s.id), mailReady: mail.mailReady(),
+      statuses: students.statuses, activity: await activityFor('student', s.id), mailReady: mail.mailReady(),
       inviteValid: s.invite_expires && s.invite_expires > Date.now(), purposes: util.paymentPurposes, methods: util.paymentMethods,
     });
   });
 
-  router.post('/:id/update', need('students.edit'), load, (req, res) => {
+  router.post('/:id/update', need('students.edit'), load, async (req, res) => {
     const s = req.student;
     const b = req.body;
     const v = {
@@ -86,25 +85,24 @@ module.exports = function (need) {
       status: students.statuses[b.status] ? b.status : s.status,
     };
     if (v.email && !mail.validEmail(v.email)) { req.flash('Please check the email address.', 'error'); return res.redirect('/admin/students/' + s.id); }
-    if (v.email && d().prepare('SELECT 1 FROM students WHERE email = ? AND id != ?').get(v.email, s.id)) { req.flash('Another student already uses that email.', 'error'); return res.redirect('/admin/students/' + s.id); }
+    if (v.email && (await db.one('SELECT 1 FROM students WHERE lower(email) = lower(?) AND id <> ?', v.email, s.id))) { req.flash('Another student already uses that email.', 'error'); return res.redirect('/admin/students/' + s.id); }
     // only the bursar and administrators change what a student owes
     const total = auth.can(req.user, 'payments.edit') && 'total_fee' in b ? toInt(b.total_fee) : s.total_fee;
-    if (total !== s.total_fee) require('../../security').audit(req, 'student.fee-changed', `${s.admission_no}: ${s.total_fee ?? '-'} → ${total ?? '-'}`);
-    d().prepare('UPDATE students SET name = ?, phone = ?, email = ?, id_number = ?, course = ?, intake = ?, class_time = ?, status = ?, total_fee = ?, updated_at = ? WHERE id = ?')
-      .run(v.name, v.phone, v.email, v.id_number, v.course, v.intake, v.class_time, v.status, total, db.now(), s.id);
+    if (total !== s.total_fee) await require('../../security').audit(req, 'student.fee-changed', `${s.admission_no}: ${s.total_fee ?? '-'} → ${total ?? '-'}`);
+    await db.run('UPDATE students SET name = ?, phone = ?, email = ?, id_number = ?, course = ?, intake = ?, class_time = ?, status = ?, total_fee = ?, updated_at = ? WHERE id = ?', v.name, v.phone, v.email, v.id_number, v.course, v.intake, v.class_time, v.status, total, db.now(), s.id);
     const changes = [];
     if (v.status !== s.status) changes.push(`Status: ${students.statuses[s.status]} → ${students.statuses[v.status]}`);
     if (total !== s.total_fee) changes.push(`Total fee: ${util.money(s.total_fee) || 'not set'} → ${util.money(total) || 'not set'}`);
     if (v.course !== s.course) changes.push(`Course: ${v.course}`);
-    if (changes.length) logActivity('student', s.id, req.user.id, 'status', { body: changes.join('\n') });
-    if (!students.canSignIn(v)) auth.studentSessions.endAllFor(s.id);
+    if (changes.length) await logActivity('student', s.id, req.user.id, 'status', { body: changes.join('\n') });
+    if (!students.canSignIn(v)) await auth.studentSessions.endAllFor(s.id);
     req.flash('Saved.');
     res.redirect('/admin/students/' + s.id);
   });
 
-  router.post('/:id/note', need('students.edit'), load, (req, res) => {
+  router.post('/:id/note', need('students.edit'), load, async (req, res) => {
     const body = clean(req.body.body, 5000);
-    if (body) logActivity('student', req.student.id, req.user.id, 'note', { body });
+    if (body) await logActivity('student', req.student.id, req.user.id, 'note', { body });
     res.redirect('/admin/students/' + req.student.id + '#history');
   });
 
@@ -114,39 +112,39 @@ module.exports = function (need) {
     const channel = ['email', 'whatsapp', 'link'].includes(req.body.channel) ? req.body.channel : 'email';
     const back = '/admin/students/' + s.id;
     if (!students.canSignIn(s)) { req.flash('This student is ' + students.statuses[s.status].toLowerCase() + '. Make them active first.', 'warn'); return res.redirect(back); }
-    const regPaid = students.registrationPaid({ application_id: s.application_id, student_id: s.id, course: s.course });
+    const regPaid = await students.registrationPaid({ application_id: s.application_id, student_id: s.id, course: s.course });
     if (!regPaid && !(req.body.override === '1' && req.user.role === 'admin')) {
       req.flash('The registration fee has not been verified yet. Verify the payment first, or an administrator can tick "send anyway".', 'warn');
       return res.redirect(back);
     }
     if (channel === 'email' && !s.email) { req.flash('This student has no email. Add one, or send the invite on WhatsApp.', 'warn'); return res.redirect(back); }
-    const url = students.makeInvite(s, req);
-    require('../../security').audit(req, 'student.invite', `${s.admission_no} by ${channel}${regPaid ? '' : ' (fee not verified, sent anyway)'}`);
-    const set = settings.all();
+    const url = await students.makeInvite(s, req);
+    await require('../../security').audit(req, 'student.invite', `${s.admission_no} by ${channel}${regPaid ? '' : ' (fee not verified, sent anyway)'}`);
+    const set = await settings.all();
     const first = util.firstName(s.name);
     const days = students.INVITE_DAYS;
     const text = `Hello ${first},\n\nWelcome to ${set.short_name}. Your admission number is ${s.admission_no}.\n\nCreate your student account here to see your details, fees and payments:\n${url}\n\nThe link works once and expires in ${days} days.\n\n${set.short_name}, ${set.phone}`;
     if (channel === 'email') {
       const err = await mail.send({ to: s.email, subject: `Your ${set.short_name} student account`, text });
       if (err) { req.flash('Invite not sent. ' + err, 'error'); return res.redirect(back); }
-      logActivity('student', s.id, req.user.id, 'reply', { channel: 'email', subject: `Portal invite (to ${s.email})`, body: text.replace(url, '[invite link]') });
+      await logActivity('student', s.id, req.user.id, 'reply', { channel: 'email', subject: `Portal invite (to ${s.email})`, body: text.replace(url, '[invite link]') });
       req.flash('Invite sent to ' + s.email + '.');
       return res.redirect(back);
     }
     if (channel === 'whatsapp') {
       if (!s.phone) { req.flash('This student has no phone number.', 'warn'); return res.redirect(back); }
-      logActivity('student', s.id, req.user.id, 'reply', { channel: 'whatsapp', subject: 'Portal invite', body: text.replace(url, '[invite link]') });
+      await logActivity('student', s.id, req.user.id, 'reply', { channel: 'whatsapp', subject: 'Portal invite', body: text.replace(url, '[invite link]') });
       return res.redirect(util.waLink(s.phone, text));
     }
-    logActivity('student', s.id, req.user.id, 'note', { body: 'Made a portal invite link to share by hand.' });
+    await logActivity('student', s.id, req.user.id, 'note', { body: 'Made a portal invite link to share by hand.' });
     req.session.data.inviteLink = { id: s.id, url };
     res.redirect(back + '#account');
   });
 
-  router.post('/:id/revoke', need('students.edit'), load, (req, res) => {
-    d().prepare('UPDATE students SET invite_hash = NULL, invite_expires = NULL WHERE id = ?').run(req.student.id);
-    auth.studentSessions.endAllFor(req.student.id);
-    logActivity('student', req.student.id, req.user.id, 'note', { body: 'Cancelled invite links and signed the student out.' });
+  router.post('/:id/revoke', need('students.edit'), load, async (req, res) => {
+    await db.run('UPDATE students SET invite_hash = NULL, invite_expires = NULL WHERE id = ?', req.student.id);
+    await auth.studentSessions.endAllFor(req.student.id);
+    await logActivity('student', req.student.id, req.user.id, 'note', { body: 'Cancelled invite links and signed the student out.' });
     req.flash('Invite links cancelled and the student signed out of the portal.');
     res.redirect('/admin/students/' + req.student.id + '#account');
   });

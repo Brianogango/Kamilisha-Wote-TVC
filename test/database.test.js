@@ -1,0 +1,113 @@
+'use strict';
+/* The database itself: migrations, the rules the tables enforce, and what happens when two requests
+   arrive at the same moment. Uses the test database, wiped on every run. */
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://kamilisha:devpass@127.0.0.1:5432/kamilisha_test';
+if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
+process.env.MAIL_TRANSPORT = 'memory';
+process.env.APP_SECRET = 'test-secret-for-the-test-run-only-1234567890';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const createApp = require('../server/app');
+const db = require('../server/db');
+const migrate = require('../server/migrate');
+const students = require('../server/students');
+const settings = require('../server/settings');
+
+let server, base;
+const post = (path, json) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }).then(async r => ({ status: r.status, body: await r.json() }));
+
+test.before(async () => {
+  await migrate.down({ steps: 1000 });
+  await migrate.up();
+  const app = createApp();
+  await new Promise(r => { server = app.listen(0, '127.0.0.1', r); });
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+test.after(async () => { server.close(); await db.close(); });
+
+test('migrations: all applied, each can be undone and redone', async () => {
+  const st = await migrate.status();
+  assert.ok(st.length >= 2);
+  for (const m of st) { assert.ok(m.appliedAt, m.name + ' applied'); assert.ok(m.canUndo, m.name + ' has a down file'); assert.equal(m.changed, false); }
+  assert.equal(await migrate.pending(), 0);
+  const last = st[st.length - 1].version;
+  assert.deepEqual(await migrate.down({ steps: 1 }), [last]);
+  assert.equal(await migrate.pending(), 1);
+  assert.deepEqual(await migrate.up(), [last]);
+  assert.deepEqual(await migrate.up(), [], 'running again does nothing');
+  assert.equal(await db.val('SELECT COUNT(*) FROM courses'), 7, 'seed data back once, not twice');
+});
+
+test('health check answers when the database is up', async () => {
+  const r = await fetch(base + '/healthz');
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'ok');
+});
+
+test('settings are saved and read back', async () => {
+  await settings.set({ paybill: '123456', bank_name: 'Test Bank' });
+  const s = await settings.all();
+  assert.equal(s.paybill, '123456');
+  assert.equal(s.bank_name, 'Test Bank');
+  assert.equal(await settings.get('short_name'), 'Kamilisha Wote', 'defaults fill the gaps');
+  await settings.set({ paybill: '' });
+});
+
+test('the same M-Pesa code sent twice at once is only recorded once', async () => {
+  const form = { name: 'Rose Achieng', phone: '0712 345 678', amount: '1000', reference: 'TQA1B2C3D4', purpose: 'Registration fee' };
+  const answers = await Promise.all([1, 2, 3, 4].map(() => post('/api/forms/payment', form)));
+  for (const a of answers) assert.equal(a.body.ok, true);
+  assert.equal(await db.val("SELECT COUNT(*) FROM payments WHERE upper(reference) = 'TQA1B2C3D4'"), 1);
+  // lower case is the same code
+  const again = await post('/api/forms/payment', { ...form, reference: 'tqa1b2c3d4' });
+  assert.equal(again.body.duplicate, true);
+});
+
+test('the tables refuse bad data', async () => {
+  await assert.rejects(db.run("INSERT INTO payments (name, amount) VALUES ('X', -5)"), /check/i);
+  await assert.rejects(db.run("INSERT INTO applications (ref, course, name, phone, status) VALUES ('R1', 'C', 'N', '1', 'maybe')"), /check/i);
+  await assert.rejects(db.run("INSERT INTO users (name, email, password_hash, role) VALUES ('A', 'a@b.co', 'x', 'owner')"), /check/i);
+  await db.run("INSERT INTO users (name, email, password_hash) VALUES ('A', 'Same@Example.com', 'x')");
+  await assert.rejects(db.run("INSERT INTO users (name, email, password_hash) VALUES ('B', 'same@example.COM', 'x')"), e => db.isDuplicate(e));
+  await assert.rejects(db.run("UPDATE payments SET status = 'verified', verified_at = NULL"), /check/i, 'a verified payment needs a time');
+});
+
+test('two staff enrolling the same applicant at once make one student', async () => {
+  const id = await db.insert("INSERT INTO applications (ref, course, name, phone, email) VALUES ('KW26-RACE01', 'Art of Event Decor', 'Mary Wanjiru', '0722000111', 'mary@example.com')");
+  const app = await db.one('SELECT * FROM applications WHERE id = ?', id);
+  const [a, b] = await Promise.all([students.enrolFromApplication(app, null), students.enrolFromApplication(app, null)]);
+  assert.equal(a.id, b.id);
+  assert.equal(await db.val('SELECT COUNT(*) FROM students WHERE application_id = ?', id), 1);
+  assert.match(a.admission_no, /^KW\/\d{4}\/0001$/);
+  assert.equal(a.total_fee, 31000, 'registration 1,000 + course 30,000');
+});
+
+test('different applicants enrolled at once get different admission numbers', async () => {
+  const apps = [];
+  for (let i = 0; i < 5; i++) {
+    const id = await db.insert('INSERT INTO applications (ref, course, name, phone) VALUES (?, ?, ?, ?)', 'KW26-PAR0' + i, 'Tailoring and Dressmaking', 'Learner ' + i, '07330000' + i);
+    apps.push(await db.one('SELECT * FROM applications WHERE id = ?', id));
+  }
+  const made = await Promise.all(apps.map(a => students.enrolFromApplication(a, null)));
+  assert.equal(new Set(made.map(s => s.admission_no)).size, 5);
+});
+
+test('a second student with an email already in use is enrolled without the email', async () => {
+  const id = await db.insert("INSERT INTO applications (ref, course, name, phone, email) VALUES ('KW26-DUPE01', 'Painting and Fine Arts', 'Mary W. again', '0722000999', 'MARY@example.com')");
+  const s = await students.enrolFromApplication(await db.one('SELECT * FROM applications WHERE id = ?', id), null);
+  assert.equal(s.email, null);
+});
+
+test('a failed transaction leaves nothing behind', async () => {
+  const before = await db.val('SELECT COUNT(*) FROM templates');
+  await assert.rejects(db.tx(async q => {
+    await q.run("INSERT INTO templates (name, body) VALUES ('Half done', 'x')");
+    throw new Error('stop');
+  }), /stop/);
+  assert.equal(await db.val('SELECT COUNT(*) FROM templates'), before);
+});
+
+test('question marks inside quoted text are not treated as values', () => {
+  assert.equal(db.toPg("SELECT '?' AS q, a FROM t WHERE b = ? AND c = ?"), "SELECT '?' AS q, a FROM t WHERE b = $1 AND c = $2");
+});

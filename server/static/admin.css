@@ -221,3 +221,38 @@ details.more>div{padding:0 16px 16px}
   .card,.tablewrap{box-shadow:none;border-color:#ccc}
   .portal-main,.main{padding:0;max-width:none}
 }
+
+/* Courses and fees: where learners pay */
+.paycard-head{align-items:flex-start;margin-bottom:12px}
+.paycard .flash{margin:0 0 16px}
+.payform{min-width:0}
+.paybox{border:1px solid var(--line);border-radius:var(--radius);padding:4px 18px 6px;margin:0 0 16px;background:var(--paper)}
+.paybox legend{display:flex;align-items:center;gap:10px;padding:0 8px;margin-left:-8px;font:700 16px/1.3 var(--head);color:var(--ink)}
+.paybox-icon{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;font:800 13px/1 var(--font);color:#fff}
+.paybox-icon.mpesa{background:#2E8B3D}
+.paybox-icon.bank{background:var(--blue)}
+.paybox-icon.web{background:var(--brown)}
+.paybox .grid{gap:0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 8px}
+.chip{border:1px solid var(--line);background:var(--cream);color:var(--brown-d);border-radius:999px;padding:5px 12px;font:600 13px/1.3 var(--font);cursor:pointer}
+.chip:hover{border-color:var(--brown)}
+.chip[aria-pressed="true"]{background:var(--brown);border-color:var(--brown);color:#fff}
+.savebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:4px 0 12px}
+.paycard .hint{font-size:13px;color:var(--muted);font-weight:400}
+.paybox .check{margin-top:6px}
+.paypreview{position:sticky;top:76px;background:var(--cream);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.paypreview h3{margin-bottom:2px}
+.pv-block{background:var(--paper);border:1px solid var(--line-2);border-radius:12px;padding:14px 16px;margin-top:12px}
+.pv-title{font:700 14px/1.3 var(--head);margin-bottom:8px;color:var(--brown-d)}
+.pv-steps{margin:0;padding-left:20px;font-size:14px}
+.pv-steps li{margin:3px 0}
+.pv-line{margin:10px 0 0;font-size:14px}
+.pv-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+.pv-dl dt{color:var(--muted)}
+.pv-dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.pv-empty{margin:12px 0 0;padding:12px 14px;border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--muted)}
+.pv-rules{margin-top:14px}
+.pv-rules ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
+.pv-rules li{margin:3px 0}
+.pv-val:empty::before{content:"—";color:var(--muted);font-weight:400}
+@media (max-width:960px){.paypreview{position:static}}

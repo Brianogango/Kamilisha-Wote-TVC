@@ -10,59 +10,58 @@ const { statuses, messageKinds, clean, toInt } = util;
 
 module.exports = function (need) {
   const router = express.Router();
-  const d = () => db.get();
 
-  router.get('/', (req, res) => {
+  router.get('/', async (req, res) => {
     const q = { status: clean(req.query.status, 20), kind: clean(req.query.kind, 20), q: clean(req.query.q, 100) };
     const where = [];
     const params = [];
     if (q.status === 'open') where.push("status IN ('new','open')");
     else if (statuses.messages[q.status]) { where.push('status = ?'); params.push(q.status); }
     if (messageKinds[q.kind]) { where.push('kind = ?'); params.push(q.kind); }
-    if (q.q) { const l = '%' + q.q + '%'; where.push('(name LIKE ? OR phone LIKE ? OR email LIKE ? OR body LIKE ? OR subject LIKE ?)'); params.push(l, l, l, l, l); }
+    if (q.q) { const l = '%' + q.q + '%'; where.push('(name ILIKE ? OR phone ILIKE ? OR email ILIKE ? OR body ILIKE ? OR subject ILIKE ?)'); params.push(l, l, l, l, l); }
     const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
-    const total = d().prepare(`SELECT COUNT(*) n FROM messages ${sql}`).get(...params).n;
+    const total = await db.val(`SELECT COUNT(*) n FROM messages ${sql}`, ...params);
     const pg = util.paginate(total, req.query.page);
-    const rows = d().prepare(`SELECT * FROM messages ${sql} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...params, pg.per, pg.offset);
+    const rows = await db.all(`SELECT * FROM messages ${sql} ORDER BY id DESC LIMIT ? OFFSET ?`, ...params, pg.per, pg.offset);
     res.render('messages', { title: 'Messages', active: 'messages', rows, pg, q });
   });
 
-  function load(req, res, next) {
-    const m = d().prepare('SELECT * FROM messages WHERE id = ?').get(toInt(req.params.id));
+  async function load(req, res, next) {
+    const m = await db.one('SELECT * FROM messages WHERE id = ?', toInt(req.params.id));
     if (!m) return res.status(404).render('error', { title: 'Not found', message: 'That message does not exist.' });
     req.msg = m;
     next();
   }
 
-  router.get('/:id', load, (req, res) => {
+  router.get('/:id', load, async (req, res) => {
     const m = req.msg;
     if (m.status === 'new') {
-      d().prepare("UPDATE messages SET status = 'open', updated_at = ? WHERE id = ?").run(db.now(), m.id);
+      await db.run("UPDATE messages SET status = 'open', updated_at = ? WHERE id = ?", db.now(), m.id);
       m.status = 'open';
     }
-    const s = settings.all();
-    const course = m.course ? d().prepare('SELECT * FROM courses WHERE name = ?').get(m.course) : null;
-    const templates = d().prepare('SELECT * FROM templates ORDER BY name').all().map(t => {
+    const s = await settings.all();
+    const course = m.course ? (await db.one('SELECT * FROM courses WHERE name = ?', m.course)) : null;
+    const templates = (await db.all('SELECT * FROM templates ORDER BY name')).map(t => {
       const vars = util.templateVars(s, m, course);
       return { id: t.id, name: t.name, subject: util.fillTemplate(t.subject, vars), body: util.fillTemplate(t.body, vars) };
     });
-    const apps = m.phone ? d().prepare("SELECT id, ref, course, status FROM applications WHERE REPLACE(phone, ' ', '') = REPLACE(?, ' ', '') ORDER BY id DESC").all(m.phone) : [];
-    res.render('message', { title: m.subject || 'Message', active: 'messages', m, templates, apps, activity: activityFor('message', m.id), mailReady: mail.mailReady() });
+    const apps = m.phone ? (await db.all("SELECT id, ref, course, status FROM applications WHERE regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') ORDER BY id DESC LIMIT 20", m.phone)) : [];
+    res.render('message', { title: m.subject || 'Message', active: 'messages', m, templates, apps, activity: await activityFor('message', m.id), mailReady: mail.mailReady() });
   });
 
-  router.post('/:id/status', load, (req, res) => {
+  router.post('/:id/status', load, async (req, res) => {
     const status = statuses.messages[req.body.status] ? req.body.status : req.msg.status;
     if (status !== req.msg.status) {
-      d().prepare('UPDATE messages SET status = ?, updated_at = ? WHERE id = ?').run(status, db.now(), req.msg.id);
-      logActivity('message', req.msg.id, req.user.id, 'status', { body: `Status: ${statuses.messages[req.msg.status]} → ${statuses.messages[status]}` });
+      await db.run('UPDATE messages SET status = ?, updated_at = ? WHERE id = ?', status, db.now(), req.msg.id);
+      await logActivity('message', req.msg.id, req.user.id, 'status', { body: `Status: ${statuses.messages[req.msg.status]} → ${statuses.messages[status]}` });
     }
     req.flash('Saved.');
     res.redirect('/admin/messages/' + req.msg.id);
   });
 
-  router.post('/:id/note', load, (req, res) => {
+  router.post('/:id/note', load, async (req, res) => {
     const body = clean(req.body.body, 5000);
-    if (body) logActivity('message', req.msg.id, req.user.id, 'note', { body });
+    if (body) await logActivity('message', req.msg.id, req.user.id, 'note', { body });
     res.redirect('/admin/messages/' + req.msg.id + '#history');
   });
 
@@ -74,26 +73,26 @@ module.exports = function (need) {
     if (!subject || !body) { req.flash('Write a subject and a message first.', 'warn'); return res.redirect('/admin/messages/' + m.id + '#reply'); }
     const err = await mail.send({ to, subject, text: body });
     if (err) { req.flash('Not sent. ' + err, 'error'); return res.redirect('/admin/messages/' + m.id + '#reply'); }
-    logActivity('message', m.id, req.user.id, 'reply', { channel: 'email', subject: `${subject} (to ${to})`, body });
-    d().prepare("UPDATE messages SET status = 'replied', updated_at = ? WHERE id = ?").run(db.now(), m.id);
+    await logActivity('message', m.id, req.user.id, 'reply', { channel: 'email', subject: `${subject} (to ${to})`, body });
+    await db.run("UPDATE messages SET status = 'replied', updated_at = ? WHERE id = ?", db.now(), m.id);
     req.flash('Email sent to ' + to + '.');
     res.redirect('/admin/messages/' + m.id + '#history');
   });
 
-  router.post('/:id/whatsapp', load, (req, res) => {
+  router.post('/:id/whatsapp', load, async (req, res) => {
     const m = req.msg;
     const body = clean(req.body.body, 5000);
-    logActivity('message', m.id, req.user.id, 'reply', { channel: 'whatsapp', body: body || '(opened a chat)' });
-    d().prepare("UPDATE messages SET status = 'replied', updated_at = ? WHERE id = ?").run(db.now(), m.id);
+    await logActivity('message', m.id, req.user.id, 'reply', { channel: 'whatsapp', body: body || '(opened a chat)' });
+    await db.run("UPDATE messages SET status = 'replied', updated_at = ? WHERE id = ?", db.now(), m.id);
     res.redirect(util.waLink(m.phone, body));
   });
 
-  router.post('/:id/delete', need('applications.delete'), load, (req, res) => {
-    d().transaction(() => {
-      d().prepare("DELETE FROM activity WHERE entity = 'message' AND entity_id = ?").run(req.msg.id);
-      d().prepare('DELETE FROM messages WHERE id = ?').run(req.msg.id);
-    })();
-    require('../../security').audit(req, 'message.deleted', '#' + req.msg.id + ' from ' + (req.msg.name || ''));
+  router.post('/:id/delete', need('applications.delete'), load, async (req, res) => {
+    await db.tx(async q => {
+      await q.run("DELETE FROM activity WHERE entity = 'message' AND entity_id = ?", req.msg.id);
+      await q.run('DELETE FROM messages WHERE id = ?', req.msg.id);
+    });
+    await require('../../security').audit(req, 'message.deleted', '#' + req.msg.id + ' from ' + (req.msg.name || ''));
     req.flash('Message deleted.');
     res.redirect('/admin/messages');
   });

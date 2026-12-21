@@ -61,4 +61,38 @@
   document.querySelectorAll('form[data-wa]').forEach(function (f) {
     f.addEventListener('submit', function () { setTimeout(function () { location.reload(); }, 1500); });
   });
+
+  // Courses and fees: quick choices and the live "What learners see" preview
+  document.querySelectorAll('[data-fill]').forEach(function (b) {
+    var input = document.getElementById(b.getAttribute('data-fill'));
+    if (!input) return;
+    var mark = function () { b.setAttribute('aria-pressed', input.value.trim() === b.getAttribute('data-value') ? 'true' : 'false'); };
+    b.addEventListener('click', function () { input.value = b.getAttribute('data-value'); input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); });
+    input.addEventListener('input', mark);
+    mark();
+  });
+  var payForm = document.querySelector('[data-pay-form]');
+  if (payForm) {
+    var val = function (n) { var el = payForm.elements[n]; return el ? el.value.trim() : ''; };
+    var show = function (key, on) { document.querySelectorAll('[data-pv="' + key + '"]').forEach(function (el) { el.hidden = !on; }); };
+    var update = function () {
+      document.querySelectorAll('[data-pv-text]').forEach(function (el) { el.textContent = val(el.getAttribute('data-pv-text')); });
+      document.querySelectorAll('[data-pv-list]').forEach(function (ul) {
+        ul.textContent = '';
+        val(ul.getAttribute('data-pv-list')).split('\n').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (t) {
+          var li = document.createElement('li'); li.textContent = t; ul.appendChild(li);
+        });
+      });
+      var paybill = !!val('paybill'), till = !!val('till');
+      show('mpesa', paybill || till);
+      document.querySelectorAll('[data-pv="mpesa"] .pv-steps').forEach(function (el) { el.hidden = !paybill; });
+      show('till', till);
+      show('mpesa-empty', !paybill && !till);
+      show('bank', !!val('bank_account'));
+      show('bank-empty', !val('bank_account'));
+      show('branch', !!val('bank_branch'));
+    };
+    payForm.addEventListener('input', update);
+    update();
+  }
 })();

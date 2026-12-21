@@ -47,4 +47,9 @@
 <% if (mailReady) { %>
 <form method="post" action="/admin/settings/test-email" class="mt"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn secondary" type="submit">Send me a test email</button></form>
 <% } %>
+<section class="card mt" id="system"><h2>System</h2>
+  <p>Database: <% if (system.ok) { %><span class="badge b-yes">Connected</span> PostgreSQL <%= system.version %>, <%= system.size %><% } else { %><span class="badge b-no">Not reachable</span><% } %></p>
+  <p>Database updates: <%= system.applied %> of <%= system.total %> applied<% if (system.pending) { %> · <strong><%= system.pending %> waiting</strong>. Run <code>npm run migrate</code> on the server.<% } else { %> · up to date<% } %></p>
+  <p class="small muted">Records: <%= system.counts.applications %> applications, <%= system.counts.students %> students, <%= system.counts.payments %> payments, <%= system.counts.messages %> messages. Backups run nightly on the server (see DEPLOY.md).</p>
+</section>
 <%- include('partials/bottom') %>

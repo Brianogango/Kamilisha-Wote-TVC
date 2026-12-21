@@ -11,17 +11,21 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
+    "migrate": "node server/scripts/migrate.js up",
+    "migrate:status": "node server/scripts/migrate.js status",
+    "migrate:down": "node server/scripts/migrate.js down",
+    "migrate:new": "node server/scripts/migrate.js new",
     "create-admin": "node server/scripts/create-admin.js",
     "backup": "node server/scripts/backup.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "nodemailer": "^10.6.10",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4"
   }
 }

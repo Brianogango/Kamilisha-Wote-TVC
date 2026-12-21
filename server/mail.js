@@ -32,7 +32,7 @@ const validEmail = s => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(String(
 async function send({ to, subject, text, replyTo }) {
   if (!validEmail(to)) return 'The email address is not valid.';
   if (!mailReady()) return 'Email is not set up on the server yet (SMTP settings in .env).';
-  const s = settings.all();
+  const s = await settings.all();
   try {
     await getTransport().sendMail({
       from: { name: s.mail_from_name || s.short_name, address: config.mailFrom || 'no-reply@localhost' },
@@ -50,10 +50,12 @@ async function send({ to, subject, text, replyTo }) {
 
 /** Tell staff about something new on the website. Never blocks or fails the visitor. */
 function notifyStaff(kind, subject, text) {
-  const s = settings.all();
-  if (s['notify_' + kind] !== '1' || !mailReady()) return;
-  const list = String(s.notify_emails || '').split(/[\s,;]+/).filter(validEmail);
-  for (const to of list) send({ to, subject, text }).catch(() => {});
+  if (!mailReady()) return;
+  settings.all().then(s => {
+    if (s['notify_' + kind] !== '1') return;
+    const list = String(s.notify_emails || '').split(/[\s,;]+/).filter(validEmail);
+    for (const to of list) send({ to, subject, text }).catch(() => {});
+  }).catch(e => console.error('staff alert failed:', e.message));
 }
 
 module.exports = { send, notifyStaff, mailReady, validEmail, outbox };

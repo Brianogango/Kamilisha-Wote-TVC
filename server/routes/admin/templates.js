@@ -4,33 +4,34 @@ const db = require('../../db');
 const { clean, toInt } = require('../../util');
 
 const router = express.Router();
-const d = () => db.get();
 
-router.get('/', (req, res) => {
-  const templates = d().prepare('SELECT * FROM templates ORDER BY name').all();
+router.get('/', async (req, res) => {
+  const templates = await db.all('SELECT * FROM templates ORDER BY name');
   res.render('templates', { title: 'Reply templates', active: 'templates', templates });
 });
 
-router.post('/new', (req, res) => {
+router.post('/new', async (req, res) => {
   const name = clean(req.body.name, 120);
   const body = clean(req.body.body, 20000);
   if (!name || !body) { req.flash('A template needs a name and a message.', 'warn'); return res.redirect('/admin/templates'); }
-  d().prepare('INSERT INTO templates (name, subject, body, created_at) VALUES (?, ?, ?, ?)').run(name, clean(req.body.subject, 200), body, db.now());
+  if (await db.one('SELECT 1 FROM templates WHERE lower(name) = lower(?)', name)) { req.flash('There is already a template called ' + name + '.', 'warn'); return res.redirect('/admin/templates'); }
+  await db.run('INSERT INTO templates (name, subject, body) VALUES (?, ?, ?)', name, clean(req.body.subject, 200), body);
   req.flash('Template added.');
   res.redirect('/admin/templates');
 });
 
-router.post('/:id', (req, res) => {
+router.post('/:id', async (req, res) => {
   const id = toInt(req.params.id);
   if (req.body.delete === '1') {
-    d().prepare('DELETE FROM templates WHERE id = ?').run(id);
+    await db.run('DELETE FROM templates WHERE id = ?', id);
     req.flash('Template deleted.');
     return res.redirect('/admin/templates');
   }
   const name = clean(req.body.name, 120);
   const body = clean(req.body.body, 20000);
   if (!name || !body) { req.flash('A template needs a name and a message.', 'warn'); return res.redirect('/admin/templates'); }
-  d().prepare('UPDATE templates SET name = ?, subject = ?, body = ? WHERE id = ?').run(name, clean(req.body.subject, 200), body, id);
+  if (await db.one('SELECT 1 FROM templates WHERE lower(name) = lower(?) AND id <> ?', name, id)) { req.flash('There is already a template called ' + name + '.', 'warn'); return res.redirect('/admin/templates'); }
+  await db.run('UPDATE templates SET name = ?, subject = ?, body = ? WHERE id = ?', name, clean(req.body.subject, 200), body, id);
   req.flash('Template saved.');
   res.redirect('/admin/templates#t-' + id);
 });

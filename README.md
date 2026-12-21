@@ -8,13 +8,19 @@ The public website is plain HTML, CSS and a little JavaScript. A Node.js server 
   and sees their details, fee balance, payments and fee statement, confirms M-Pesa payments and sends requests to the office.
 - **Website API** at `/api`: the forms save straight into the admin, and fees, intakes, payment details and notices on the pages come from the admin.
 
-To put it on a server, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer:
+Data is kept in **PostgreSQL**. The tables are built by numbered migration files in `server/migrations`
+(see "Database migrations" in DEPLOY.md).
+
+To put it on a server, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer (with PostgreSQL installed):
 
 ```bash
 npm install
+createdb kamilisha_dev                       # and kamilisha_test for the tests
+cp .env.example .env                         # set DATABASE_URL=postgres://USER:PASS@127.0.0.1/kamilisha_dev and NODE_ENV=development
+npm run migrate          # make the tables and add the courses and fees
 npm run create-admin     # make your staff account
 npm run dev              # then open http://localhost:3000 and http://localhost:3000/admin
-npm test                 # end-to-end tests
+TEST_DATABASE_URL=postgres://USER:PASS@127.0.0.1/kamilisha_test npm test   # end-to-end and database tests (wipes the test database)
 ```
 
 The pages still work as a plain static site (for example on GitHub Pages): forms then fall back to email through FormSubmit.

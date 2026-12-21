@@ -1,6 +1,8 @@
 'use strict';
 const express = require('express');
 const settings = require('../../settings');
+const db = require('../../db');
+const migrate = require('../../migrate');
 const mail = require('../../mail');
 const config = require('../../config');
 const { clean } = require('../../util');
@@ -8,16 +10,34 @@ const security = require('../../security');
 
 const router = express.Router();
 
-router.get('/', (req, res) => {
+/* What the System box shows: is the database up, are all migrations applied, how big is it. */
+async function systemInfo() {
+  try {
+    const [version, size, list, counts] = await Promise.all([
+      db.val("SELECT current_setting('server_version')"),
+      db.val('SELECT pg_size_pretty(pg_database_size(current_database()))'),
+      migrate.status(),
+      db.one(`SELECT (SELECT COUNT(*) FROM applications) applications, (SELECT COUNT(*) FROM students) students,
+        (SELECT COUNT(*) FROM payments) payments, (SELECT COUNT(*) FROM messages) messages`),
+    ]);
+    const applied = list.filter(m => m.appliedAt).length;
+    return { ok: true, version: String(version).split(' ')[0], size, applied, total: list.length, pending: list.length - applied, counts };
+  } catch (e) {
+    console.error('system info failed:', e.message);
+    return { ok: false, applied: 0, total: 0, pending: 0, counts: {} };
+  }
+}
+
+router.get('/', async (req, res) => {
   res.render('settings', {
     title: 'Settings', active: 'settings', mailReady: mail.mailReady(),
-    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl,
+    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl, system: await systemInfo(),
   });
 });
 
 const flag = v => (v === '1' ? '1' : '0');
 
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const b = req.body;
   const emails = clean(b.notify_emails, 1000).split(/[\s,;]+/).filter(Boolean);
   const bad = emails.find(e => !mail.validEmail(e));
@@ -25,7 +45,7 @@ router.post('/', (req, res) => {
   if (b.email && !mail.validEmail(b.email)) { req.flash('The school email is not valid.', 'error'); return res.redirect('/admin/settings'); }
   const link = clean(b.announcement_link, 300);
   if (link && !/^(https?:\/\/|\/|[\w-]+\.html)/.test(link)) { req.flash('The notice link must be a web address or a page name like news.html.', 'error'); return res.redirect('/admin/settings'); }
-  settings.set({
+  await settings.set({
     school_name: clean(b.school_name, 150) || settings.defaults.school_name,
     short_name: clean(b.short_name, 60) || settings.defaults.short_name,
     phone: clean(b.phone, 40),
@@ -48,7 +68,7 @@ router.post('/', (req, res) => {
     portal_open: flag(b.portal_open),
     admission_prefix: clean(b.admission_prefix, 8).replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'KW',
   });
-  security.audit(req, 'settings.saved');
+  await security.audit(req, 'settings.saved');
   req.flash('Settings saved.');
   res.redirect('/admin/settings');
 });

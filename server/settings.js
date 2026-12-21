@@ -44,23 +44,24 @@ const defaults = {
 /* Never sent to the website. Passwords and API keys are not settings at all: they live only in .env on the server. */
 const secret = new Set(['notify_emails']);
 
-function all() {
+async function all() {
   const out = { ...defaults };
-  for (const r of db.get().prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value ?? '';
+  for (const r of await db.all('SELECT key, value FROM settings')) out[r.key] = r.value ?? '';
   return out;
 }
 
-function get(key) {
-  const r = db.get().prepare('SELECT value FROM settings WHERE key = ?').get(key);
+async function get(key) {
+  const r = await db.one('SELECT value FROM settings WHERE key = ?', key);
   return r ? (r.value ?? '') : (defaults[key] ?? '');
 }
 
-function set(values) {
-  const st = db.get().prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at');
-  const t = db.now();
-  db.get().transaction(() => {
-    for (const [k, v] of Object.entries(values)) st.run(k, v == null ? '' : String(v), t);
-  })();
+async function set(values) {
+  await db.tx(async t => {
+    for (const [k, v] of Object.entries(values)) {
+      await t.run('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, now()) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        k, v == null ? '' : String(v));
+    }
+  });
 }
 
 module.exports = { defaults, secret, all, get, set };
