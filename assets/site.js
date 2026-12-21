@@ -69,11 +69,19 @@ window.kwSend = function (kind, data, subject, fields) {
           rows.forEach(function (r) { r.parentNode.removeChild(r); });
           site.courses.forEach(function (c, i) {
             var r = tpl.cloneNode(true), cells = r.children, f = c.fees || {};
+            // the copies are new to the page, so drop the scroll-reveal state that would keep them hidden
+            [r].concat(Array.prototype.slice.call(r.querySelectorAll('.kw-rv'))).forEach(function (el) { el.classList.remove('kw-rv', 'kw-in'); el.style.removeProperty('--d'); });
             cells[0].textContent = c.name;
             cells[1].textContent = c.classes || '';
             var main = f.full != null ? money(cur, f.full) : 'Ask us';
             var extra = (f.extras || []).filter(function (x) { return x.amount; }).slice(0, 1).map(function (x) { return x.label + ': ' + money(cur, x.amount); });
             cells[2].innerHTML = esc(main) + (extra.length ? '<br><small style="font-weight:400;color:#5A4430">' + esc(extra[0]) + '</small>' : '');
+            var go = r.querySelector('.kw-fee-apply');
+            if (go) {
+              go.href = 'apply.html?course=' + encodeURIComponent(c.slug);
+              go.setAttribute('aria-label', 'Apply now for ' + c.name);
+              go.style.visibility = c.open ? '' : 'hidden';
+            }
             r.style.borderBottom = i === site.courses.length - 1 ? '0' : '1px solid #F0E4D2';
             box.appendChild(r);
           });

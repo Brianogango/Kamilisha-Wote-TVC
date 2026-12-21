@@ -137,7 +137,12 @@ a[style*="border-radius:999px"]:hover svg{transform:translateX(3px)}
 @media (max-width:640px){
   .kw-fees-h{display:none!important}
   .kw-fees-r{grid-template-columns:1fr!important;gap:4px!important;padding:16px 20px!important}
-  .kw-fees-r span:last-child{font-size:14px}
+  .kw-fees-r > span:nth-child(3){font-size:14px}
+  .kw-fee-apply{justify-self:start;margin-top:8px}
   .kw-wa{width:50px!important;height:50px!important;right:12px!important;bottom:12px!important}
   .kw-wa svg{width:24px;height:24px}
 }
+
+.kw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kw-fee-apply:hover{background:#4E2914!important}
+.kw-fee-apply:focus-visible{outline:3px solid #F4B400;outline-offset:2px}
