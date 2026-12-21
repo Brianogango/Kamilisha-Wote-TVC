@@ -7,8 +7,8 @@ const auth = require('./auth');
 const mail = require('./mail');
 const util = require('./util');
 
-const statuses = require('./util').dict({ active: 'Active', completed: 'Completed', suspended: 'Suspended', left: 'Left' });
-const canSignIn = s => s && (s.status === 'active' || s.status === 'completed');
+const statuses = require('./util').dict({ active: 'Active', deferred: 'Deferred', completed: 'Completed', suspended: 'Suspended', left: 'Left' });
+const canSignIn = s => s && ['active', 'deferred', 'completed'].includes(s.status);
 const INVITE_DAYS = 7;
 const REGISTRATION = util.REGISTRATION;
 
@@ -84,12 +84,15 @@ async function feeSummary(student) {
   const list = await payments(student);
   const course = list.filter(p => !isRegistration(p));
   const sum = (rows, status) => rows.filter(p => p.status === status).reduce((n, p) => n + p.amount, 0);
-  const paid = sum(course, 'verified');
+  const refunds = await db.all('SELECT * FROM refunds WHERE student_id = ? ORDER BY created_at DESC, id DESC', student.id);
+  const refunded = refunds.reduce((n, r) => n + r.amount, 0);
+  // money paid back comes off what was paid, so the balance and the plan stay true
+  const paid = sum(course, 'verified') - refunded;
   const pending = sum(course, 'pending');
   const reg = list.filter(isRegistration);
   const registration = { paid: sum(reg, 'verified'), pending: sum(reg, 'pending'), verified: reg.some(p => p.status === 'verified') };
   const total = student.total_fee;
-  return { list, paid, pending, total, balance: total == null ? null : total - paid, registration, plan: feePlan(student, paid) };
+  return { list, paid, pending, total, balance: total == null ? null : total - paid, registration, plan: feePlan(student, paid), refunds, refunded };
 }
 
 /** True when a verified payment marked "Registration fee" is on file. Course fee payments never count,

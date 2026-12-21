@@ -29,10 +29,15 @@
   </div>
   <section class="card tabcard" aria-label="Reply and history">
     <div class="tabs" role="tablist" data-tabs>
-      <button type="button" role="tab" id="t-reply" aria-controls="p-reply" aria-selected="true">Reply</button>
+      <% if (act) { %><button type="button" role="tab" id="t-act" aria-controls="p-act" aria-selected="true"><%= m.decision ? 'Outcome' : 'Carry it out' %></button><% } %>
+      <button type="button" role="tab" id="t-reply" aria-controls="p-reply"<%= act ? '' : ' aria-selected="true"' %>>Reply</button>
       <button type="button" role="tab" id="t-hist" aria-controls="p-hist">History<span class="n"><%= activity.length %></span></button>
     </div>
-    <div role="tabpanel" id="p-reply" aria-labelledby="t-reply" class="scrollpanel"><%- include('partials/reply', { base: '/admin/messages/' + m.id, rec: m, callable: false }) %></div>
+    <% if (act) { %><div role="tabpanel" id="p-act" aria-labelledby="t-act" class="scrollpanel">
+      <p class="small muted" style="margin-top:0"><%= act.st.name %> · <%= act.st.admission_no %> · <%= act.st.course %> · <%= act.st.class_time || 'class time not set' %> · <%= act.st.status %></p>
+      <%- include('partials/request-action', { st: act.st, msg: m, from: 'message', courses: act.courses, intakes: act.intakes, fees: act.fees, reqs: act.reqs }) %>
+    </div><% } %>
+    <div role="tabpanel" id="p-reply" aria-labelledby="t-reply" class="scrollpanel"<%= act ? ' hidden' : '' %>><%- include('partials/reply', { base: '/admin/messages/' + m.id, rec: m, callable: false }) %></div>
     <div role="tabpanel" id="p-hist" aria-labelledby="t-hist" class="scrollpanel" hidden><%- include('partials/history', { base: '/admin/messages/' + m.id, editable: true }) %></div>
   </section>
   <div class="stack">

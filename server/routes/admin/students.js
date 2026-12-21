@@ -25,7 +25,7 @@ module.exports = function (need) {
     if (q.account === 'yes') where.push('s.password_hash IS NOT NULL');
     if (q.q) { const l = '%' + q.q + '%'; where.push('(s.name ILIKE ? OR s.phone ILIKE ? OR s.email ILIKE ? OR s.admission_no ILIKE ?)'); params.push(l, l, l, l); }
     const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
-    const paidSql = `(SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND p.purpose <> 'Registration fee' AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id)))`;
+    const paidSql = `(SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND p.purpose <> 'Registration fee' AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id))) - (SELECT COALESCE(SUM(r.amount),0) FROM refunds r WHERE r.student_id = s.id)`;
     if (req.query.export === 'csv') {
       const rows = await db.all(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC`, ...params);
       await require('../../security').audit(req, 'export', 'students CSV');
@@ -88,7 +88,7 @@ module.exports = function (need) {
     const regPaid = await students.registrationPaid({ application_id: s.application_id, student_id: s.id, course: s.course });
     const courses = await db.all('SELECT * FROM courses ORDER BY sort_order, name');
     const intakes = await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC');
-    const requests = await db.all('SELECT id, subject, status, created_at FROM messages WHERE student_id = ? ORDER BY id DESC LIMIT 20', s.id);
+    const requests = await db.all("SELECT m.*, u.name AS decided_by_name FROM messages m LEFT JOIN users u ON u.id = m.decided_by WHERE m.student_id = ? AND m.kind = 'request' ORDER BY (m.decision IS NULL) DESC, m.id DESC LIMIT 20", s.id);
     const inviteLink = req.session.data.inviteLink && req.session.data.inviteLink.id === s.id ? req.session.data.inviteLink.url : null;
     if (inviteLink) delete req.session.data.inviteLink;
     const resultsMod = require('../../results');
@@ -100,7 +100,64 @@ module.exports = function (need) {
       inviteValid: s.invite_expires && s.invite_expires > Date.now(), purposes: util.paymentPurposes, methods: util.paymentMethods,
       docs: await documents.list({ applicationId: s.application_id, studentId: s.id }), kinds: documents.kinds,
       admission: await students.admissionMessage(s, req),
+      reqs: require('../../requests'),
     });
+  });
+
+  /* A change for a student: class time, contact, name, course, plan, intake, status or a refund.
+     With request_id it also closes that student request and can email the student what was done. */
+  router.post('/:id/change', load, async (req, res) => {
+    const st = req.student;
+    const requests = require('../../requests');
+    const action = requests.ACTIONS[req.body.action] ? req.body.action : null;
+    const msg = toInt(req.body.request_id) ? await db.one("SELECT * FROM messages WHERE id = ? AND student_id = ? AND kind = 'request'", toInt(req.body.request_id), st.id) : null;
+    const back = msg && req.body.from === 'message' ? '/admin/messages/' + msg.id : '/admin/students/' + st.id + (msg ? '#requests' : '#changes');
+    if (!action) { req.flash('Choose what to change.', 'warn'); return res.redirect(back); }
+    const perm = requests.ACTIONS[action].perm;
+    if (perm && !auth.can(req.user, perm)) return res.status(403).render('error', { title: 'Not allowed', message: 'Your account cannot make this change.' });
+    if (action === 'done' && !msg) { req.flash('Nothing to mark as done.', 'warn'); return res.redirect(back); }
+    if (msg && msg.decision) { req.flash('This request was already dealt with.', 'warn'); return res.redirect(back); }
+    let result;
+    await db.tx(async q => {
+      result = await requests.apply(q, action, st, req.body, req.user, msg ? msg.id : null);
+      if (result.error) return;
+      if (msg) {
+        await q.run("UPDATE messages SET decision = 'done', outcome = ?, status = 'closed', decided_at = now(), decided_by = ?, updated_at = now() WHERE id = ? AND decision IS NULL", result.summary, req.user.id, msg.id);
+      }
+    });
+    if (result.error) { req.flash(result.error, 'warn'); return res.redirect(back); }
+    await logActivity('student', st.id, req.user.id, 'status', { body: result.summary + (msg ? ` (request: ${msg.subject})` : '') });
+    if (msg) await logActivity('message', msg.id, req.user.id, 'status', { body: 'Done: ' + result.summary });
+    if (action !== 'done') await require('../../security').audit(req, result.audit || 'student.changed', `${st.admission_no}: ${result.summary}`.slice(0, 500));
+    let note = '';
+    if (msg && req.body.notify === '1') {
+      const fresh = await db.one('SELECT * FROM students WHERE id = ?', st.id);
+      const err = await requests.tellStudent(fresh, msg, 'done', result.summary);
+      note = err ? ` The email did not go: ${err}` : ' The student was emailed.';
+    }
+    req.flash(result.summary + note, note.includes('did not') ? 'warn' : 'ok');
+    res.redirect(back);
+  });
+
+  // Declining a student request, with the reason the student will see
+  router.post('/:id/requests/:mid/decline', load, async (req, res) => {
+    const st = req.student;
+    const msg = await db.one("SELECT * FROM messages WHERE id = ? AND student_id = ? AND kind = 'request'", toInt(req.params.mid), st.id);
+    const back = msg && req.body.from === 'message' ? '/admin/messages/' + msg.id : '/admin/students/' + st.id + '#requests';
+    if (!msg || msg.decision) { req.flash('This request was already dealt with.', 'warn'); return res.redirect(back); }
+    const reason = clean(req.body.reason, 1000);
+    if (!reason) { req.flash('Say why, so the student knows.', 'warn'); return res.redirect(back); }
+    await db.run("UPDATE messages SET decision = 'declined', outcome = ?, status = 'closed', decided_at = now(), decided_by = ?, updated_at = now() WHERE id = ? AND decision IS NULL", reason, req.user.id, msg.id);
+    await logActivity('message', msg.id, req.user.id, 'status', { body: 'Declined: ' + reason });
+    await logActivity('student', st.id, req.user.id, 'status', { body: `Request "${msg.subject}" declined: ${reason}` });
+    await require('../../security').audit(req, 'request.declined', `${st.admission_no}: ${msg.subject}`);
+    let note = '';
+    if (req.body.notify === '1') {
+      const err = await require('../../requests').tellStudent(st, msg, 'declined', reason);
+      note = err ? ` The email did not go: ${err}` : ' The student was emailed.';
+    }
+    req.flash('Request declined.' + note, note.includes('did not') ? 'warn' : 'ok');
+    res.redirect(back);
   });
 
   router.post('/:id/update', need('students.edit'), load, async (req, res) => {

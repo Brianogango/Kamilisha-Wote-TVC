@@ -21,7 +21,7 @@
     <section class="card dark" aria-labelledby="h-bal">
       <div class="feegrid">
         <div><div class="muted small">Course fee</div><div class="balance" style="font-size:20px;white-space:nowrap"><%= fees.total == null ? 'Not set' : u.money(fees.total, s.currency) %></div></div>
-        <div><div class="muted small">Paid (verified)</div><div class="balance" style="font-size:20px;white-space:nowrap"><%= u.money(fees.paid, s.currency) %></div></div>
+        <div><div class="muted small">Paid (verified)<%= fees.refunded ? ", less " + u.money(fees.refunded, s.currency) + " refunded" : "" %></div><div class="balance" style="font-size:20px;white-space:nowrap"><%= u.money(fees.paid, s.currency) %></div></div>
         <div><div class="muted small" id="h-bal">Balance</div><div class="balance" style="font-size:20px;white-space:nowrap;color:var(--gold)"><%= fees.balance == null ? '—' : u.money(Math.max(fees.balance, 0), s.currency) %></div></div>
       </div>
       <% if (fees.total) { %><div class="progress" aria-hidden="true"><span style="width:<%= Math.min(100, Math.round(fees.paid / fees.total * 100)) %>%"></span></div><% } %>
@@ -37,7 +37,8 @@
       <button type="button" role="tab" id="t-res" aria-controls="p-res">Results<% if (st.certificate_no) { %><span class="n">✓</span><% } %></button>
       <button type="button" role="tab" id="t-docs" aria-controls="p-docs">Documents<span class="n"><%= docs.length %></span></button>
       <button type="button" role="tab" id="t-hist" aria-controls="p-hist">History<span class="n"><%= activity.length %></span></button>
-      <% if (requests.length) { %><button type="button" role="tab" id="t-req" aria-controls="p-req">Requests<span class="n"><%= requests.length %></span></button><% } %>
+      <% if (requests.length) { const openReq = requests.filter(r => !r.decision).length; %><button type="button" role="tab" id="t-req" aria-controls="p-req">Requests<span class="n"><%= openReq ? openReq + ' open' : requests.length %></span></button><% } %>
+      <% if (can('students.edit') || can('payments.edit')) { %><button type="button" role="tab" id="t-chg" aria-controls="p-chg">Changes<% if (fees.refunds.length) { %><span class="n"><%= fees.refunds.length %> refund<%= fees.refunds.length === 1 ? '' : 's' %></span><% } %></button><% } %>
     </div>
     <div role="tabpanel" id="p-det" aria-labelledby="t-det" class="scrollpanel">
     <% if (can('students.edit')) { %>
@@ -121,10 +122,29 @@
     <%- include('partials/history', { base: '/admin/students/' + st.id, editable: can('students.edit') }) %>
     </div>
     <% if (requests.length) { %><div role="tabpanel" id="p-req" aria-labelledby="t-req" class="scrollpanel" hidden>
-    <section class="card">
-      <ul class="small" style="padding-left:18px"><% for (const r of requests) { %><li><a href="/admin/messages/<%= r.id %>"><%= r.subject %></a> · <%= u.date(r.created_at, false) %> · <%- '<span class="badge b-' + r.status + '">' + u.statuses.messages[r.status] + '</span>' %></li><% } %></ul>
-    </section>
-
+      <span id="requests"></span>
+      <ul class="reqlist"><% for (const r of requests) { %>
+        <li><div class="reqhead"><a href="/admin/messages/<%= r.id %>"><b><%= r.subject %></b></a><span class="small muted"><%= u.date(r.created_at) %></span>
+          <%- r.decision ? '<span class="badge ' + (r.decision === 'done' ? 'b-verified' : 'b-rejected') + '">' + (r.decision === 'done' ? 'Done' : 'Declined') + '</span>' : '<span class="badge b-new">To do</span>' %></div>
+          <% if (r.body) { %><p class="small" style="margin:0 0 8px;white-space:pre-line"><%= r.body %></p><% } %>
+          <%- include('partials/request-action', { st, msg: r, from: 'student', courses, intakes, fees, reqs }) %></li>
+      <% } %></ul>
+    </div><% } %>
+    <% if (can('students.edit') || can('payments.edit')) { %><div role="tabpanel" id="p-chg" aria-labelledby="t-chg" class="scrollpanel" hidden>
+      <span id="changes"></span>
+      <p class="small muted" style="margin-top:0">For changes asked in person or by phone. Each one is saved in the history.</p>
+      <div class="changes">
+      <% const acts = st.status === 'active' ? ['course', 'class_time', 'plan', 'defer', 'withdraw', 'refund'] : st.status === 'completed' ? ['refund'] : ['resume', 'course', 'class_time', 'plan', 'withdraw', 'refund'];
+         for (const a of acts) { if (reqs.ACTIONS[a].perm && !can(reqs.ACTIONS[a].perm)) continue; %>
+        <details><summary><%= reqs.ACTIONS[a].label %></summary><%- include('partials/change-form', { st, action: a, pre: null, msg: null, from: 'student', courses, intakes, fees, reqs }) %></details>
+      <% } %>
+      </div>
+      <% if (fees.refunds.length) { %>
+      <h3 class="mt" style="font-size:15px">Refunds</h3>
+      <div class="tablewrap" style="box-shadow:none"><table><thead><tr><th>Date</th><th class="right">Amount</th><th>How</th><th>Reason</th></tr></thead><tbody>
+      <% for (const r of fees.refunds) { %><tr><td><%= u.date(r.created_at, false) %></td><td class="right num"><%= u.money(r.amount, s.currency) %></td><td><%= r.method %><%= r.reference ? ' · ' + r.reference : '' %></td><td class="small"><%= r.reason || '' %></td></tr><% } %>
+      </tbody></table></div>
+      <% } %>
     </div><% } %>
   </section>
   </div>

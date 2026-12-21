@@ -1,0 +1,26 @@
+<%
+/* What a student asked and the buttons to carry it out or decline it. Locals: st, msg, from, courses, intakes, fees, reqs. */
+const t = reqs.typeOf(msg.subject);
+const d = msg.details || {};
+const labels = { class_time: 'Class time', phone: 'New phone', email: 'New email', name: 'Correct name', course: 'Move to', plan: 'Pay', intake: 'Intake', amount: 'Amount', refund_phone: 'Refund to' };
+%>
+<div class="reqact">
+  <% if (Object.keys(d).length) { %><dl class="dl small"><% for (const [k, v] of Object.entries(d)) { %><dt><%= labels[k] || k %></dt><dd><%= k === 'amount' ? u.money(v, s.currency) : k === 'plan' ? (v === 'full' ? 'In full' : 'Monthly') : v %></dd><% } %></dl><% } %>
+  <% if (msg.decision) { %>
+    <div class="callout <%= msg.decision === 'done' ? 'green' : 'gold' %> small"><b><%= msg.decision === 'done' ? 'Done' : 'Declined' %></b><%= msg.decided_at ? ' · ' + u.date(msg.decided_at) : '' %><%= msg.decided_by_name ? ' by ' + msg.decided_by_name : '' %><br><%= msg.outcome %></div>
+  <% } else if (!['active', 'deferred'].includes(st.status) && t.action !== 'done') { %>
+    <div class="callout gold small">This student is <%= st.status %>, so only "mark as done" or "decline" apply.</div>
+    <%- include('change-form', { st, action: 'done', pre: d, msg, from, courses, intakes, fees, reqs }) %>
+  <% } else { %>
+    <%- include('change-form', { st, action: t.action, pre: d, msg, from, courses, intakes, fees, reqs }) %>
+    <div class="row reqalt">
+      <% if (t.action !== 'done') { %><details class="mini"><summary>Done another way</summary><%- include('change-form', { st, action: 'done', pre: d, msg, from, courses, intakes, fees, reqs }) %></details><% } %>
+      <details class="mini"><summary>Decline</summary>
+        <form method="post" action="/admin/students/<%= st.id %>/requests/<%= msg.id %>/decline">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="from" value="<%= from %>">
+          <div class="field"><label for="dec-<%= msg.id %>">Why <span class="muted small">(the student sees this)</span></label><input id="dec-<%= msg.id %>" name="reason" type="text" maxlength="1000" required></div>
+          <div class="row"><label class="check small"><input type="checkbox" name="notify" value="1"<%= st.email && mailReady ? ' checked' : ' disabled' %>> Email the student</label><button class="btn danger small" type="submit">Decline</button></div>
+        </form></details>
+    </div>
+  <% } %>
+</div>

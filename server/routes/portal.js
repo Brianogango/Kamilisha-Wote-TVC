@@ -279,11 +279,15 @@ router.get('/statement', async (req, res) => {
   res.render('portal/statement', { title: 'Fee statement', st, fees: await students.feeSummary(st) });
 });
 
-const requestTypes = ['Fee statement', 'Admission letter', 'Introduction letter', 'Certificate collection', 'Change of class time', 'Change my contact details', 'Other'];
+const reqs = require('../requests');
+const requestTypes = Object.keys(reqs.TYPES);
 
 router.get('/requests', async (req, res) => {
-  const list = await db.all('SELECT * FROM messages WHERE student_id = ? ORDER BY id DESC', req.student.id);
-  res.render('portal/requests', { title: 'My requests', active: 'requests', list, requestTypes, error: null });
+  const list = await db.all("SELECT id, subject, body, details, status, decision, outcome, decided_at, created_at FROM messages WHERE student_id = ? ORDER BY id DESC", req.student.id);
+  const courses = await db.all('SELECT name, full_fee FROM courses ORDER BY sort_order, name');
+  const intakes = await db.all('SELECT name, starts_on FROM intakes WHERE is_open ORDER BY starts_on NULLS LAST, id');
+  const fees = await students.feeSummary(req.student);
+  res.render('portal/requests', { title: 'My requests', active: 'requests', list, requestTypes, types: reqs.TYPES, classTimes: reqs.CLASS_TIMES, courses, intakes, fees, st: req.student, error: null });
 });
 
 router.post('/requests', async (req, res) => {
@@ -292,12 +296,19 @@ router.post('/requests', async (req, res) => {
   const body = clean(req.body.body, 3000);
   if (await auth.tooMany('sreq:' + st.id, 10, 24 * 3600 * 1000)) { req.flash('You have sent many requests today. The office will reply soon.', 'warn'); return res.redirect('/portal/requests'); }
   if (!body && type === 'Other') { req.flash('Tell us what you need.', 'warn'); return res.redirect('/portal/requests'); }
+  const parsed = await reqs.parseDetails(type, req.body, st);
+  if (parsed.error) { req.flash(parsed.error, 'warn'); return res.redirect('/portal/requests'); }
+  // one open request of each kind at a time
+  if (type !== 'Other' && await db.one("SELECT 1 FROM messages WHERE student_id = ? AND kind = 'request' AND subject = ? AND decision IS NULL AND status <> 'closed'", st.id, type)) {
+    req.flash(`You already have a "${type}" request waiting. The office will deal with it soon.`, 'warn'); return res.redirect('/portal/requests');
+  }
   await auth.hit('sreq:' + st.id);
   const t = db.now();
-  const id = (await db.insert(`INSERT INTO messages (kind, subject, name, phone, email, course, admission_no, student_id, body, ip, created_at, updated_at)
-    VALUES ('request', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, type, st.name, st.phone, st.email, st.course, st.admission_no, st.id, body, req.ip, t, t));
-  mail.notifyStaff('messages', `${type} from ${st.name} (${st.admission_no})`, `${type}\n\n${body}\n\nOpen it in the admin: /admin/messages/${id}`);
-  req.flash('Request sent. You will see the reply status here.');
+  const id = (await db.insert(`INSERT INTO messages (kind, subject, name, phone, email, course, admission_no, student_id, body, details, ip, created_at, updated_at)
+    VALUES ('request', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, type, st.name, st.phone, st.email, st.course, st.admission_no, st.id, body, parsed.details ? JSON.stringify(parsed.details) : null, req.ip, t, t));
+  const extra = parsed.details ? '\n' + Object.entries(parsed.details).map(([k, v]) => `${k.replace('_', ' ')}: ${v}`).join('\n') : '';
+  mail.notifyStaff('messages', `${type} from ${st.name} (${st.admission_no})`, `${type}${extra}\n\n${body}\n\nOpen it in the admin: /admin/messages/${id}`);
+  req.flash('Request sent. You will see what the office decides here.');
   res.redirect('/portal/requests');
 });
 

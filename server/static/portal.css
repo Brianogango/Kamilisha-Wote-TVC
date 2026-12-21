@@ -221,3 +221,10 @@ body.portal.signed-out{background:radial-gradient(ellipse at top,#FDF0C8 0%,var(
 }
 .ticks li.todo::before{width:9px;height:9px;top:11px;border:2px solid var(--line);border-radius:50%;transform:none}
 .ticks li.todo{color:var(--muted)}
+.plist .outcome{display:block;margin-top:4px;padding:6px 10px;border-radius:8px;background:var(--green-soft);color:var(--ink)}
+.plist .outcome.declined{background:var(--amber-soft)}
+.hintline{margin:-4px 0 10px}
+.fgrid.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media (max-width:520px){.fgrid.two{grid-template-columns:1fr}}
+@media (min-width:861px){.scrollbox{max-height:calc(100vh - 250px);overflow:auto}}
+[data-for][hidden]{display:none}

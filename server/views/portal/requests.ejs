@@ -1,16 +1,52 @@
 <%- include('top') %>
-<div class="pagehead"><div><h1>My requests</h1><p>Ask the office for letters, statements or changes. You will see when it is dealt with.</p></div></div>
+<div class="pagehead"><div><h1>My requests</h1><p>Ask the office for letters, a change of class time or course, a refund and more. You will see what is decided here.</p></div></div>
 <div class="split">
   <section class="card" aria-labelledby="h-sent"><div class="shead"><span class="sicon"><%- u.icon('list') %></span><h2 id="h-sent">Sent</h2></div>
-    <% if (!list.length) { %><div class="empty"><%- u.icon('chat') %><p>Nothing yet. Your requests and their progress show here.</p></div><% } else { %>
-    <ul class="plist big"><% for (const r of list) { %><li><span><b><%= r.subject %></b><small><%= u.date(r.created_at) %></small><% if (r.body) { %><span class="small body"><%= r.body %></span><% } %></span><span class="badge b-<%= r.status %>"><%= u.statuses.messages[r.status] %></span></li><% } %></ul>
+    <% if (!list.length) { %><div class="empty"><%- u.icon('chat') %><p>Nothing yet. Your requests and what the office decides show here.</p></div><% } else { %>
+    <ul class="plist big scrollbox"><% for (const r of list) { const badge = r.decision === 'done' ? ['b-verified', 'Done'] : r.decision === 'declined' ? ['b-rejected', 'Not approved'] : [r.status === 'new' ? 'b-new' : 'b-pending', r.status === 'new' ? 'Sent' : 'Being handled']; %>
+      <li><span><b><%= r.subject %></b><small><%= u.date(r.created_at) %></small>
+        <% if (r.body) { %><span class="small body"><%= r.body %></span><% } %>
+        <% if (r.outcome) { %><span class="small outcome <%= r.decision %>"><%= r.outcome %></span><% } %></span>
+        <span class="badge <%= badge[0] %>"><%= badge[1] %></span></li><% } %></ul>
     <% } %>
   </section>
-  <form class="card" method="post" action="/portal/requests" aria-labelledby="h-new">
+  <form class="card" method="post" action="/portal/requests" aria-labelledby="h-new" data-reqform>
     <div class="shead"><span class="sicon blue"><%- u.icon('chat') %></span><h2 id="h-new">New request</h2></div>
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
     <div class="field"><label for="type">What do you need?</label><select id="type" name="type"><% for (const t of requestTypes) { %><option><%= t %></option><% } %></select></div>
-    <div class="field"><label for="body">Details</label><textarea id="body" name="body" rows="5" maxlength="3000"></textarea></div>
+
+    <div class="field" data-for="Change of class time"><label for="rq-time">Change to <span class="muted small">(now: <%= st.class_time || 'not set' %>)</span></label>
+      <select id="rq-time" name="class_time"><% for (const t of classTimes) { if (t === st.class_time) continue; %><option><%= t %></option><% } %></select></div>
+
+    <div class="fgrid two" data-for="Change my contact details">
+      <div class="field"><label for="rq-phone">New phone</label><input id="rq-phone" name="phone" type="tel" placeholder="<%= st.phone || '' %>"></div>
+      <div class="field"><label for="rq-email">New email</label><input id="rq-email" name="email" type="email" placeholder="<%= st.email || '' %>"></div>
+    </div>
+
+    <div class="field" data-for="Correct my name"><label for="rq-name">Your name as on your ID</label><input id="rq-name" name="name" type="text" maxlength="150" value="<%= st.name %>"></div>
+
+    <div data-for="Switch course">
+      <div class="field"><label for="rq-course">Move to</label><select id="rq-course" name="course"><% for (const c of courses) { if (c.name === st.course) continue; %><option value="<%= c.name %>"><%= c.name %><%= c.full_fee != null ? ' · ' + u.money(c.full_fee, s.currency) : '' %></option><% } %></select></div>
+      <p class="small muted hintline">What you have paid so far (<%= u.money(Math.max(0, fees.paid), s.currency) %>) carries over to the new course.</p>
+    </div>
+
+    <div class="field" data-for="Change payment plan"><label for="rq-plan">I want to pay <span class="muted small">(now: <%= st.payment_plan === 'full' ? 'in full' : 'monthly' %>)</span></label>
+      <select id="rq-plan" name="plan"><option value="monthly"<%= st.payment_plan === 'full' ? ' selected' : '' %>>In monthly instalments</option><option value="full"<%= st.payment_plan !== 'full' ? ' selected' : '' %>>In full</option></select></div>
+
+    <div class="field" data-for="Defer to a later intake"><label for="rq-intake">Join which intake?</label>
+      <select id="rq-intake" name="intake"><option value="">Not sure yet</option><% for (const i of intakes) { %><option><%= i.name %></option><% } %></select></div>
+
+    <div data-for="Refund">
+      <div class="fgrid two">
+        <div class="field"><label for="rq-amount">Amount (<%= s.currency %>)</label><input id="rq-amount" name="amount" type="text" inputmode="numeric"></div>
+        <div class="field"><label for="rq-rphone">M-Pesa number for the refund</label><input id="rq-rphone" name="refund_phone" type="tel" value="<%= st.phone || '' %>"></div>
+      </div>
+      <p class="small muted hintline">You have paid <%= u.money(Math.max(0, fees.paid), s.currency) %> in course fees. The registration fee is not refundable.</p>
+    </div>
+
+    <p class="small muted hintline" data-for="Withdraw from the course">The office will call you first. Ask for a refund separately if one is due.</p>
+
+    <div class="field"><label for="body">Details <span class="muted small">(the reason, or anything we should know)</span></label><textarea id="body" name="body" rows="3" maxlength="3000"></textarea></div>
     <button class="btn" type="submit">Send request</button>
   </form>
 </div>

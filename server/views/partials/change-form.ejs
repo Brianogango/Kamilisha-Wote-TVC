@@ -1,0 +1,58 @@
+<%
+/* One change for a student, as a form. Locals: st, action, pre (what the student asked), msg (the request, if any),
+   from ('message' or 'student'), courses, intakes, fees, reqs. */
+const p = pre || {};
+const id = (msg ? 'r' + msg.id : 'c') + '-' + action;
+const allowed = !reqs.ACTIONS[action].perm || can(reqs.ACTIONS[action].perm);
+%>
+<form method="post" action="/admin/students/<%= st.id %>/change" class="changeform">
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <input type="hidden" name="action" value="<%= action %>">
+  <% if (msg) { %><input type="hidden" name="request_id" value="<%= msg.id %>"><input type="hidden" name="from" value="<%= from %>"><% } %>
+  <% if (action === 'class_time') { %>
+    <div class="field"><label for="<%= id %>-v">New class time <span class="muted small">(now: <%= st.class_time || 'not set' %>)</span></label>
+      <select id="<%= id %>-v" name="class_time"><% for (const t of reqs.CLASS_TIMES) { %><option<%= (p.class_time || '') === t ? ' selected' : '' %><%= t === st.class_time ? ' disabled' : '' %>><%= t %></option><% } %></select></div>
+  <% } else if (action === 'contact') { %>
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
+      <div class="field"><label for="<%= id %>-p">Phone <span class="muted small">(now: <%= st.phone || 'none' %>)</span></label><input id="<%= id %>-p" name="phone" type="tel" value="<%= p.phone || st.phone || '' %>"></div>
+      <div class="field"><label for="<%= id %>-e">Email <span class="muted small">(now: <%= st.email || 'none' %>)</span></label><input id="<%= id %>-e" name="email" type="email" value="<%= p.email || st.email || '' %>"></div>
+    </div>
+  <% } else if (action === 'name') { %>
+    <div class="field"><label for="<%= id %>-n">Correct name <span class="muted small">(now: <%= st.name %>)</span></label><input id="<%= id %>-n" name="name" type="text" value="<%= p.name || st.name %>" required></div>
+    <p class="small muted" style="margin-top:-4px">Check it against their ID before saving.</p>
+  <% } else if (action === 'course') { const want = p.course || ''; %>
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
+      <div class="field"><label for="<%= id %>-c">Move to <span class="muted small">(now: <%= st.course %>)</span></label>
+        <select id="<%= id %>-c" name="course" data-fee-target="<%= id %>-f"><% for (const c of courses) { if (c.name === st.course) continue; %><option value="<%= c.name %>" data-fee="<%= c.full_fee ?? '' %>"<%= c.name === want ? ' selected' : '' %>><%= c.name %><%= c.full_fee != null ? ' · ' + u.money(c.full_fee, s.currency) : '' %></option><% } %></select></div>
+      <div class="field"><label for="<%= id %>-f">New course fee (<%= s.currency %>)</label><input id="<%= id %>-f" name="total_fee" type="text" inputmode="numeric" placeholder="the new course's fee" value="<%= want ? ((courses.find(c => c.name === want) || {}).full_fee ?? '') : '' %>"></div>
+    </div>
+    <p class="small muted" style="margin-top:-4px"><%= u.money(Math.max(0, fees.paid), s.currency) %> already paid carries over to the new course. Results already entered stay with the old course.</p>
+  <% } else if (action === 'plan') { const plan = p.plan || (st.payment_plan === 'full' ? 'monthly' : 'full'); %>
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
+      <div class="field"><label for="<%= id %>-pl">Pay <span class="muted small">(now: <%= st.payment_plan === 'full' ? 'in full' : 'monthly' %>)</span></label><select id="<%= id %>-pl" name="plan"><option value="monthly"<%= plan === 'monthly' ? ' selected' : '' %>>Monthly instalments</option><option value="full"<%= plan === 'full' ? ' selected' : '' %>>In full</option></select></div>
+      <div class="field"><label for="<%= id %>-m">Monthly amount (<%= s.currency %>)</label><input id="<%= id %>-m" name="monthly_fee" type="text" inputmode="numeric" value="<%= st.monthly_fee || '' %>"></div>
+    </div>
+  <% } else if (action === 'defer') { %>
+    <div class="field"><label for="<%= id %>-i">Join which intake? <span class="muted small">(now: <%= st.intake || 'not set' %>)</span></label>
+      <select id="<%= id %>-i" name="intake"><option value="">Not decided yet</option><% for (const i of intakes) { %><option<%= (p.intake || '') === i.name ? ' selected' : '' %>><%= i.name %></option><% } %></select></div>
+    <p class="small muted" style="margin-top:-4px">They keep their admission number and payments. Instalments start again from the new intake.</p>
+  <% } else if (action === 'withdraw') { %>
+    <p class="small" style="margin-top:0">Marks them as left. They can no longer sign in to the portal. Record any refund separately.</p>
+  <% } else if (action === 'resume') { %>
+    <p class="small" style="margin-top:0">Sets them back to active, for example when a deferred student returns.</p>
+  <% } else if (action === 'refund') { const max = Math.max(0, fees.paid); %>
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">
+      <div class="field"><label for="<%= id %>-a">Amount (<%= s.currency %>)</label><input id="<%= id %>-a" name="amount" type="text" inputmode="numeric" value="<%= p.amount && p.amount <= max ? p.amount : '' %>" required></div>
+      <div class="field"><label for="<%= id %>-mt">Paid back by</label><select id="<%= id %>-mt" name="method"><option>M-Pesa</option><option>Bank</option><option>Cash</option></select></div>
+      <div class="field"><label for="<%= id %>-r">M-Pesa or bank reference</label><input id="<%= id %>-r" name="reference" type="text" maxlength="40" placeholder="of the money sent back"></div>
+    </div>
+    <div class="field"><label for="<%= id %>-why">Reason</label><input id="<%= id %>-why" name="reason" type="text" maxlength="500" value="<%= msg && msg.body ? msg.body.slice(0, 200) : '' %>"></div>
+    <p class="small muted" style="margin-top:-4px">Up to <%= u.money(max, s.currency) %> of course fees can be paid back<%= p.refund_phone ? ', to ' + p.refund_phone + ' as they asked' : '' %>. The registration fee is not refundable. Send the money first, then record it here.</p>
+  <% } else if (action === 'done') { %>
+    <div class="field"><label for="<%= id %>-note">What was done <span class="muted small">(the student sees this)</span></label><input id="<%= id %>-note" name="note" type="text" maxlength="1000" placeholder="e.g. The letter is ready to collect at the office." required></div>
+  <% } %>
+  <div class="row">
+    <% if (msg) { %><label class="check small"><input type="checkbox" name="notify" value="1"<%= st.email && mailReady ? ' checked' : ' disabled' %>> Email the student</label><% } %>
+    <button class="btn<%= action === 'withdraw' ? ' danger' : '' %> small" type="submit"<%= allowed ? '' : ' disabled title="Your account cannot make this change"' %><%- action === 'withdraw' || action === 'refund' ? ' data-confirm="' + (action === 'withdraw' ? 'Withdraw ' + st.name + ' from the course?' : 'Record this refund? It comes off what they have paid.') + '"' : '' %>><%= msg ? (action === 'done' ? 'Mark as done' : 'Do it and close the request') : reqs.ACTIONS[action].label %></button>
+  </div>
+</form>
