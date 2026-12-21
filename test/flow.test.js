@@ -97,7 +97,7 @@ test('site API lists courses in the set order with fees and no secrets', async (
 
 test('an application from the website is saved and staff are alerted', async () => {
   mail.outbox.length = 0;
-    const form = { course: 'Painting and Fine Arts', intake: 'Next intake', classTime: 'Weekends', name: 'Amina Wanjiru', phone: '0712 345 678', email: 'amina@example.com', education: 'Secondary (KCSE)', paymentPlan: 'Monthly instalments' };
+    const form = { course: 'Painting and Fine Arts', intake: 'Next intake', classTime: 'Weekends', name: 'Amina Wanjiru', phone: '0712 345 678', email: 'amina@example.com', education: 'Secondary (KCSE)', paymentPlan: 'Monthly instalments', registrationCode: 'SLK4ABC123' }; // the registration fee is paid by M-Pesa (Paybill 930591) before applying
   // without agreeing to the privacy notice nothing is kept
   const before = await db.val('SELECT COUNT(*) n FROM applications');
   const noConsent = await new Browser().req('/api/forms/application', { json: form });
