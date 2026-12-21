@@ -1,7 +1,8 @@
 <%- include('top') %>
 <div class="pagehead"><div><h1>My account</h1><p>You sign in with <b><%= student.admission_no %></b><%= student.email ? ' or ' + student.email : '' %>.</p></div></div>
-<form class="card" method="post" action="/portal/account" style="max-width:560px">
-  <h2>Change password</h2>
+<div class="split">
+<form class="card" method="post" action="/portal/account" aria-labelledby="h-pw">
+  <div class="shead"><span class="sicon"><%- u.icon('key') %></span><h2 id="h-pw">Change password</h2></div>
   <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrf() %>">
   <input type="text" name="username" value="<%= student.admission_no %>" autocomplete="username" hidden>
@@ -10,4 +11,14 @@
   <div class="field"><label for="password2">New password again</label><input id="password2" name="password2" type="password" autocomplete="new-password" required></div>
   <button class="btn" type="submit">Change password</button>
 </form>
+<section class="card" aria-labelledby="h-safe">
+  <div class="shead"><span class="sicon green"><%- u.icon('shield') %></span><h2 id="h-safe">Keeping your account safe</h2></div>
+  <ul class="ticks">
+    <li>Use at least 10 characters. A short sentence is easy to remember and hard to guess.</li>
+    <li>Do not share your password. Office staff will never ask for it.</li>
+    <li>Forgot it? Use <a href="/portal/forgot">Forgot your password</a> on the sign-in page.</li>
+    <li>To change your name, phone or email, <a href="/portal/requests">send a request</a> to the office.</li>
+  </ul>
+</section>
+</div>
 <%- include('bottom') %>

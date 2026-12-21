@@ -1,5 +1,5 @@
 <%- include('top') %>
-<div class="authcard">
+<div class="authcard pauth">
   <div class="authlogo"><img src="/admin/logo.png" alt=""><div><b><%= s.short_name %></b><span class="muted small">Student portal</span></div></div>
   <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
   <form method="post" action="/portal/login" novalidate>

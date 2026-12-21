@@ -75,6 +75,8 @@ const ICONS = {
   school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6', badge: 'M4 5h16v14H4zM8 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 16c1-2 5-2 6 0M15 10h3M15 14h3',
+  home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10', logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10', upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', arrow: 'M5 12h14M13 6l6 6-6 6',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
 };
 const AUDIT = {

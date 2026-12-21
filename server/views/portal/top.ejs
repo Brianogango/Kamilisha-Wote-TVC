@@ -2,24 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#24170E">
 <title><%= title %> | <%= s.short_name %> student portal</title>
 <link rel="icon" href="/admin/logo.png">
 <link rel="stylesheet" href="/portal/static/admin.css">
+<link rel="stylesheet" href="/portal/static/portal.css">
 </head>
-<body>
+<body class="portal<%= student ? ' signed-in' : ' signed-out' %>">
 <a class="skip" href="#main">Skip to content</a>
 <% if (student) { %>
-<header class="portal-top">
+<header class="ptop">
   <div class="inner">
     <a class="brand" href="/portal"><img src="/admin/logo.png" alt=""><span><b><%= s.short_name %></b><small>Student portal</small></span></a>
-    <nav class="portal-nav" aria-label="Portal">
-      <% for (const [href, label, key] of [['/portal', 'Home', 'home'], ['/portal/fees', 'Fees', 'fees'], ['/portal/documents', 'Documents', 'documents'], ['/portal/requests', 'Requests', 'requests'], ['/portal/account', 'Account', 'account']]) { %>
-      <a href="<%= href %>"<% if (active === key) { %> aria-current="page"<% } %>><%= label %></a>
+    <nav class="pnav" aria-label="Portal">
+      <% for (const [href, label, key, ic] of [['/portal', 'Home', 'home', 'home'], ['/portal/fees', 'Fees', 'fees', 'money'], ['/portal/documents', 'Documents', 'documents', 'file'], ['/portal/requests', 'Requests', 'requests', 'chat'], ['/portal/account', 'Account', 'account', 'user']]) { %>
+      <a href="<%= href %>"<% if (locals.active === key) { %> aria-current="page"<% } %>><%- u.icon(ic) %><span><%= label %></span></a>
       <% } %>
     </nav>
-    <form method="post" action="/portal/logout" style="margin-left:auto"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn secondary small" type="submit">Sign out</button></form>
+    <div class="pme">
+      <span class="avatar" aria-hidden="true"><%= u.initials(student.name) %></span>
+      <span class="who"><b><%= student.name %></b><small><%= student.admission_no %></small></span>
+      <form method="post" action="/portal/logout"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="signout" type="submit" title="Sign out"><%- u.icon('logout') %><span>Sign out</span></button></form>
+    </div>
   </div>
 </header>
 <main id="main" class="portal-main">
