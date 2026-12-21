@@ -108,11 +108,11 @@ function rateLimit({ windowMs, max, message }) {
 
 /* ---------- Staff security log ---------- */
 
-function audit(req, action, detail = '') {
+async function audit(req, action, detail = '') {
   try {
     const u = req.user || null;
-    db.get().prepare('INSERT INTO audit (user_id, who, action, detail, ip, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(u ? u.id : null, u ? u.email : (req.auditWho || null), action, String(detail).slice(0, 500), req.ip || '', db.now());
+    await db.run('INSERT INTO audit (user_id, who, action, detail, ip) VALUES (?, ?, ?, ?, ?)',
+      u ? u.id : null, u ? u.email : (req.auditWho || null), action, String(detail).slice(0, 500), req.ip || '');
   } catch (e) {
     console.error('audit failed', e.message);
   }

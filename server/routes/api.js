@@ -14,7 +14,7 @@ router.use(express.json({ limit: '20kb' }));
 router.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
 // Only listed outside sites may send forms here from a browser (for example the GitHub Pages copy).
-router.use((req, res, next) => {
+router.use(async (req, res, next) => {
   const origin = req.headers.origin;
   res.set('Cache-Control', 'no-store');
   if (origin && config.allowedOrigins.includes(origin)) {
@@ -28,10 +28,10 @@ router.use((req, res, next) => {
 });
 
 /* GET /api/site: contact details, fees, intakes and notices the pages fill in. */
-router.get('/site', (req, res) => {
-  const s = settings.all();
+router.get('/site', async (req, res) => {
+  const s = await settings.all();
   const showFees = s.show_fees_public === '1';
-  const courses = db.get().prepare('SELECT slug, name, page, classes, duration, registration_fee, full_fee, monthly_fee, exam_fee, fee_note, extra_fees, is_open FROM courses ORDER BY sort_order, name').all()
+  const courses = (await db.all('SELECT slug, name, page, classes, duration, registration_fee, full_fee, monthly_fee, exam_fee, fee_note, extra_fees, is_open FROM courses ORDER BY sort_order, name'))
     .map(c => ({
       slug: c.slug, name: c.name, page: c.page, classes: c.classes, duration: c.duration, open: !!c.is_open,
       fees: showFees ? {
@@ -40,7 +40,7 @@ router.get('/site', (req, res) => {
           .map(([label, amount]) => ({ label: label.trim(), amount: amount ? Number(String(amount).replace(/\D/g, '')) || null : null })),
       } : null,
     }));
-  const intakes = db.get().prepare('SELECT name, starts_on, closes_on, note FROM intakes WHERE is_open = 1 ORDER BY COALESCE(starts_on, \'9999\'), id').all();
+  const intakes = await db.all('SELECT name, starts_on, closes_on, note FROM intakes WHERE is_open ORDER BY starts_on NULLS LAST, id');
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
     name: s.school_name, shortName: s.short_name, phone: s.phone, whatsapp: s.whatsapp, email: s.email, address: s.address, officeHours: s.office_hours,
@@ -56,7 +56,7 @@ router.get('/site', (req, res) => {
 /* POST /api/forms/:kind: application, enquiry, request or payment. */
 const kinds = new Set(['application', 'enquiry', 'request', 'payment']);
 
-router.post('/forms/:kind', (req, res) => {
+router.post('/forms/:kind', async (req, res) => {
   const kind = req.params.kind;
   if (!kinds.has(kind)) return res.status(404).json({ ok: false, error: 'Unknown form.' });
   const b = req.body || {};
@@ -64,11 +64,9 @@ router.post('/forms/:kind', (req, res) => {
   if (clean(b.website || b._honey)) return res.json({ ok: true });
   const ip = req.ip || '';
   const bucket = 'form:' + ip;
-  if (auth.tooMany(bucket, 10, 60 * 60 * 1000)) return res.status(429).json({ ok: false, error: 'Too many forms sent from this connection. Please call or WhatsApp us.' });
+  if (await auth.tooMany(bucket, 10, 60 * 60 * 1000)) return res.status(429).json({ ok: false, error: 'Too many forms sent from this connection. Please call or WhatsApp us.' });
 
-  const s = settings.all();
-  const t = db.now();
-  const d = db.get();
+  const s = await settings.all();
   const name = clean(b.name, 150);
   const phone = clean(b.phone, 40);
   const email = clean(b.email, 190);
@@ -77,33 +75,36 @@ router.post('/forms/:kind', (req, res) => {
   if (!phone && !email) return res.status(400).json({ ok: false, error: 'Please give a phone number or email so we can reply.' });
   if (phone && !/^[+\d][\d\s()-]{6,}$/.test(phone)) return res.status(400).json({ ok: false, error: 'Please check the phone number.' });
   if (email && !mail.validEmail(email)) return res.status(400).json({ ok: false, error: 'Please check the email address.' });
-  auth.hit(bucket);
+  await auth.hit(bucket);
 
   if (kind === 'application') {
     if (s.applications_open !== '1') return res.status(403).json({ ok: false, error: s.closed_message });
     const course = clean(b.course, 150);
     if (!course) return res.status(400).json({ ok: false, error: 'Please choose a course.' });
     let ref = makeRef();
-    while (d.prepare('SELECT 1 FROM applications WHERE ref = ?').get(ref)) ref = makeRef();
+    while ((await db.one('SELECT 1 FROM applications WHERE ref = ?', ref))) ref = makeRef();
     const row = {
       ref, course, intake: clean(b.intake, 120), class_time: clean(b.classTime || b.class_time, 80), name, phone, email,
       id_number: clean(b.idNumber || b.id_number, 40), education: clean(b.education, 80), needs: clean(b.needs, 2000),
-      payment_plan: clean(b.paymentPlan || b.payment_plan, 60), ip, created_at: t, updated_at: t,
+      payment_plan: clean(b.paymentPlan || b.payment_plan, 60), ip,
     };
-    const id = d.prepare(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip, created_at, updated_at)
-      VALUES (@ref, @course, @intake, @class_time, @name, @phone, @email, @id_number, @education, @needs, @payment_plan, @ip, @created_at, @updated_at)`).run(row).lastInsertRowid;
+    const id = await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.ref, row.course, row.intake, row.class_time, name, phone, email, row.id_number, row.education, row.needs, row.payment_plan, ip);
     mail.notifyStaff('applications', `New application: ${course} - ${name}`,
       `A new application arrived on the website.\n\nNumber: ${ref}\nCourse: ${course}\nIntake: ${row.intake}\nClasses: ${row.class_time}\nName: ${name}\nPhone: ${phone}\nEmail: ${email}\nEducation: ${row.education}\nPayment plan: ${row.payment_plan}\n${row.needs ? 'Accessibility needs: ' + row.needs + '\n' : ''}\nOpen it in the admin: ${config.publicUrl}/admin/applications/${id}`);
     // confirmation to the applicant, using the "Application received" template
     if (email && s.auto_reply === '1') {
-      const tpl = d.prepare("SELECT * FROM templates WHERE name = 'Application received'").get();
+      const tpl = await db.one("SELECT * FROM templates WHERE name = 'Application received'");
       if (tpl) {
-        const course1 = d.prepare('SELECT * FROM courses WHERE name = ?').get(course);
+        const course1 = await db.one('SELECT * FROM courses WHERE name = ?', course);
         const vars = templateVars(s, row, course1);
         mail.send({ to: email, subject: fillTemplate(tpl.subject, vars), text: fillTemplate(tpl.body, vars) }).then(err => {
-          if (!err) d.prepare('INSERT INTO activity (entity, entity_id, kind, channel, subject, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            .run('application', id, 'reply', 'email', fillTemplate(tpl.subject, vars), 'Sent automatically when the application arrived.', db.now());
-        });
+          if (!err) {
+            return db.run('INSERT INTO activity (entity, entity_id, kind, channel, subject, body) VALUES (?, ?, ?, ?, ?, ?)',
+              'application', id, 'reply', 'email', fillTemplate(tpl.subject, vars), 'Sent automatically when the application arrived.');
+          }
+        }).catch(e => console.error('auto-reply failed:', e.message));
       }
     }
     return res.json({ ok: true, ref });
@@ -112,9 +113,11 @@ router.post('/forms/:kind', (req, res) => {
   if (kind === 'enquiry' || kind === 'request') {
     const body = clean(b.message || b.details, 5000);
     const subject = kind === 'request' ? clean(b.request, 120) || 'Student request' : 'Website enquiry';
-    const row = { kind, subject, name, phone, email, course: clean(b.course, 150), admission_no: clean(b.admissionNo || b.admission_no, 40), body, ip, created_at: t, updated_at: t };
-    const id = d.prepare(`INSERT INTO messages (kind, subject, name, phone, email, course, admission_no, body, ip, created_at, updated_at)
-      VALUES (@kind, @subject, @name, @phone, @email, @course, @admission_no, @body, @ip, @created_at, @updated_at)`).run(row).lastInsertRowid;
+    const row = { kind, subject, name, phone, email, course: clean(b.course, 150), admission_no: clean(b.admissionNo || b.admission_no, 40), body, ip };
+    // a request from a known student is linked to their record
+    const stu = row.admission_no ? await db.one('SELECT id FROM students WHERE upper(admission_no) = upper(?)', row.admission_no) : null;
+    const id = await db.insert(`INSERT INTO messages (kind, subject, name, phone, email, course, admission_no, student_id, body, ip)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, kind, subject, name, phone, email, row.course, row.admission_no, stu ? stu.id : null, body, ip);
     mail.notifyStaff('messages', `${subject} from ${name}`,
       `${subject}\n\nName: ${name}\nPhone: ${phone}\nEmail: ${email}\nCourse: ${row.course}\n${row.admission_no ? 'Admission number: ' + row.admission_no + '\n' : ''}\n${body}\n\nOpen it in the admin: ${config.publicUrl}/admin/messages/${id}`);
     return res.json({ ok: true });
@@ -125,13 +128,19 @@ router.post('/forms/:kind', (req, res) => {
   const reference = clean(b.reference || b.mpesaCode, 30).toUpperCase().replace(/\s+/g, '');
   if (!amount) return res.status(400).json({ ok: false, error: 'Please give the amount you paid.' });
   if (!/^[A-Z0-9]{8,12}$/.test(reference)) return res.status(400).json({ ok: false, error: 'Please check the M-Pesa code. It is 10 letters and numbers, like SLK4ABC123.' });
-  const dup = d.prepare("SELECT id FROM payments WHERE reference = ? AND status != 'rejected'").get(reference);
+  const dup = await db.one("SELECT id FROM payments WHERE upper(reference) = ? AND status <> 'rejected'", reference);
   if (dup) return res.json({ ok: true, duplicate: true });
   const purpose = paymentPurposes.includes(clean(b.purpose, 80)) ? clean(b.purpose, 80) : 'Other';
-  const app = d.prepare("SELECT id FROM applications WHERE REPLACE(phone, ' ', '') = REPLACE(?, ' ', '') ORDER BY id DESC").get(phone);
-  const stu = app ? d.prepare('SELECT id FROM students WHERE application_id = ?').get(app.id) : null;
-  const id = d.prepare(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, application_id, student_id, ip, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', ?, ?, ?, ?)`).run(name, phone, clean(b.course, 150), purpose, amount, reference, app ? app.id : null, stu ? stu.id : null, ip, t).lastInsertRowid;
+  const app = await db.one("SELECT id FROM applications WHERE regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') ORDER BY id DESC LIMIT 1", phone);
+  const stu = app ? await db.one('SELECT id FROM students WHERE application_id = ?', app.id) : null;
+  let id;
+  try {
+    id = await db.insert(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, application_id, student_id, ip)
+      VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', ?, ?, ?)`, name, phone, clean(b.course, 150), purpose, amount, reference, app ? app.id : null, stu ? stu.id : null, ip);
+  } catch (e) {
+    if (db.isDuplicate(e)) return res.json({ ok: true, duplicate: true }); // sent twice at the same moment
+    throw e;
+  }
   mail.notifyStaff('payments', `Payment to check: ${reference} ${s.currency} ${amount} from ${name}`,
     `A learner says they have paid.\n\nName: ${name}\nPhone: ${phone}\nCourse: ${clean(b.course, 150)}\nFor: ${purpose}\nAmount: ${s.currency} ${amount}\nM-Pesa code: ${reference}\n\nCheck it against the M-Pesa statement, then mark it in the admin: ${config.publicUrl}/admin/payments/${id}`);
   return res.json({ ok: true });

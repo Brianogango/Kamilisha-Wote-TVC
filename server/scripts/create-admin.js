@@ -30,14 +30,15 @@ function ask(rl, q, hidden) {
   const pw2 = await ask(rl, 'Type it again: ', true);
   if (pw !== pw2) { console.error('The passwords do not match.'); process.exit(1); }
   rl.close();
-  const d = db.get();
-  const existing = d.prepare('SELECT id FROM users WHERE email = ?').get(email);
+  const existing = await db.one('SELECT id FROM users WHERE lower(email) = lower(?)', email);
   if (existing) {
-    d.prepare('UPDATE users SET name = ?, role = ?, password_hash = ?, active = 1 WHERE id = ?').run(name || email, role, auth.hashPassword(pw), existing.id);
-    auth.staffSessions.endAllFor(existing.id);
+    await db.run('UPDATE users SET name = ?, role = ?, password_hash = ?, active = true WHERE id = ?', name || email, role, auth.hashPassword(pw), existing.id);
+    await auth.staffSessions.endAllFor(existing.id);
     console.log(`Updated ${email}: role ${role}, new password set.`);
   } else {
-    d.prepare('INSERT INTO users (name, email, password_hash, role, active, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(name || email, email, auth.hashPassword(pw), role, db.now());
+    await db.run('INSERT INTO users (name, email, password_hash, role, active) VALUES (?, ?, ?, ?, true)', name || email, email, auth.hashPassword(pw), role);
     console.log(`Created ${role} account for ${email}. Sign in at /admin.`);
   }
-})();
+})()
+  .catch(e => { console.error('Could not save the account:', e.message); process.exitCode = 1; })
+  .finally(() => db.close());

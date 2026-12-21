@@ -8,7 +8,6 @@ const db = require('./db');
 const security = require('./security');
 
 function createApp() {
-  db.get();
   const app = express();
   app.set('trust proxy', config.trustProxy);
   app.set('view engine', 'ejs');
@@ -35,7 +34,11 @@ function createApp() {
   app.use(['/admin', '/portal'], security.rateLimit({ windowMs: 60 * 1000, max: 120, message: 'Too many requests. Please wait a minute.' }));
   app.use('/api', security.rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Too many requests. Please wait a minute.' }));
 
-  app.get('/healthz', (req, res) => res.type('text').send('ok'));
+  // For uptime checks: says "ok" only when the database answers too
+  app.get('/healthz', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { await db.ping(); res.type('text').send('ok'); } catch (e) { res.status(503).type('text').send('database unavailable'); }
+  });
   app.use('/api', siteHelmet, require('./routes/api'));
   app.use('/admin/static', adminHelmet, express.static(path.join(__dirname, 'static'), { maxAge: config.production ? '7d' : 0 }));
   app.use('/admin/logo.png', (req, res) => res.sendFile(path.join(config.siteDir, 'assets', 'logo.png')));
@@ -59,11 +62,19 @@ function createApp() {
 
   // Errors: log the detail on the server, show staff and visitors a plain message
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
-    console.error(new Date().toISOString(), req.method, req.originalUrl, err);
+    const dbDown = ['ECONNREFUSED', 'ENOTFOUND', '57P01', '57P03', '53300'].includes(err.code) || /timeout exceeded when trying to connect|Connection terminated/i.test(err.message || '');
+    const duplicate = db.isDuplicate(err);
+    let status = err.status || err.statusCode || (dbDown ? 503 : duplicate ? 409 : 500);
+    if (status < 400 || status > 599) status = 500;
+    console.error(new Date().toISOString(), req.method, req.originalUrl, status, err.code || '', err.stack || err);
     if (res.headersSent) return;
-    const status = err.status || err.statusCode || 500;
-    if (req.originalUrl.startsWith('/api')) return res.status(status).json({ ok: false, error: status === 413 ? 'Too much text.' : 'Something went wrong. Please call or WhatsApp us.' });
-    res.status(status).type('text').send(status === 500 ? 'Something went wrong. Please try again.' : 'Request not accepted.');
+    const message = dbDown ? 'The system is busy or being updated. Please try again in a minute.'
+      : duplicate ? 'That record already exists (for example the same M-Pesa code, email or admission number). Go back and check.'
+        : status === 413 ? 'Too much text was sent.'
+          : status < 500 ? 'That request was not accepted.' : 'Something went wrong. Please try again, or call the office if it keeps happening.';
+    if (req.originalUrl.startsWith('/api')) return res.status(status).json({ ok: false, error: status >= 500 ? message + ' You can also call or WhatsApp us.' : message });
+    if (dbDown) res.set('Retry-After', '60');
+    res.status(status).type('html').send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${status === 409 ? 'Already recorded' : 'Something went wrong'}</title><body style="font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 24px;color:#24170E;background:#FFF8EC"><h1 style="color:#6B3A1E">${status === 409 ? 'Already recorded' : 'Something went wrong'}</h1><p>${message}</p><p><a href="javascript:history.back()" style="color:#6B3A1E">Go back</a></p></body>`);
   });
   return app;
 }

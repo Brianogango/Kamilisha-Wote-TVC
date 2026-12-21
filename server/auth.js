@@ -71,54 +71,58 @@ function sessions(kind, cookie, cookiePath) {
     return { id: sha(token), token, userId, data, isNew: true };
   };
 
-  function middleware(req, res, next) {
-    const d = db.get();
+  async function middleware(req, res, next) {
     const token = parseCookies(req.headers.cookie)[cookie];
     req.session = null;
     if (token && /^[a-f0-9]{64}$/.test(token)) {
-      const row = d.prepare('SELECT * FROM sessions WHERE id = ? AND kind = ?').get(sha(token), kind);
+      const row = await db.one('SELECT * FROM sessions WHERE id = ? AND kind = ?', sha(token), kind);
       if (row && row.expires_at > Date.now()) {
-        req.session = { id: row.id, token, userId: row.user_id, data: JSON.parse(row.data || '{}') };
+        req.session = { id: row.id, token, userId: row.user_id, data: row.data || {} };
         // slide the expiry at most once a minute
-        if (row.expires_at - Date.now() < ttl - 60000) d.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(Date.now() + ttl, row.id);
+        if (row.expires_at - Date.now() < ttl - 60000) await db.run('UPDATE sessions SET expires_at = ? WHERE id = ?', Date.now() + ttl, row.id);
       }
     }
     if (!req.session) req.session = fresh(null, {});
-    const startData = JSON.stringify(req.session.data);
-    req.saveSession = () => {
+    let saved = JSON.stringify(req.session.data);
+    req.saveSession = async () => {
       const s = req.session;
-      d.prepare(`INSERT INTO sessions (id, kind, user_id, data, expires_at) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, data = excluded.data, expires_at = excluded.expires_at`)
-        .run(s.id, kind, s.userId, JSON.stringify(s.data), Date.now() + ttl);
+      if (!s.id) return;
+      const data = JSON.stringify(s.data);
+      await db.run(`INSERT INTO sessions (id, kind, user_id, data, expires_at) VALUES (?, ?, ?, ?::jsonb, ?)
+        ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id, data = excluded.data, expires_at = excluded.expires_at`,
+      s.id, kind, s.userId, data, Date.now() + ttl);
+      saved = data;
       if (s.isNew) { setCookie(req, res, s.token, config.sessionHours * 3600); s.isNew = false; }
     };
-    // save just before the response goes out, if anything changed
-    const writeHead = res.writeHead;
-    res.writeHead = function (...args) {
-      try {
-        if (req.session.id && JSON.stringify(req.session.data) !== startData) req.saveSession();
-      } catch (e) { console.error('session save failed', e.message); }
-      return writeHead.apply(this, args);
+    /* Save just before the response goes out, if anything changed (a flash message, a form token).
+       res.end waits for the save, so the cookie and the data are in place before the page arrives. */
+    const end = res.end;
+    res.end = function (...args) {
+      if (res.headersSent || !req.session.id || JSON.stringify(req.session.data) === saved) return end.apply(this, args);
+      req.saveSession()
+        .catch(e => console.error('session save failed', e.message))
+        .finally(() => end.apply(this, args));
+      return this;
     };
-    if (Math.random() < 0.01) d.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+    if (Math.random() < 0.01) db.run('DELETE FROM sessions WHERE expires_at < ?', Date.now()).catch(() => {});
     next();
   }
 
-  function login(req, res, userId) {
+  async function login(req, res, userId) {
     // a new id on sign-in, so a cookie someone planted earlier is worthless
-    db.get().prepare('DELETE FROM sessions WHERE id = ?').run(req.session.id);
+    await db.run('DELETE FROM sessions WHERE id = ?', req.session.id);
     req.session = fresh(userId, { csrf: crypto.randomBytes(24).toString('hex') });
-    req.saveSession();
+    await req.saveSession();
   }
 
-  function logout(req, res) {
-    db.get().prepare('DELETE FROM sessions WHERE id = ?').run(req.session.id);
+  async function logout(req, res) {
+    await db.run('DELETE FROM sessions WHERE id = ?', req.session.id);
     setCookie(req, res, '', 0);
     req.session = { id: '', token: '', userId: null, data: {} };
   }
 
-  function endAllFor(userId, exceptId = '') {
-    db.get().prepare('DELETE FROM sessions WHERE kind = ? AND user_id = ? AND id != ?').run(kind, userId, exceptId);
+  async function endAllFor(userId, exceptId = '') {
+    await db.run('DELETE FROM sessions WHERE kind = ? AND user_id = ? AND id <> ?', kind, userId, exceptId);
   }
 
   return { middleware, login, logout, endAllFor };
@@ -146,20 +150,18 @@ function csrfOk(req) {
 
 /* ---------- Simple rate limit kept in the database ---------- */
 
-function tooMany(bucket, limit, windowMs) {
-  const d = db.get();
-  const since = Date.now() - windowMs;
-  const n = d.prepare('SELECT COUNT(*) n FROM hits WHERE bucket = ? AND created_at > ?').get(bucket, since).n;
-  if (Math.random() < 0.02) d.prepare('DELETE FROM hits WHERE created_at < ?').run(Date.now() - 86400000);
+async function tooMany(bucket, limit, windowMs) {
+  const n = await db.val('SELECT COUNT(*) FROM hits WHERE bucket = ? AND created_at > ?', bucket, Date.now() - windowMs);
+  if (Math.random() < 0.02) db.run('DELETE FROM hits WHERE created_at < ?', Date.now() - 86400000).catch(() => {});
   return n >= limit;
 }
 
-function hit(bucket) {
-  db.get().prepare('INSERT INTO hits (bucket, created_at) VALUES (?, ?)').run(bucket, Date.now());
+async function hit(bucket) {
+  await db.run('INSERT INTO hits (bucket, created_at) VALUES (?, ?)', bucket, Date.now());
 }
 
-function clearHits(bucket) {
-  db.get().prepare('DELETE FROM hits WHERE bucket = ?').run(bucket);
+async function clearHits(bucket) {
+  await db.run('DELETE FROM hits WHERE bucket = ?', bucket);
 }
 
 module.exports = { hashPassword, checkPassword, passwordProblem, roles, perms, can, staffSessions, studentSessions, newLinkToken, sha, csrfToken, csrfOk, tooMany, hit, clearHits };

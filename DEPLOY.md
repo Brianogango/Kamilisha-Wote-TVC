@@ -7,7 +7,7 @@ Any small Ubuntu VPS works (1 GB RAM is enough). These steps take about 30 minut
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y nginx certbot python3-certbot-nginx ufw git
+sudo apt install -y nginx certbot python3-certbot-nginx ufw git postgresql
 # Node.js 22 LTS
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
@@ -20,7 +20,21 @@ sudo chown kamilisha:kamilisha /var/lib/kamilisha /var/backups/kamilisha
 sudo chmod 700 /var/lib/kamilisha /var/backups/kamilisha
 ```
 
-## 2. Get the code and set the secrets
+## 2. Make the database
+
+PostgreSQL (installed above) only listens on the server itself, so it cannot be reached from the internet.
+Make a database user with its own long password, and a database it owns:
+
+```bash
+# make a strong password and keep it for the next step
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+sudo -u postgres psql -c "CREATE ROLE kamilisha LOGIN PASSWORD 'PASTE-THE-PASSWORD-HERE'"
+sudo -u postgres createdb -O kamilisha kamilisha
+```
+
+The tables are made by the migrations in step 4.
+
+## 3. Get the code and set the secrets
 
 ```bash
 sudo -u kamilisha git clone https://github.com/brianogango/kamilisha-wote-tvc.git /srv/kamilisha
@@ -28,35 +42,40 @@ cd /srv/kamilisha
 sudo -u kamilisha npm ci --omit=dev
 sudo -u kamilisha cp .env.example .env
 sudo chmod 600 .env
-sudo -u kamilisha nano .env   # fill in APP_SECRET, PUBLIC_URL, SMTP_PASS and the rest
+sudo -u kamilisha nano .env   # fill in DATABASE_URL, APP_SECRET, PUBLIC_URL, SMTP_PASS and the rest
 ```
 
-All passwords and keys (email, M-Pesa) live only in `.env`. They are never stored in the database,
+`DATABASE_URL` uses the password from step 2:
+`postgres://kamilisha:PASSWORD@127.0.0.1:5432/kamilisha`
+
+All passwords and keys (database, email, M-Pesa) live only in `.env`. They are never stored in the database,
 never shown in the admin and never sent to the browser.
 
-## 3. Make the first administrator
+## 4. Make the tables and the first administrator
 
 ```bash
 cd /srv/kamilisha
+sudo -u kamilisha npm run migrate          # makes the tables and adds the courses, fees and templates
+sudo -u kamilisha npm run migrate:status   # every line should say "applied"
 sudo -u kamilisha npm run create-admin
 ```
 
 It asks for an email, a name and a password (the password is never typed on the command line).
 Add other staff later in the admin under **Staff and security**.
 
-## 4. Start it and keep it running
+## 5. Start it and keep it running
 
 ```bash
 sudo cp deploy/kamilisha.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now kamilisha
 sudo systemctl status kamilisha          # should say "active (running)"
-curl http://127.0.0.1:3000/healthz       # should say ok
+curl http://127.0.0.1:3000/healthz       # says ok when the app and the database are both up
 ```
 
 The service file reads `.env` through the app itself. Logs: `sudo journalctl -u kamilisha -f`.
 
-## 5. nginx and HTTPS
+## 6. nginx and HTTPS
 
 ```bash
 sudo cp deploy/nginx.conf /etc/nginx/sites-available/kamilisha
@@ -69,7 +88,7 @@ sudo certbot --nginx -d example.ac.ke -d www.example.ac.ke
 
 Point the domain's DNS A record at the VPS address before running certbot.
 
-## 6. Nightly backups
+## 7. Nightly backups
 
 ```bash
 sudo crontab -u kamilisha -e
@@ -77,19 +96,47 @@ sudo crontab -u kamilisha -e
 0 2 * * * cd /srv/kamilisha && /usr/bin/node server/scripts/backup.js >> /var/backups/kamilisha/backup.log 2>&1
 ```
 
+Each backup is a full `pg_dump` of the database (`kamilisha-YYYY-MM-DD-HH-MM.dump`), taken while the site keeps running.
 Copy a backup off the server now and then (for example with `scp` to your laptop or to cloud storage).
-To restore: stop the service, copy a backup file over `/var/lib/kamilisha/kamilisha.sqlite`, start the service.
 
-## 7. Updating
+To restore one:
+
+```bash
+sudo systemctl stop kamilisha
+set -a; . /srv/kamilisha/.env; set +a
+pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /var/backups/kamilisha/kamilisha-2027-01-15-02-00.dump
+sudo systemctl start kamilisha
+```
+
+## 8. Updating
 
 ```bash
 cd /srv/kamilisha
+sudo -u kamilisha npm run backup           # a fresh backup before every update
 sudo -u kamilisha git pull
 sudo -u kamilisha npm ci --omit=dev
+sudo -u kamilisha npm run migrate          # applies any new database changes
 sudo systemctl restart kamilisha
 ```
 
-Database changes are applied automatically when the app starts.
+The app also applies new migrations when it starts (set `MIGRATE_ON_START=0` in `.env` to do it only by hand).
+**Settings → System** in the admin shows whether the database is connected and up to date.
+
+## Database migrations
+
+Every change to the tables is a numbered pair of files in `server/migrations`:
+`0003_something.up.sql` makes the change and `0003_something.down.sql` undoes it.
+Each runs once, inside a transaction, so a failed migration changes nothing.
+
+| Command | What it does |
+| --- | --- |
+| `npm run migrate` | Applies every migration that has not run yet |
+| `npm run migrate:status` | Lists the migrations and when each ran |
+| `npm run migrate:down` | Undoes the last migration (asks first; take a backup before) |
+| `npm run migrate:down -- 2` | Undoes the last two |
+| `npm run migrate:new -- add_course_code` | Makes an empty pair of files for a new change |
+
+Never edit a migration that has already run on the server; add a new one instead.
 
 ## Security checklist
 
@@ -99,6 +146,7 @@ Database changes are applied automatically when the app starts.
 - [ ] SSH uses keys, not passwords (`PasswordAuthentication no` in `/etc/ssh/sshd_config`).
 - [ ] `sudo apt install unattended-upgrades` so security updates install themselves.
 - [ ] Backups run nightly and one copy is kept off the server.
+- [ ] The database password in `DATABASE_URL` is long and random, and PostgreSQL only listens on 127.0.0.1 (the Ubuntu default).
 
 ## What protects the admin
 
@@ -112,3 +160,7 @@ Database changes are applied automatically when the app starts.
 - Roles: administrator, admissions and bursar each see only their part.
 - A security log records sign-ins, failed sign-ins, exports, deletions and changes to fees, settings and staff.
 - Only the website pages and the `assets` folder are served; the code, `.env` and the database never are.
+- Every database query sends form input as a separate value, never as part of the SQL.
+- The database itself refuses bad data: unknown statuses or roles, negative amounts, the same M-Pesa code twice,
+  two staff or students with one email, and payments marked verified without a time.
+- Enrolments, deletions and fee changes run in transactions, so a half-finished change is never saved.

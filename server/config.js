@@ -10,6 +10,11 @@ const config = {
   root,
   siteDir: path.resolve(root, env.SITE_DIR || '.'),
   dataDir: path.resolve(root, env.DATA_DIR || 'data'),
+  // PostgreSQL, e.g. postgres://kamilisha:PASSWORD@127.0.0.1:5432/kamilisha
+  databaseUrl: env.DATABASE_URL || '',
+  dbPoolSize: Number(env.DB_POOL_SIZE || 10),
+  // Run any new database migrations when the app starts (set to 0 to run them only by hand)
+  migrateOnStart: env.MIGRATE_ON_START !== '0',
   port: Number(env.PORT || 3000),
   host: env.HOST || '127.0.0.1',
   production: env.NODE_ENV === 'production',
