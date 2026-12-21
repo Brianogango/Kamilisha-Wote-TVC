@@ -25,14 +25,14 @@ module.exports = function (need) {
     if (q.account === 'yes') where.push('s.password_hash IS NOT NULL');
     if (q.q) { const l = '%' + q.q + '%'; where.push('(s.name ILIKE ? OR s.phone ILIKE ? OR s.email ILIKE ? OR s.admission_no ILIKE ?)'); params.push(l, l, l, l); }
     const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
-    const paidSql = `(SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id)))`;
+    const paidSql = `(SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND p.purpose <> 'Registration fee' AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id)))`;
     if (req.query.export === 'csv') {
       const rows = await db.all(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC`, ...params);
       await require('../../security').audit(req, 'export', 'students CSV');
       res.set('Content-Type', 'text/csv; charset=utf-8');
       res.set('Content-Disposition', 'attachment; filename="students.csv"');
       return res.send(util.csv(rows.map(r => [r.admission_no, r.name, r.phone, r.email, r.course, r.intake, r.class_time, students.statuses[r.status], r.total_fee, r.paid, r.total_fee == null ? '' : r.total_fee - r.paid, r.password_hash ? 'Yes' : 'No', util.date(r.created_at, false)]),
-        ['Admission number', 'Name', 'Phone', 'Email', 'Course', 'Intake', 'Classes', 'Status', 'Total fee', 'Paid', 'Balance', 'Portal account', 'Joined']));
+        ['Admission number', 'Name', 'Phone', 'Email', 'Course', 'Intake', 'Classes', 'Status', 'Course fee', 'Paid', 'Balance', 'Portal account', 'Joined']));
     }
     const total = await db.val(`SELECT COUNT(*) n FROM students s ${sql}`, ...params);
     const pg = util.paginate(total, req.query.page);
@@ -52,7 +52,15 @@ module.exports = function (need) {
     if (!app) return res.redirect('/admin/applications');
     const already = await db.one('SELECT id FROM students WHERE application_id = ?', app.id);
     if (already) return res.redirect('/admin/students/' + already.id);
+    // the registration fee comes with the application and must be checked before anyone is enrolled
+    const regPaid = await students.registrationPaid({ application_id: app.id });
+    const override = !regPaid && req.body.override === '1' && req.user.role === 'admin';
+    if (!regPaid && !override) {
+      req.flash('The registration fee has not been verified yet. Check the M-Pesa code under Payments first, or an administrator can tick "enrol anyway".', 'warn');
+      return res.redirect('/admin/applications/' + app.id);
+    }
     const s = await students.enrolFromApplication(app, req.user.id);
+    if (override) await require('../../security').audit(req, 'student.enrol-unpaid', `${s.admission_no}: enrolled before the registration fee was verified`);
     await logActivity('student', s.id, req.user.id, 'status', { body: `Enrolled from application ${app.ref}. Admission number ${s.admission_no}.` });
     // tell the new student their admission number straight away when we have their email
     let told = '';
@@ -108,7 +116,7 @@ module.exports = function (need) {
     await db.run('UPDATE students SET name = ?, phone = ?, email = ?, id_number = ?, course = ?, intake = ?, class_time = ?, status = ?, total_fee = ?, updated_at = ? WHERE id = ?', v.name, v.phone, v.email, v.id_number, v.course, v.intake, v.class_time, v.status, total, db.now(), s.id);
     const changes = [];
     if (v.status !== s.status) changes.push(`Status: ${students.statuses[s.status]} → ${students.statuses[v.status]}`);
-    if (total !== s.total_fee) changes.push(`Total fee: ${util.money(s.total_fee) || 'not set'} → ${util.money(total) || 'not set'}`);
+    if (total !== s.total_fee) changes.push(`Course fee: ${util.money(s.total_fee) || 'not set'} → ${util.money(total) || 'not set'}`);
     if (v.course !== s.course) changes.push(`Course: ${v.course}`);
     if (changes.length) await logActivity('student', s.id, req.user.id, 'status', { body: changes.join('\n') });
     if (!students.canSignIn(v)) await auth.studentSessions.endAllFor(s.id);

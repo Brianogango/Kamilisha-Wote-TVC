@@ -192,22 +192,25 @@ router.post('/documents/:id/delete', ownDoc, async (req, res) => {
   res.redirect('/portal/documents');
 });
 
+// students already paid the registration fee with their application, so they only pay course fees here
+const studentPurposes = util.paymentPurposes.filter(p => p !== util.REGISTRATION);
+
 router.get('/fees', async (req, res) => {
   const st = req.student;
-  res.render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: util.paymentPurposes, error: null });
+  res.render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: studentPurposes, error: null });
 });
 
 router.post('/fees/confirm', async (req, res) => {
   const st = req.student;
   const amount = util.toInt(req.body.amount);
   const reference = clean(req.body.reference, 30).toUpperCase().replace(/\s+/g, '');
-  const back = async error => res.status(400).render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: util.paymentPurposes, error });
+  const back = async error => res.status(400).render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: studentPurposes, error });
   if (await auth.tooMany('spay:' + st.id, 10, 60 * 60 * 1000)) return back('Too many confirmations in an hour. Please call the office.');
   if (!amount) return back('Give the amount you paid.');
   if (!/^[A-Z0-9]{8,12}$/.test(reference)) return back('Check the M-Pesa code. It is 10 letters and numbers, like SLK4ABC123.');
   if (await db.one("SELECT 1 FROM payments WHERE upper(reference) = ? AND status <> 'rejected'", reference)) return back('That M-Pesa code is already recorded.');
   await auth.hit('spay:' + st.id);
-  const purpose = util.paymentPurposes.includes(req.body.purpose) ? req.body.purpose : 'Monthly instalment';
+  const purpose = studentPurposes.includes(req.body.purpose) ? req.body.purpose : 'Monthly instalment';
   let id;
   try {
     id = await db.insert(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, application_id, student_id, source, ip)

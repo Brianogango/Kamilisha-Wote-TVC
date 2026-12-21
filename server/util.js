@@ -10,7 +10,8 @@ const statuses = {
   payments: dict({ pending: 'To check', verified: 'Verified', rejected: 'Not found' }),
 };
 const messageKinds = dict({ enquiry: 'Enquiry', request: 'Student request' });
-const paymentPurposes = ['Registration fee', 'Monthly instalment', 'Full course fee', 'Exam or certificate fee', 'Other'];
+const REGISTRATION = 'Registration fee';
+const paymentPurposes = [REGISTRATION, 'Monthly instalment', 'Full course fee', 'Exam or certificate fee', 'Other'];
 const paymentMethods = ['M-Pesa', 'Cash', 'Bank'];
 
 /** Version of the privacy notice (privacy.html) people agree to. Change it when the notice changes. */
@@ -158,4 +159,4 @@ function qs(query, changes) {
   return s ? '?' + s : '?';
 }
 
-module.exports = { dict, CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };
+module.exports = { dict, REGISTRATION, CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };

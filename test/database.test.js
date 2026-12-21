@@ -80,7 +80,7 @@ test('two staff enrolling the same applicant at once make one student', async ()
   assert.equal(a.id, b.id);
   assert.equal(await db.val('SELECT COUNT(*) FROM students WHERE application_id = ?', id), 1);
   assert.match(a.admission_no, /^KW\/\d{4}\/0001$/);
-  assert.equal(a.total_fee, 31000, 'registration 1,000 + course 30,000');
+  assert.equal(a.total_fee, 30000, 'the course fee only: the registration fee is paid separately with the application');
 });
 
 test('different applicants enrolled at once get different admission numbers', async () => {

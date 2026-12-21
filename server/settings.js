@@ -34,7 +34,7 @@ const defaults = {
   portal_open: '1',
   auto_admission_message: '1',
   fee_rules: [
-    'A registration fee of KES 1,000 secures your place and is not refundable.',
+    'The registration fee of KES 1,000 is paid when you send your application. It is separate from the course fee and is not refundable.',
     'Every course runs for 12 weeks and is 80% practical.',
     'Instalments are paid monthly, on the date agreed when you join.',
     'Certificates are released once all fees are paid.',
