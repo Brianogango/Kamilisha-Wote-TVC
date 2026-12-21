@@ -26,6 +26,7 @@ module.exports = function (need) {
     const params = [];
     if (q.status && statuses.applications[q.status]) { where.push('status = ?'); params.push(q.status); }
     if (q.course) { where.push('course = ?'); params.push(String(q.course)); }
+    if (q.intake) { where.push('intake = ?'); params.push(String(q.intake)); }
     if (q.from) { where.push('created_at >= ?'); params.push(new Date(q.from + 'T00:00:00+03:00').toISOString()); }
     if (q.to) { where.push('created_at < ?'); params.push(new Date(new Date(q.to + 'T00:00:00+03:00').getTime() + 86400000).toISOString()); }
     if (q.q) {
@@ -38,7 +39,7 @@ module.exports = function (need) {
   const validDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(new Date(v)) ? v : '');
 
   router.get('/', async (req, res) => {
-    const q = { status: clean(req.query.status, 20), course: clean(req.query.course, 150), q: clean(req.query.q, 100), from: validDate(req.query.from), to: validDate(req.query.to) };
+    const q = { status: clean(req.query.status, 20), course: clean(req.query.course, 150), intake: clean(req.query.intake, 120), q: clean(req.query.q, 100), from: validDate(req.query.from), to: validDate(req.query.to) };
     const f = filters(q);
     if (req.query.export === 'csv') {
       const rows = await db.all(`SELECT ref, created_at, name, phone, email, id_number, course, intake, class_time, education, payment_plan, needs, status FROM applications ${f.sql} ORDER BY id DESC`, ...f.params);

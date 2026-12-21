@@ -1,31 +1,38 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Reply templates</h1><p>Ready-made replies for email and WhatsApp. Staff can change the text before sending.</p></div></div>
-<div class="card tight small" style="margin-bottom:16px"><b>Placeholders</b> are filled in for you:
-  <span class="code" style="font-size:12px;padding:1px 6px">{first_name}</span> <span class="code" style="font-size:12px;padding:1px 6px">{name}</span> <span class="code" style="font-size:12px;padding:1px 6px">{course}</span> <span class="code" style="font-size:12px;padding:1px 6px">{intake}</span> <span class="code" style="font-size:12px;padding:1px 6px">{ref}</span> <span class="code" style="font-size:12px;padding:1px 6px">{registration_fee}</span> <span class="code" style="font-size:12px;padding:1px 6px">{full_fee}</span> <span class="code" style="font-size:12px;padding:1px 6px">{payment_details}</span> <span class="code" style="font-size:12px;padding:1px 6px">{paybill}</span> <span class="code" style="font-size:12px;padding:1px 6px">{account}</span> <span class="code" style="font-size:12px;padding:1px 6px">{phone}</span> <span class="code" style="font-size:12px;padding:1px 6px">{school}</span> <span class="code" style="font-size:12px;padding:1px 6px">{short_name}</span> <span class="code" style="font-size:12px;padding:1px 6px">{address}</span>
-  <div class="muted mt0">The "Application received" template is emailed automatically to applicants who give an email, when that is switched on in Settings.</div></div>
-<div class="stack">
-<% for (const t of templates) { %>
-<details class="more" id="t-<%= t.id %>"><summary><%= t.name %></summary><div>
-  <form method="post" action="/admin/templates/<%= t.id %>">
-    <input type="hidden" name="_csrf" value="<%= csrf() %>">
-    <div class="field"><label for="tn<%= t.id %>">Name</label><input id="tn<%= t.id %>" name="name" type="text" value="<%= t.name %>" required></div>
-    <div class="field"><label for="ts<%= t.id %>">Email subject</label><input id="ts<%= t.id %>" name="subject" type="text" value="<%= t.subject %>"></div>
-    <div class="field"><label for="tb<%= t.id %>">Message</label><textarea id="tb<%= t.id %>" name="body" rows="10" required><%= t.body %></textarea></div>
-    <div class="row"><button class="btn" type="submit">Save template</button>
-      <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Delete this template?">Delete</button></div>
-  </form>
-</div></details>
-<% } %>
-<details class="more"><summary>+ New template</summary><div>
-  <form method="post" action="/admin/templates/new">
-    <input type="hidden" name="_csrf" value="<%= csrf() %>">
-    <div class="field"><label for="nn">Name</label><input id="nn" name="name" type="text" required></div>
-    <div class="field"><label for="ns">Email subject</label><input id="ns" name="subject" type="text"></div>
-    <div class="field"><label for="nb">Message</label><textarea id="nb" name="body" rows="8" required>Hello {first_name},
+<div class="pagehead"><div><h1>Reply templates</h1><p>Ready-made replies for email and WhatsApp. Staff pick one on an application or message and can change the text before sending.</p></div>
+  <a class="btn" href="#t-new">New template</a></div>
 
-</textarea></div>
-    <button class="btn" type="submit">Add template</button>
+<section class="card tight" style="margin-bottom:16px" data-tpl-vars="<%= JSON.stringify(sample) %>">
+  <div class="shead" style="margin-bottom:6px"><span class="sicon gold"><%- u.icon('edit') %></span><div><h2 style="font-size:16px">Placeholders</h2><p>Click one to add it where you are typing. They are filled in for each person. The preview uses an example applicant.</p></div></div>
+  <div class="row" style="gap:6px"><% for (const [k, l] of placeholders) { %><button type="button" class="ph" data-ph="{<%= k %>}" title="<%= l %>: <%= String(sample[k] || '').split('\n')[0] %>">{<%= k %>}</button><% } %></div>
+</section>
+<% if (templates.some(t => t.name === 'Application received')) { %><p class="small muted">"Application received" is emailed automatically to applicants who give an email, when that is on in <a href="/admin/settings#email">Settings</a>.</p><% } %>
+
+<div class="stack">
+<% for (const t of [...templates, { id: 'new', name: '', subject: '', body: 'Hello {first_name},\n\n\n\nKind regards,\n{short_name}\n{phone}' }]) { const isNew = t.id === 'new'; %>
+<section class="card" id="t-<%= t.id %>">
+  <form method="post" action="/admin/templates/<%= t.id %>" data-tpl>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="shead"><span class="sicon <%= isNew ? 'green' : '' %>"><%- u.icon(isNew ? 'edit' : 'mail') %></span><h2><%= isNew ? 'New template' : t.name %></h2>
+      <% if (t.name === 'Application received') { %><span class="badge b-yes right-end">Sent automatically</span><% } %></div>
+    <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div>
+        <div class="field"><label for="tn<%= t.id %>">Template name</label><input id="tn<%= t.id %>" name="name" type="text" value="<%= t.name %>" placeholder="e.g. Class times reminder" required></div>
+        <div class="field"><label for="ts<%= t.id %>">Email subject</label><input id="ts<%= t.id %>" name="subject" type="text" value="<%= t.subject %>" data-tpl-subject></div>
+        <div class="field"><label for="tb<%= t.id %>">Message</label><textarea id="tb<%= t.id %>" name="body" rows="11" required data-tpl-body><%= t.body %></textarea></div>
+        <div class="row"><button class="btn" type="submit"><%= isNew ? 'Add template' : 'Save' %></button>
+          <% if (!isNew) { %><button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Delete the template &quot;<%= t.name %>&quot;?">Delete</button><% } %></div>
+      </div>
+      <div>
+        <div class="small muted" style="font-weight:600;margin-bottom:6px">Preview</div>
+        <div class="preview-mail" aria-live="polite">
+          <div class="hdr">To <b>faith@example.com</b><br>Subject: <b data-tpl-out-subject></b></div>
+          <div class="bdy" data-tpl-out-body></div>
+        </div>
+      </div>
+    </div>
   </form>
-</div></details>
+</section>
+<% } %>
 </div>
 <%- include('partials/bottom') %>

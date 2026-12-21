@@ -1,9 +1,17 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Payments</h1><p>Payments learners confirmed on the website or portal, and payments staff recorded. Check each M-Pesa code against the M-Pesa statement before you verify it.</p></div>
+<div class="pagehead"><div><h1>Payments</h1><p>Payments learners confirmed on the website or portal, and payments staff recorded.</p></div>
   <a class="btn secondary" href="<%= u.qs(query, { export: 'csv', page: '' }) %>">Download CSV</a></div>
+<% const t = k => tally[k] || { n: 0, amount: 0 }; %>
+<div class="stats">
+  <a class="card stat tone-gold" href="?status=pending"><span class="label">To check</span><span class="value"><%= t('pending').n %></span><span class="sub"><%= u.money(t('pending').amount, s.currency) %> waiting</span></a>
+  <div class="card stat tone-green"><span class="label">Verified this month</span><span class="value num"><%= u.money(monthSum, s.currency) %></span><span class="sub"><%= monthCount %> payment<%= monthCount === 1 ? '' : 's' %></span></div>
+  <a class="card stat" href="?status=verified"><span class="label">Verified in all</span><span class="value num"><%= u.money(t('verified').amount, s.currency) %></span><span class="sub"><%= t('verified').n %> payments</span></a>
+  <a class="card stat<%= t('rejected').n ? ' tone-red' : '' %>" href="?status=rejected"><span class="label">Not found</span><span class="value"><%= t('rejected').n %></span><span class="sub">Codes not on the statement</span></a>
+</div>
+<% if (t('pending').n) { %><div class="callout gold" style="margin-bottom:14px"><b>How to check a payment:</b> open the M-Pesa statement (or the bank statement), find the code, and make sure the amount and name match. Then press Verify. If the code is not there, press Not found.</div><% } %>
 <nav class="tabs" aria-label="Filter by status">
-  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All</a>
-  <% for (const [k, l] of Object.entries(u.statuses.payments)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= l %></a><% } %>
+  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All <b><%= t('pending').n + t('verified').n + t('rejected').n %></b></a>
+  <% for (const [k, l] of Object.entries(u.statuses.payments)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= l %> <b><%= t(k).n %></b></a><% } %>
 </nav>
 <form class="filters" method="get" role="search">
   <% if (q.status) { %><input type="hidden" name="status" value="<%= q.status %>"><% } %>
@@ -12,16 +20,16 @@
   <div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="<%= q.to %>"></div>
   <button class="btn secondary" type="submit">Search</button>
 </form>
-<p class="small muted">Total of the payments shown: <b class="num" style="color:var(--ink)"><%= u.money(sum, s.currency) %></b></p>
+<p class="small muted"><%= pg.total %> payment<%= pg.total === 1 ? '' : 's' %> match, totalling <b class="num" style="color:var(--ink)"><%= u.money(sum, s.currency) %></b></p>
 <div class="tablewrap">
-<% if (!rows.length) { %><div class="empty">No payments here.</div><% } else { %>
+<% if (!rows.length) { %><div class="empty"><b>No payments here.</b><br>When a learner confirms an M-Pesa payment on the website or portal, it appears here to check.</div><% } else { %>
 <table class="cards">
   <thead><tr><th>Date</th><th>From</th><th>For</th><th>Code</th><th class="right">Amount</th><th>Status</th><% if (can('payments.edit')) { %><th><span style="position:absolute;left:-9999px">Actions</span></th><% } %></tr></thead>
   <tbody>
   <% for (const p of rows) { %>
     <tr class="<%= p.status === 'pending' ? 'unread' : '' %>">
       <td class="nowrap small"><a class="rowlink" href="/admin/payments/<%= p.id %>"><%= u.date(p.created_at) %></a></td>
-      <td data-label="From"><%= p.name %><div class="small muted"><%= p.phone %><%= p.admission_no ? ' · ' + p.admission_no : p.app_ref ? ' · ' + p.app_ref : '' %></div></td>
+      <td data-label="From"><div class="person"><span class="initials <%= u.tint(p.name) %>" aria-hidden="true"><%= u.initials(p.name) %></span><div><%= p.name %><div class="small muted"><%= p.phone %><%= p.admission_no ? ' · ' + p.admission_no : p.app_ref ? ' · ' + p.app_ref : '' %></div></div></div></td>
       <td data-label="For"><%= p.purpose %><div class="small muted"><%= p.course %></div></td>
       <td data-label="Code" class="nowrap"><span class="code" style="font-size:13px;padding:2px 6px"><%= p.reference || '—' %></span><div class="small muted"><%= p.method %><%= p.source !== 'website' ? ' · ' + p.source : '' %></div></td>
       <td data-label="Amount" class="right num nowrap"><b><%= u.money(p.amount, s.currency) %></b></td>

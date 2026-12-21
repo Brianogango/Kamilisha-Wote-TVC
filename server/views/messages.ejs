@@ -1,28 +1,36 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Messages</h1><p>Enquiries from the contact page and requests from students.</p></div></div>
+<div class="pagehead"><div><h1>Messages</h1><p>Enquiries from the contact page and requests from students in the portal.</p></div></div>
+<% const waiting = (tally.new || 0) + (tally.open || 0); %>
+<div class="stats">
+  <a class="card stat tone-gold" href="?status=open"><span class="label">Waiting for a reply</span><span class="value"><%= waiting %></span><span class="sub"><%= tally.new || 0 %> not opened yet</span></a>
+  <a class="card stat tone-blue" href="?status=open&kind=request"><span class="label">Student requests</span><span class="value"><%= kinds.request || 0 %></span><span class="sub">Letters, statements and changes</span></a>
+  <a class="card stat" href="?status=open&kind=enquiry"><span class="label">Website enquiries</span><span class="value"><%= kinds.enquiry || 0 %></span><span class="sub">Waiting for a reply</span></a>
+  <a class="card stat tone-green" href="?status=replied"><span class="label">Replied this week</span><span class="value"><%= repliedWeek %></span><span class="sub"><%= tally.closed || 0 %> closed in all</span></a>
+</div>
 <nav class="tabs" aria-label="Filter">
-  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All</a>
-  <a href="<%= u.qs(query, { status: 'open', page: '' }) %>" aria-current="<%= q.status === 'open' %>">Waiting for a reply</a>
-  <% for (const [k, l] of Object.entries(u.statuses.messages)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= l %></a><% } %>
+  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All <b><%= Object.values(tally).reduce((a, b) => a + b, 0) %></b></a>
+  <a href="<%= u.qs(query, { status: 'open', page: '' }) %>" aria-current="<%= q.status === 'open' %>">Waiting for a reply <b><%= waiting %></b></a>
+  <% for (const [k, l] of Object.entries(u.statuses.messages)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= l %> <b><%= tally[k] || 0 %></b></a><% } %>
 </nav>
 <form class="filters" method="get" role="search">
   <% if (q.status) { %><input type="hidden" name="status" value="<%= q.status %>"><% } %>
   <div class="field wide"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q.q %>" placeholder="Name, phone, email or words"></div>
   <div class="field"><label for="kind">Type</label><select id="kind" name="kind"><option value="">All types</option><% for (const [k, l] of Object.entries(u.messageKinds)) { %><option value="<%= k %>"<%= q.kind === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
   <button class="btn secondary" type="submit">Search</button>
+  <% if (q.q || q.kind) { %><a class="small" href="<%= u.qs({ status: q.status }, {}) %>">Clear</a><% } %>
 </form>
 <div class="tablewrap">
-<% if (!rows.length) { %><div class="empty">No messages here.</div><% } else { %>
+<% if (!rows.length) { %><div class="empty"><b>Nothing here.</b><br><%= q.status === 'open' ? 'Every message has a reply. Well done.' : 'Messages from the contact page and the student portal appear here.' %></div><% } else { %>
 <table class="cards">
   <thead><tr><th>From</th><th>Message</th><th>Type</th><th>Status</th><th>Received</th></tr></thead>
   <tbody>
   <% for (const m of rows) { %>
     <tr class="<%= m.status === 'new' ? 'unread' : '' %>">
-      <td><a class="rowlink" href="/admin/messages/<%= m.id %>"><%= m.name || 'Visitor' %></a><div class="small muted"><%= m.phone || m.email %></div></td>
+      <td><div class="person"><span class="initials <%= u.tint(m.name) %>" aria-hidden="true"><%= u.initials(m.name || 'Visitor') %></span><div><a class="rowlink" href="/admin/messages/<%= m.id %>"><%= m.name || 'Visitor' %></a><div class="small muted"><%= m.phone || m.email %></div></div></div></td>
       <td data-label="Message"><b><%= m.subject %></b><div class="small muted"><%= (m.body || '').slice(0, 110) %><%= (m.body || '').length > 110 ? '…' : '' %></div></td>
-      <td data-label="Type" class="nowrap"><%= u.messageKinds[m.kind] || m.kind %><% if (m.admission_no) { %><div class="small muted"><%= m.admission_no %></div><% } %></td>
+      <td data-label="Type" class="nowrap"><span class="badge <%= m.kind === 'request' ? 'b-open' : '' %>"><%= u.messageKinds[m.kind] || m.kind %></span><% if (m.admission_no) { %><div class="small muted"><%= m.admission_no %></div><% } %></td>
       <td><%- '<span class="badge b-' + m.status + '">' + (u.statuses.messages[m.status] || m.status) + '</span>' %></td>
-      <td data-label="Received" class="nowrap small"><%= u.ago(m.created_at) %></td>
+      <td data-label="Received" class="nowrap small" title="<%= u.date(m.created_at) %>"><%= u.ago(m.created_at) %></td>
     </tr>
   <% } %>
   </tbody>

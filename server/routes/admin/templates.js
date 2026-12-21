@@ -1,13 +1,23 @@
 'use strict';
 const express = require('express');
 const db = require('../../db');
-const { clean, toInt } = require('../../util');
+const { clean, toInt, templateVars } = require('../../util');
+
+const placeholders = [
+  ['first_name', 'First name'], ['name', 'Full name'], ['course', 'Course'], ['intake', 'Intake'], ['ref', 'Application number'], ['phone_applicant', 'Their phone'],
+  ['registration_fee', 'Registration fee'], ['full_fee', 'Course fee'], ['payment_details', 'How to pay'], ['paybill', 'Paybill'],
+  ['account', 'Account to type'], ['phone', 'School phone'], ['school', 'School name'], ['short_name', 'Short name'], ['address', 'Address'],
+];
 
 const router = express.Router();
 
 router.get('/', async (req, res) => {
   const templates = await db.all('SELECT * FROM templates ORDER BY name');
-  res.render('templates', { title: 'Reply templates', active: 'templates', templates });
+  // example values so staff can see what a filled-in template looks like
+  const s = await require('../../settings').all();
+  const course = await db.one('SELECT * FROM courses ORDER BY sort_order LIMIT 1');
+  const sample = templateVars(s, { name: 'Faith Njeri', course: course ? course.name : 'Painting and Fine Arts', intake: 'January 2027', ref: 'KW26-4F2A9C', phone: '0712 345 678', admission_no: 'KW/2026/0001' }, course);
+  res.render('templates', { title: 'Reply templates', active: 'templates', templates, sample, placeholders });
 });
 
 router.post('/new', async (req, res) => {

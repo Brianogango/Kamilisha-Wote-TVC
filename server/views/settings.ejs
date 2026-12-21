@@ -1,55 +1,75 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Settings</h1><p>School details, website notices, notifications and security.</p></div></div>
-<form method="post" action="/admin/settings" class="stack">
-  <input type="hidden" name="_csrf" value="<%= csrf() %>">
-  <section class="card"><h2>School details</h2>
-    <div class="grid g2">
-      <div class="field"><label for="school_name">Full name</label><input id="school_name" name="school_name" type="text" value="<%= s.school_name %>"></div>
-      <div class="field"><label for="short_name">Short name</label><input id="short_name" name="short_name" type="text" value="<%= s.short_name %>"></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="<%= s.phone %>"></div>
-      <div class="field"><label for="whatsapp">WhatsApp number</label><input id="whatsapp" name="whatsapp" type="text" value="<%= s.whatsapp %>"><div class="hint">With the country code, no plus: 2547XXXXXXXX</div></div>
-      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="<%= s.email %>"></div>
-      <div class="field"><label for="office_hours">Office hours</label><input id="office_hours" name="office_hours" type="text" value="<%= s.office_hours %>"></div>
-    </div>
-    <div class="field"><label for="address">Address</label><input id="address" name="address" type="text" value="<%= s.address %>"></div>
-    <div class="field" style="max-width:220px"><label for="admission_prefix">Admission number prefix</label><input id="admission_prefix" name="admission_prefix" type="text" value="<%= s.admission_prefix %>" maxlength="8"><div class="hint">Numbers look like <%= s.admission_prefix %>/<%= new Date().getFullYear() %>/0001</div></div>
-  </section>
+<div class="pagehead"><div><h1>Settings</h1><p>School details, what the website shows, email alerts and security.</p></div></div>
+<% const sw = (name, label, hint) => `<label class="switch"><input type="checkbox" name="${name}" value="1"${s[name] === '1' ? ' checked' : ''}><span>${label}${hint ? '<span class="hint">' + hint + '</span>' : ''}</span></label>`; %>
+<div class="withnav">
+  <nav class="subnav" aria-label="Settings sections">
+    <a href="#school">School details</a><a href="#website">Website</a><a href="#email">Email and alerts</a><a href="#security">Security</a><a href="#system">System</a>
+  </nav>
+  <div>
+    <form method="post" action="/admin/settings" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
 
-  <section class="card"><h2>Website</h2>
-    <div class="field"><label for="announcement">Notice at the top of every page (leave empty for none)</label><input id="announcement" name="announcement" type="text" value="<%= s.announcement %>" maxlength="300" placeholder="e.g. January 2027 intake is open. Classes start 12 January."></div>
-    <div class="field"><label for="announcement_link">Notice link (optional)</label><input id="announcement_link" name="announcement_link" type="text" value="<%= s.announcement_link %>" placeholder="apply.html"></div>
-    <label class="check"><input type="checkbox" name="applications_open" value="1"<%= s.applications_open === '1' ? ' checked' : '' %>> Take applications on the website</label>
-    <div class="field"><label for="closed_message">Message when applications are closed</label><input id="closed_message" name="closed_message" type="text" value="<%= s.closed_message %>"></div>
-    <label class="check"><input type="checkbox" name="portal_open" value="1"<%= s.portal_open === '1' ? ' checked' : '' %>> Student portal is open</label>
-  </section>
+      <section class="card" id="school">
+        <div class="shead"><span class="sicon"><%- u.icon('school') %></span><div><h2>School details</h2><p>Used on the website, in emails and on fee statements.</p></div></div>
+        <div class="grid g2" style="gap:0 16px">
+          <div class="field"><label for="school_name">Full name</label><input id="school_name" name="school_name" type="text" value="<%= s.school_name %>"></div>
+          <div class="field"><label for="short_name">Short name</label><input id="short_name" name="short_name" type="text" value="<%= s.short_name %>"><div class="hint">Used in email subjects and signatures.</div></div>
+          <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="<%= s.phone %>"></div>
+          <div class="field"><label for="whatsapp">WhatsApp number</label><input id="whatsapp" name="whatsapp" type="text" inputmode="numeric" value="<%= s.whatsapp %>"><div class="hint">With the country code, no plus: 2547XXXXXXXX</div></div>
+          <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="<%= s.email %>"></div>
+          <div class="field"><label for="office_hours">Office hours</label><input id="office_hours" name="office_hours" type="text" value="<%= s.office_hours %>"></div>
+        </div>
+        <div class="field"><label for="address">Address</label><input id="address" name="address" type="text" value="<%= s.address %>"></div>
+        <div class="field" style="max-width:260px"><label for="admission_prefix">Admission number prefix</label><input id="admission_prefix" name="admission_prefix" type="text" value="<%= s.admission_prefix %>" maxlength="8"><div class="hint">Numbers look like <b><%= s.admission_prefix %>/<%= new Date().getFullYear() %>/0001</b></div></div>
+      </section>
 
-  <section class="card" id="email"><h2>Email and notifications</h2>
-    <p class="small">Email sending: <%- mailReady ? '<span class="badge b-yes">Set up</span> through ' + (smtpHost || 'test mode') + (mailFrom ? ', sending as ' + mailFrom.replace(/</g, '') : '') : '<span class="badge b-no">Not set up</span> The mail server login lives only in the server\'s .env file (SMTP_HOST, SMTP_USER, SMTP_PASS). Ask whoever runs the server.' %></p>
-    <div class="field"><label for="notify_emails">Send staff alerts to</label><input id="notify_emails" name="notify_emails" type="text" value="<%= s.notify_emails %>"><div class="hint">One or more emails, separated by commas.</div></div>
-    <fieldset><legend class="small" style="font-size:14px">Alert me about</legend>
-      <label class="check"><input type="checkbox" name="notify_applications" value="1"<%= s.notify_applications === '1' ? ' checked' : '' %>> New applications</label>
-      <label class="check"><input type="checkbox" name="notify_messages" value="1"<%= s.notify_messages === '1' ? ' checked' : '' %>> New messages and student requests</label>
-      <label class="check"><input type="checkbox" name="notify_payments" value="1"<%= s.notify_payments === '1' ? ' checked' : '' %>> Payments to check</label>
-    </fieldset>
-    <label class="check"><input type="checkbox" name="auto_reply" value="1"<%= s.auto_reply === '1' ? ' checked' : '' %>> Email applicants an "Application received" message</label>
-    <div class="grid g2">
-      <div class="field"><label for="mail_from_name">Sender name</label><input id="mail_from_name" name="mail_from_name" type="text" value="<%= s.mail_from_name %>"></div>
-      <div class="field"><label for="mail_reply_to">Replies go to</label><input id="mail_reply_to" name="mail_reply_to" type="email" value="<%= s.mail_reply_to %>"></div>
-    </div>
-  </section>
+      <section class="card" id="website">
+        <div class="shead"><span class="sicon blue"><%- u.icon('globe') %></span><div><h2>Website</h2><p>Changes show on the website within a minute.</p></div></div>
+        <div class="field"><label for="announcement">Notice at the top of every page</label><input id="announcement" name="announcement" type="text" value="<%= s.announcement %>" maxlength="300" placeholder="e.g. January 2027 intake is open. Classes start 12 January."><div class="hint">Leave empty for no notice.</div></div>
+        <div class="field"><label for="announcement_link">Notice link (optional)</label><input id="announcement_link" name="announcement_link" type="text" value="<%= s.announcement_link %>" placeholder="apply.html"></div>
+        <div class="noticebar" data-notice-preview hidden style="margin-bottom:16px"><span></span> <a href="#website" tabindex="-1">Find out more</a></div>
+        <%- sw('applications_open', 'Take applications on the website', 'When off, the application form shows the message below instead.') %>
+        <div class="field"><label for="closed_message">Message when applications are closed</label><input id="closed_message" name="closed_message" type="text" value="<%= s.closed_message %>"></div>
+        <%- sw('portal_open', 'Student portal is open', 'When off, students see a "closed for now" page with the office phone number.') %>
+      </section>
 
-  <section class="card"><h2>Security</h2>
-    <label class="check"><input type="checkbox" name="require_2fa" value="1"<%= s.require_2fa === '1' ? ' checked' : '' %>> Require two-step sign-in for all staff</label>
-    <p class="small muted">Staff without it will be asked to set it up at their next sign-in. See who signed in and what changed in the <a href="/admin/users/log">security log</a>.</p>
-  </section>
-  <div><button class="btn" type="submit">Save settings</button></div>
-</form>
-<% if (mailReady) { %>
-<form method="post" action="/admin/settings/test-email" class="mt"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn secondary" type="submit">Send me a test email</button></form>
-<% } %>
-<section class="card mt" id="system"><h2>System</h2>
-  <p>Database: <% if (system.ok) { %><span class="badge b-yes">Connected</span> PostgreSQL <%= system.version %>, <%= system.size %><% } else { %><span class="badge b-no">Not reachable</span><% } %></p>
-  <p>Database updates: <%= system.applied %> of <%= system.total %> applied<% if (system.pending) { %> · <strong><%= system.pending %> waiting</strong>. Run <code>npm run migrate</code> on the server.<% } else { %> · up to date<% } %></p>
-  <p class="small muted">Records: <%= system.counts.applications %> applications, <%= system.counts.students %> students, <%= system.counts.payments %> payments, <%= system.counts.messages %> messages. Backups run nightly on the server (see DEPLOY.md).</p>
-</section>
+      <section class="card" id="email">
+        <div class="shead"><span class="sicon gold"><%- u.icon('bell') %></span><div><h2>Email and alerts</h2><p>Who hears about new activity, and how emails are signed.</p></div>
+          <span class="right-end"><%- mailReady ? '<span class="badge b-yes">Email working</span>' : '<span class="badge b-no">Email not set up</span>' %></span></div>
+        <% if (mailReady) { %><p class="small muted">Sending through <%= smtpHost || 'test mode' %><%= mailFrom ? ', as ' + mailFrom : '' %>.</p><% } else { %>
+        <div class="callout gold" style="margin-bottom:14px"><b>Email isn't set up yet.</b><div class="small">The mail login lives only in the server's .env file (SMTP_HOST, SMTP_USER, SMTP_PASS), never here. Ask whoever runs the server.</div></div><% } %>
+        <div class="field"><label for="notify_emails">Send staff alerts to</label><input id="notify_emails" name="notify_emails" type="text" value="<%= s.notify_emails %>"><div class="hint">One or more emails, separated by commas.</div></div>
+        <fieldset><legend style="font-size:14px;font-family:var(--font)">Alert me about</legend>
+          <%- sw('notify_applications', 'New applications') %>
+          <%- sw('notify_messages', 'New messages and student requests') %>
+          <%- sw('notify_payments', 'Payments to check') %>
+        </fieldset>
+        <%- sw('auto_reply', 'Email applicants an "Application received" message', 'Uses the reply template of that name.') %>
+        <div class="grid g2" style="gap:0 16px">
+          <div class="field"><label for="mail_from_name">Sender name</label><input id="mail_from_name" name="mail_from_name" type="text" value="<%= s.mail_from_name %>"></div>
+          <div class="field"><label for="mail_reply_to">Replies go to</label><input id="mail_reply_to" name="mail_reply_to" type="email" value="<%= s.mail_reply_to %>"></div>
+        </div>
+        <% if (mailReady) { %><button class="btn secondary small" type="submit" form="test-email">Send me a test email</button><% } %>
+      </section>
+
+      <section class="card" id="security">
+        <div class="shead"><span class="sicon red"><%- u.icon('shield') %></span><div><h2>Security</h2><p>Staff accounts and the security log are under <a href="/admin/users">Staff and security</a>.</p></div></div>
+        <%- sw('require_2fa', 'Require two-step sign-in for all staff', 'Staff without it are asked to set it up at their next sign-in.') %>
+      </section>
+
+      <div class="savebar sticky"><button class="btn" type="submit">Save settings</button><span class="small muted">Saves every section on this page.</span></div>
+    </form>
+    <form id="test-email" method="post" action="/admin/settings/test-email"><input type="hidden" name="_csrf" value="<%= csrf() %>"></form>
+
+    <section class="card mt" id="system">
+      <div class="shead"><span class="sicon green"><%- u.icon('server') %></span><div><h2>System</h2><p>For whoever looks after the server.</p></div></div>
+      <dl class="dl">
+        <dt>Database</dt><dd><% if (system.ok) { %><span class="badge b-yes">Connected</span> PostgreSQL <%= system.version %>, <%= system.size %><% } else { %><span class="badge b-no">Not reachable</span><% } %></dd>
+        <dt>Database updates</dt><dd><%= system.applied %> of <%= system.total %> applied<% if (system.pending) { %> · <strong><%= system.pending %> waiting</strong>. Run <code>npm run migrate</code> on the server.<% } else { %> · up to date<% } %></dd>
+        <dt>Records</dt><dd><%= system.counts.applications %> applications, <%= system.counts.students %> students, <%= system.counts.payments %> payments, <%= system.counts.messages %> messages</dd>
+        <dt>Backups</dt><dd>Nightly on the server (see DEPLOY.md)</dd>
+      </dl>
+    </section>
+  </div>
+</div>
 <%- include('partials/bottom') %>

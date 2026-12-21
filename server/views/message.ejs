@@ -1,20 +1,19 @@
 <%- include('partials/top') %>
+<div class="crumbs"><a href="/admin/messages">Messages</a> / <%= u.messageKinds[m.kind] || m.kind %></div>
 <div class="pagehead">
-  <div><div class="crumbs"><a href="/admin/messages">Messages</a></div>
-    <h1><%= m.subject || 'Message' %> <%- '<span class="badge b-' + m.status + '" style="vertical-align:middle">' + (u.statuses.messages[m.status] || m.status) + '</span>' %></h1>
-    <p><%= u.messageKinds[m.kind] || m.kind %> from <%= m.name || 'a visitor' %> · <%= u.date(m.created_at) %></p></div>
+  <div class="person"><span class="initials lg <%= u.tint(m.name) %>" aria-hidden="true"><%= u.initials(m.name || 'Visitor') %></span>
+    <div><h1><%= m.subject || 'Message' %> <%- '<span class="badge b-' + m.status + '" style="vertical-align:middle">' + (u.statuses.messages[m.status] || m.status) + '</span>' %></h1>
+    <p><%= m.name || 'A visitor' %> · <%= u.date(m.created_at) %> (<%= u.ago(m.created_at) %>)</p></div></div>
+  <div class="quick">
+    <% if (m.phone) { %><a class="btn secondary" href="tel:<%= m.phone.replace(/\s+/g, '') %>">Call</a><% } %>
+    <% if (m.student_id) { %><a class="btn secondary" href="/admin/students/<%= m.student_id %>">Student record</a><% } %>
+  </div>
 </div>
 <div class="split">
   <div class="stack">
     <section class="card">
-      <dl class="dl">
-        <dt>Name</dt><dd><%= m.name || '—' %></dd>
-        <% if (m.phone) { %><dt>Phone</dt><dd><a href="tel:<%= m.phone.replace(/\s+/g, '') %>"><%= m.phone %></a></dd><% } %>
-        <% if (m.email) { %><dt>Email</dt><dd><%= m.email %></dd><% } %>
-        <% if (m.course) { %><dt>Course</dt><dd><%= m.course %></dd><% } %>
-        <% if (m.admission_no) { %><dt>Admission number</dt><dd><% if (m.student_id) { %><a href="/admin/students/<%= m.student_id %>"><%= m.admission_no %></a><% } else { %><%= m.admission_no %><% } %></dd><% } %>
-      </dl>
-      <div class="timeline mt"><div class="body" style="font-size:15px"><%= m.body || '(no message)' %></div></div>
+      <div class="shead"><span class="sicon gold"><%- u.icon('chat') %></span><h2><%= m.kind === 'request' ? 'What the student asked' : 'Their message' %></h2></div>
+      <div class="msgbubble"><%= m.body || '(no message)' %></div>
       <% if (apps.length) { %><p class="small mt">Applications from this phone: <% apps.forEach((a, i) => { %><%= i ? ', ' : '' %><a href="/admin/applications/<%= a.id %>"><%= a.course %> (<%= a.ref %>)</a><% }) %></p><% } %>
     </section>
     <%- include('partials/reply', { base: '/admin/messages/' + m.id, rec: m, callable: false }) %>
@@ -22,14 +21,28 @@
   </div>
   <div class="stack">
     <form class="card" method="post" action="/admin/messages/<%= m.id %>/status">
-      <h2>Status</h2>
+      <div class="shead"><span class="sicon"><%- u.icon('check') %></span><h2>Status</h2></div>
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
-      <div class="field"><label for="status" style="position:absolute;left:-9999px">Status</label><select id="status" name="status"><% for (const [k, l] of Object.entries(u.statuses.messages)) { %><option value="<%= k %>"<%= m.status === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
-      <button class="btn" type="submit">Save</button>
+      <div class="seg" role="group" aria-label="Set status">
+        <% for (const [k, l] of Object.entries(u.statuses.messages)) { %><button type="submit" name="status" value="<%= k %>" aria-pressed="<%= m.status === k %>"><%= l %></button><% } %>
+      </div>
+      <p class="small muted mt" style="margin-bottom:0">Sending an email or WhatsApp reply marks it Replied for you.</p>
     </form>
+    <section class="card">
+      <div class="shead"><span class="sicon blue"><%- u.icon('user') %></span><h2>Contact</h2></div>
+      <dl class="dl">
+        <dt>Name</dt><dd><%= m.name || '—' %></dd>
+        <% if (m.phone) { %><dt>Phone</dt><dd><a href="tel:<%= m.phone.replace(/\s+/g, '') %>"><%= m.phone %></a></dd><% } %>
+        <% if (m.email) { %><dt>Email</dt><dd><%= m.email %></dd><% } %>
+        <% if (m.course) { %><dt>Course</dt><dd><%= m.course %></dd><% } %>
+        <% if (m.admission_no) { %><dt>Admission no.</dt><dd><% if (m.student_id) { %><a href="/admin/students/<%= m.student_id %>"><%= m.admission_no %></a><% } else { %><%= m.admission_no %> <span class="small muted">(not matched)</span><% } %></dd><% } %>
+      </dl>
+    </section>
+    <% if (can('applications.delete')) { %>
     <form method="post" action="/admin/messages/<%= m.id %>/delete" data-confirm="Delete this message? This cannot be undone.">
       <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn danger small" type="submit">Delete message</button>
     </form>
+    <% } %>
   </div>
 </div>
 <%- include('partials/bottom') %>

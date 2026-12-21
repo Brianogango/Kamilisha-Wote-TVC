@@ -23,7 +23,10 @@ module.exports = function (need) {
     const total = await db.val(`SELECT COUNT(*) n FROM messages ${sql}`, ...params);
     const pg = util.paginate(total, req.query.page);
     const rows = await db.all(`SELECT * FROM messages ${sql} ORDER BY id DESC LIMIT ? OFFSET ?`, ...params, pg.per, pg.offset);
-    res.render('messages', { title: 'Messages', active: 'messages', rows, pg, q });
+    const tally = Object.fromEntries((await db.all('SELECT status, COUNT(*) n FROM messages GROUP BY status')).map(r => [r.status, r.n]));
+    const kinds = Object.fromEntries((await db.all("SELECT kind, COUNT(*) n FROM messages WHERE status IN ('new','open') GROUP BY kind")).map(r => [r.kind, r.n]));
+    const repliedWeek = await db.val("SELECT COUNT(*) FROM messages WHERE status = 'replied' AND updated_at >= now() - interval '7 days'");
+    res.render('messages', { title: 'Messages', active: 'messages', rows, pg, q, tally, kinds, repliedWeek });
   });
 
   async function load(req, res, next) {

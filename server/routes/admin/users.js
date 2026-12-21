@@ -10,14 +10,28 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   const users = await db.all('SELECT id, name, email, role, active, totp_enabled, last_login_at, created_at FROM users ORDER BY active DESC, name');
-  res.render('users', { title: 'Staff accounts', active: 'users', users, roles: auth.roles });
+  const failed = await db.val("SELECT COUNT(*) FROM audit WHERE action IN ('login.failed', 'login.blocked') AND created_at >= now() - interval '1 day'");
+  const recent = await db.all('SELECT * FROM audit ORDER BY id DESC LIMIT 6');
+  const settings = await require('../../settings').all();
+  res.render('users', { title: 'Staff and security', active: 'users', users, roles: auth.roles, perms: auth.perms, failed, recent, require2fa: settings.require_2fa === '1' });
 });
 
 router.get('/log', async (req, res) => {
-  const total = await db.val('SELECT COUNT(*) n FROM audit');
+  // filters: sign-ins, failed tries, or changes made by staff
+  const types = {
+    signin: "action IN ('login', 'logout')",
+    failed: "action IN ('login.failed', 'login.blocked')",
+    changes: "action NOT LIKE 'login%' AND action <> 'logout'",
+  };
+  const type = types[req.query.type] ? req.query.type : '';
+  const where = type ? 'WHERE ' + types[type] : '';
+  const total = await db.val(`SELECT COUNT(*) FROM audit ${where}`);
   const pg = require('../../util').paginate(total, req.query.page, 50);
-  const rows = await db.all('SELECT * FROM audit ORDER BY id DESC LIMIT ? OFFSET ?', pg.per, pg.offset);
-  res.render('audit', { title: 'Security log', active: 'users', rows, pg });
+  const rows = await db.all(`SELECT * FROM audit ${where} ORDER BY id DESC LIMIT ? OFFSET ?`, pg.per, pg.offset);
+  const counts = {};
+  for (const [k, w] of Object.entries(types)) counts[k] = await db.val(`SELECT COUNT(*) FROM audit WHERE ${w}`);
+  counts.all = await db.val('SELECT COUNT(*) FROM audit');
+  res.render('audit', { title: 'Security log', active: 'users', rows, pg, type, counts });
 });
 
 router.post('/new', async (req, res) => {
