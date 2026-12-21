@@ -1,0 +1,35 @@
+<%- include('partials/top') %>
+<div class="pagehead">
+  <div><div class="crumbs"><a href="/admin/messages">Messages</a></div>
+    <h1><%= m.subject || 'Message' %> <%- '<span class="badge b-' + m.status + '" style="vertical-align:middle">' + (u.statuses.messages[m.status] || m.status) + '</span>' %></h1>
+    <p><%= u.messageKinds[m.kind] || m.kind %> from <%= m.name || 'a visitor' %> · <%= u.date(m.created_at) %></p></div>
+</div>
+<div class="split">
+  <div class="stack">
+    <section class="card">
+      <dl class="dl">
+        <dt>Name</dt><dd><%= m.name || '—' %></dd>
+        <% if (m.phone) { %><dt>Phone</dt><dd><a href="tel:<%= m.phone.replace(/\s+/g, '') %>"><%= m.phone %></a></dd><% } %>
+        <% if (m.email) { %><dt>Email</dt><dd><%= m.email %></dd><% } %>
+        <% if (m.course) { %><dt>Course</dt><dd><%= m.course %></dd><% } %>
+        <% if (m.admission_no) { %><dt>Admission number</dt><dd><% if (m.student_id) { %><a href="/admin/students/<%= m.student_id %>"><%= m.admission_no %></a><% } else { %><%= m.admission_no %><% } %></dd><% } %>
+      </dl>
+      <div class="timeline mt"><div class="body" style="font-size:15px"><%= m.body || '(no message)' %></div></div>
+      <% if (apps.length) { %><p class="small mt">Applications from this phone: <% apps.forEach((a, i) => { %><%= i ? ', ' : '' %><a href="/admin/applications/<%= a.id %>"><%= a.course %> (<%= a.ref %>)</a><% }) %></p><% } %>
+    </section>
+    <%- include('partials/reply', { base: '/admin/messages/' + m.id, rec: m, callable: false }) %>
+    <%- include('partials/history', { base: '/admin/messages/' + m.id, editable: true }) %>
+  </div>
+  <div class="stack">
+    <form class="card" method="post" action="/admin/messages/<%= m.id %>/status">
+      <h2>Status</h2>
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="field"><label for="status" style="position:absolute;left:-9999px">Status</label><select id="status" name="status"><% for (const [k, l] of Object.entries(u.statuses.messages)) { %><option value="<%= k %>"<%= m.status === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
+      <button class="btn" type="submit">Save</button>
+    </form>
+    <form method="post" action="/admin/messages/<%= m.id %>/delete" data-confirm="Delete this message? This cannot be undone.">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn danger small" type="submit">Delete message</button>
+    </form>
+  </div>
+</div>
+<%- include('partials/bottom') %>

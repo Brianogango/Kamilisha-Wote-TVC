@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title><%= title %> | <%= s.short_name %> student portal</title>
+<link rel="icon" href="/admin/logo.png">
+<link rel="stylesheet" href="/portal/static/admin.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<% if (student) { %>
+<header class="portal-top">
+  <div class="inner">
+    <a class="brand" href="/portal"><img src="/admin/logo.png" alt=""><span><b><%= s.short_name %></b><small>Student portal</small></span></a>
+    <nav class="portal-nav" aria-label="Portal">
+      <% for (const [href, label, key] of [['/portal', 'Home', 'home'], ['/portal/fees', 'Fees', 'fees'], ['/portal/requests', 'Requests', 'requests'], ['/portal/account', 'Account', 'account']]) { %>
+      <a href="<%= href %>"<% if (active === key) { %> aria-current="page"<% } %>><%= label %></a>
+      <% } %>
+    </nav>
+    <form method="post" action="/portal/logout" style="margin-left:auto"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn secondary small" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main id="main" class="portal-main">
+<% } else { %>
+<main id="main" class="main solo">
+<% } %>
+<% for (const [type, msg] of flashes()) { %><div class="flash flash-<%= type %>" role="<%= type === 'error' ? 'alert' : 'status' %>"><%= msg %></div><% } %>

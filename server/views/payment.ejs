@@ -1,0 +1,39 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><div class="crumbs"><a href="/admin/payments">Payments</a></div>
+  <h1><%= u.money(p.amount, s.currency) %> from <%= p.name %> <%- '<span class="badge b-' + p.status + '" style="vertical-align:middle">' + u.statuses.payments[p.status] + '</span>' %></h1>
+  <p><%= p.purpose %> · <%= p.method %> · <%= u.date(p.created_at) %> · sent from the <%= p.source %></p></div></div>
+<div class="split">
+  <section class="card">
+    <dl class="dl">
+      <dt>M-Pesa code</dt><dd><span class="code"><%= p.reference || '—' %></span></dd>
+      <dt>Amount</dt><dd class="num"><%= u.money(p.amount, s.currency) %></dd>
+      <dt>Name</dt><dd><%= p.name %></dd>
+      <dt>Phone</dt><dd><%= p.phone || '—' %></dd>
+      <dt>Course</dt><dd><%= p.course || '—' %></dd>
+      <dt>For</dt><dd><%= p.purpose %></dd>
+      <dt>Student</dt><dd><% if (student) { %><a href="/admin/students/<%= student.id %>"><%= student.name %> (<%= student.admission_no %>)</a><% } else { %>—<% } %></dd>
+      <dt>Application</dt><dd><% if (app) { %><a href="/admin/applications/<%= app.id %>"><%= app.name %> (<%= app.ref %>)</a><% } else { %>Not linked<% } %></dd>
+      <% if (verifier) { %><dt>Checked by</dt><dd><%= verifier.name %>, <%= u.date(p.verified_at) %></dd><% } %>
+      <% if (p.note) { %><dt>Note</dt><dd><%= p.note %></dd><% } %>
+    </dl>
+  </section>
+  <% if (can('payments.edit')) { %>
+  <form class="card" method="post" action="/admin/payments/<%= p.id %>/status">
+    <h2>Check this payment</h2>
+    <p class="small muted">Find the code <b><%= p.reference || '' %></b> on the M-Pesa statement and check the amount.</p>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field"><label for="amount">Amount on the statement (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" value="<%= p.amount %>"></div>
+    <div class="field"><label for="application_id">Link to application</label><select id="application_id" name="application_id"><option value="">Not linked</option>
+      <% const ids = new Set(); if (app) { ids.add(app.id); %><option value="<%= app.id %>" selected><%= app.name %> · <%= app.course %> (<%= app.ref %>)</option><% } %>
+      <% for (const m of matches) { if (ids.has(m.id)) continue; %><option value="<%= m.id %>"><%= m.name %> · <%= m.course %> (<%= m.ref %>)</option><% } %></select>
+      <div class="hint">Suggestions match the phone number or name.</div></div>
+    <div class="field"><label for="note">Note</label><input id="note" name="note" type="text" value="<%= p.note %>"></div>
+    <div class="row">
+      <button class="btn green" type="submit" name="status" value="verified">Verified</button>
+      <button class="btn danger" type="submit" name="status" value="rejected">Not found</button>
+      <button class="btn secondary" type="submit" name="status" value="pending">Still to check</button>
+    </div>
+  </form>
+  <% } %>
+</div>
+<%- include('partials/bottom') %>

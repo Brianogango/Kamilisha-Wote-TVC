@@ -1,0 +1,58 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Payments</h1><p>Payments learners confirmed on the website or portal, and payments staff recorded. Check each M-Pesa code against the M-Pesa statement before you verify it.</p></div>
+  <a class="btn secondary" href="<%= u.qs(query, { export: 'csv', page: '' }) %>">Download CSV</a></div>
+<nav class="tabs" aria-label="Filter by status">
+  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All</a>
+  <% for (const [k, l] of Object.entries(u.statuses.payments)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= l %></a><% } %>
+</nav>
+<form class="filters" method="get" role="search">
+  <% if (q.status) { %><input type="hidden" name="status" value="<%= q.status %>"><% } %>
+  <div class="field wide"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q.q %>" placeholder="Name, phone or M-Pesa code"></div>
+  <div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="<%= q.from %>"></div>
+  <div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="<%= q.to %>"></div>
+  <button class="btn secondary" type="submit">Search</button>
+</form>
+<p class="small muted">Total of the payments shown: <b class="num" style="color:var(--ink)"><%= u.money(sum, s.currency) %></b></p>
+<div class="tablewrap">
+<% if (!rows.length) { %><div class="empty">No payments here.</div><% } else { %>
+<table class="cards">
+  <thead><tr><th>Date</th><th>From</th><th>For</th><th>Code</th><th class="right">Amount</th><th>Status</th><% if (can('payments.edit')) { %><th><span style="position:absolute;left:-9999px">Actions</span></th><% } %></tr></thead>
+  <tbody>
+  <% for (const p of rows) { %>
+    <tr class="<%= p.status === 'pending' ? 'unread' : '' %>">
+      <td class="nowrap small"><a class="rowlink" href="/admin/payments/<%= p.id %>"><%= u.date(p.created_at) %></a></td>
+      <td data-label="From"><%= p.name %><div class="small muted"><%= p.phone %><%= p.admission_no ? ' · ' + p.admission_no : p.app_ref ? ' · ' + p.app_ref : '' %></div></td>
+      <td data-label="For"><%= p.purpose %><div class="small muted"><%= p.course %></div></td>
+      <td data-label="Code" class="nowrap"><span class="code" style="font-size:13px;padding:2px 6px"><%= p.reference || '—' %></span><div class="small muted"><%= p.method %><%= p.source !== 'website' ? ' · ' + p.source : '' %></div></td>
+      <td data-label="Amount" class="right num nowrap"><b><%= u.money(p.amount, s.currency) %></b></td>
+      <td><%- '<span class="badge b-' + p.status + '">' + u.statuses.payments[p.status] + '</span>' %><% if (p.verifier) { %><div class="small muted"><%= p.verifier %></div><% } %></td>
+      <% if (can('payments.edit')) { %><td class="nowrap"><% if (p.status === 'pending') { %>
+        <form method="post" action="/admin/payments/<%= p.id %>/status" class="inline"><input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="back" value="list">
+          <button class="btn green small" name="status" value="verified" type="submit">Verify</button>
+          <button class="btn danger small" name="status" value="rejected" type="submit" data-confirm="Mark as not found on the M-Pesa statement?">Not found</button></form>
+      <% } %></td><% } %>
+    </tr>
+  <% } %>
+  </tbody>
+</table>
+<% } %>
+</div>
+<%- include('partials/pager') %>
+<% if (can('payments.edit')) { %>
+<details class="more mt"><summary>Record a payment by hand (cash, bank or M-Pesa)</summary><div>
+  <form method="post" action="/admin/payments/new" class="grid g3">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field"><label for="n-name">Name</label><input id="n-name" name="name" type="text" required></div>
+    <div class="field"><label for="n-phone">Phone</label><input id="n-phone" name="phone" type="tel"></div>
+    <div class="field"><label for="n-course">Course</label><select id="n-course" name="course"><option value="">—</option><% for (const c of courses) { %><option><%= c %></option><% } %></select></div>
+    <div class="field"><label for="n-amount">Amount (<%= s.currency %>)</label><input id="n-amount" name="amount" type="text" inputmode="numeric" required></div>
+    <div class="field"><label for="n-purpose">For</label><select id="n-purpose" name="purpose"><% for (const p of purposes) { %><option><%= p %></option><% } %></select></div>
+    <div class="field"><label for="n-method">Paid by</label><select id="n-method" name="method"><% for (const m of methods) { %><option><%= m %></option><% } %></select></div>
+    <div class="field"><label for="n-ref">M-Pesa code or receipt number</label><input id="n-ref" name="reference" type="text"></div>
+    <div class="field"><label for="n-note">Note</label><input id="n-note" name="note" type="text"></div>
+    <div class="field" style="align-self:end"><button class="btn" type="submit">Record payment</button></div>
+  </form>
+  <p class="small muted">To link a payment to a student, record it from the student's page instead.</p>
+</div></details>
+<% } %>
+<%- include('partials/bottom') %>

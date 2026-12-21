@@ -1,0 +1,30 @@
+# systemd service: keeps the site running and restarts it after a crash or reboot.
+# Install: sudo cp deploy/kamilisha.service /etc/systemd/system/ && sudo systemctl enable --now kamilisha
+[Unit]
+Description=Kamilisha Wote website and admin
+After=network.target
+
+[Service]
+Type=simple
+User=kamilisha
+Group=kamilisha
+WorkingDirectory=/srv/kamilisha
+ExecStart=/usr/bin/node server/index.js
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+
+# Lock the app down: it can only write to its data and backup folders
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kamilisha /var/backups/kamilisha
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

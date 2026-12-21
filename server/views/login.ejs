@@ -1,0 +1,16 @@
+<%- include('partials/top') %>
+<div class="authcard">
+  <div class="authlogo"><img src="/admin/logo.png" alt=""><div><b><%= s.short_name %></b><span class="muted small">Staff sign in</span></div></div>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <% if (noUsers) { %><div class="flash flash-warn">No staff accounts exist yet. On the server, run <span class="code">npm run create-admin</span> to make the first one.</div><% } %>
+  <form method="post" action="/admin/login" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" value="<%= email %>" required autofocus></div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn block" type="submit">Sign in</button>
+  </form>
+  <p class="muted small mt">Forgot your password? Ask an administrator to set a new one.</p>
+</div>
+<p class="small mt" style="text-align:center"><a href="/">← Back to the website</a></p>
+<%- include('partials/bottom') %>

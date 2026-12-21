@@ -1,0 +1,31 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><div class="crumbs"><a href="/admin/account">My account</a></div><h1>Two-step sign-in</h1></div></div>
+<% if (enabled) { %>
+<div class="card" style="max-width:620px">
+  <p><span class="badge b-yes">On</span> You need a code from your authenticator app each time you sign in.</p>
+  <% if (s.require_2fa === '1') { %><p class="muted">Your administrator requires two-step sign-in for all staff.</p><% } else { %>
+  <form method="post" action="/admin/account/two-step" data-confirm="Switch off two-step sign-in?">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="action" value="disable">
+    <div class="field"><label for="pw">Your password, to switch it off</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn danger" type="submit">Switch off</button>
+  </form>
+  <% } %>
+</div>
+<% } else { %>
+<div class="card" style="max-width:720px">
+  <ol class="stack" style="padding-left:20px;margin:0">
+    <li>Install an authenticator app on your phone: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> or <b>Authy</b>.</li>
+    <li>In the app, add an account and scan this code.
+      <div class="qr mt" role="img" aria-label="QR code for your authenticator app"><%- qr %></div>
+      <p class="small muted mt">Cannot scan? Type this key instead: <span class="code"><%= secret %></span></p></li>
+    <li>Type the 6-digit code the app shows.
+      <form method="post" action="/admin/account/two-step" class="row mt">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="action" value="enable">
+        <label for="code" class="sr-only" style="position:absolute;left:-9999px">Code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="max-width:180px;font-size:20px;letter-spacing:.25em;text-align:center">
+        <button class="btn" type="submit">Turn on</button>
+      </form></li>
+  </ol>
+</div>
+<% } %>
+<%- include('partials/bottom') %>

@@ -1,0 +1,21 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><div class="crumbs"><a href="/admin/applications">Applications</a></div><h1>Add an application</h1><p>For someone who applied at the office, by phone or on WhatsApp.</p></div></div>
+<form class="card" method="post" action="/admin/applications/new" style="max-width:760px">
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <div class="grid g2">
+    <div class="field"><label for="name">Full name</label><input id="name" name="name" type="text" value="<%= v.name %>" required></div>
+    <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="<%= v.phone %>" required placeholder="07XX XXX XXX"></div>
+    <div class="field"><label for="email">Email (optional)</label><input id="email" name="email" type="email" value="<%= v.email %>"></div>
+    <div class="field"><label for="id_number">ID number (optional)</label><input id="id_number" name="id_number" type="text" value="<%= v.id_number %>"></div>
+    <div class="field"><label for="course">Course</label><select id="course" name="course" required><option value="">Choose…</option><% for (const c of courses) { %><option<%= v.course === c.name ? ' selected' : '' %>><%= c.name %></option><% } %></select></div>
+    <div class="field"><label for="intake">Intake</label><select id="intake" name="intake"><% for (const i of intakes) { %><option<%= v.intake === i.name ? ' selected' : '' %>><%= i.name %></option><% } %></select></div>
+    <div class="field"><label for="class_time">Classes</label><select id="class_time" name="class_time"><% for (const c of ['Full-time', 'Part-time', 'Weekends', 'Morning', 'Evening', 'Saturday', 'Online and physical']) { %><option<%= v.class_time === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
+    <div class="field"><label for="education">Education</label><select id="education" name="education"><% for (const c of ['Any level', 'Primary', 'Secondary (KCSE)', 'Certificate or diploma', 'Degree']) { %><option<%= v.education === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
+    <div class="field"><label for="payment_plan">Payment plan</label><select id="payment_plan" name="payment_plan"><% for (const c of ['Monthly instalments', 'Pay in full']) { %><option<%= v.payment_plan === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
+    <div class="field"><label for="source">How they applied</label><select id="source" name="source"><% for (const [k, l] of [['walk-in', 'At the office'], ['phone', 'Phone call'], ['whatsapp', 'WhatsApp']]) { %><option value="<%= k %>"<%= v.source === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
+  </div>
+  <div class="field"><label for="needs">Accessibility needs (optional)</label><textarea id="needs" name="needs" rows="2" style="min-height:70px"><%= v.needs %></textarea></div>
+  <button class="btn" type="submit">Save application</button>
+</form>
+<%- include('partials/bottom') %>

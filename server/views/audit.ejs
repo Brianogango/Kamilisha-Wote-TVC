@@ -1,0 +1,13 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><div class="crumbs"><a href="/admin/users">Staff and security</a></div><h1>Security log</h1><p>Sign-ins, failed sign-ins and important changes, newest first.</p></div></div>
+<div class="tablewrap">
+<% if (!rows.length) { %><div class="empty">Nothing logged yet.</div><% } else { %>
+<table class="cards"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th><th>IP address</th></tr></thead><tbody>
+<% for (const r of rows) { %><tr><td class="nowrap small"><%= u.date(r.created_at) %></td><td data-label="Who"><%= r.who || '—' %></td>
+  <td data-label="What"><%- /failed|blocked/.test(r.action) ? '<span class="badge b-rejected">' + r.action.replace(/</g, '') + '</span>' : '<span class="badge">' + r.action.replace(/</g, '') + '</span>' %></td>
+  <td data-label="Details" class="small"><%= r.detail %></td><td data-label="IP" class="small nowrap"><%= r.ip %></td></tr><% } %>
+</tbody></table>
+<% } %>
+</div>
+<%- include('partials/pager') %>
+<%- include('partials/bottom') %>

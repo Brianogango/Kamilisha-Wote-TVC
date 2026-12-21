@@ -1,0 +1,23 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>My account</h1><p><%= user.email %> · <%= user.role %></p></div></div>
+<div class="split">
+<form class="card" method="post" action="/admin/account" autocomplete="off">
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <div class="field"><label for="name">Your name</label><input id="name" name="name" type="text" value="<%= user.name %>" required></div>
+  <fieldset class="mt"><legend>Change password</legend>
+    <p class="small muted">Leave these empty to keep your password. Changing it signs you out on other devices.</p>
+    <div class="field"><label for="current">Current password</label><input id="current" name="current" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10"><div class="hint">At least 10 characters. A short sentence is easy to remember and hard to guess.</div></div>
+    <div class="field"><label for="password2">New password again</label><input id="password2" name="password2" type="password" autocomplete="new-password"></div>
+  </fieldset>
+  <button class="btn" type="submit">Save</button>
+</form>
+<div class="card">
+  <h2>Two-step sign-in</h2>
+  <p>Status: <%- user.totp_enabled ? '<span class="badge b-yes">On</span>' : '<span class="badge b-no">Off</span>' %></p>
+  <p class="muted small">A code from an app on your phone is needed each time you sign in, so a stolen password alone is not enough.</p>
+  <a class="btn secondary" href="/admin/account/two-step"><%= user.totp_enabled ? 'Manage' : 'Set it up' %></a>
+</div>
+</div>
+<%- include('partials/bottom') %>

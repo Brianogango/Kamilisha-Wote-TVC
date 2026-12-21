@@ -1,0 +1,50 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Good <%= (() => { const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', hour: 'numeric', hour12: false }).format(new Date())); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; })() %>, <%= u.firstName(user.name) %></h1><p>Here is what needs attention today.</p></div>
+<% if (can('applications.edit')) { %><a class="btn" href="/admin/applications/new">Add an application</a><% } %></div>
+
+<% if (!s.paybill && !s.bank_account && can('fees')) { %><div class="flash flash-warn">No Paybill or bank account is set, so the website cannot tell learners where to pay. <a href="/admin/fees#payment">Add payment details</a>.</div><% } %>
+<% if (!user.totp_enabled) { %><div class="flash flash-warn">Protect your account with two-step sign-in. <a href="/admin/account/two-step">Set it up in two minutes</a>.</div><% } %>
+
+<div class="grid g4">
+  <a class="card stat" href="/admin/applications?status=new"><span class="label">New applications</span><span class="value"><%= stats.newApps %></span><span class="sub"><%= stats.appsToday %> today · <%= stats.appsMonth %> this month</span></a>
+  <a class="card stat" href="/admin/messages?status=new"><span class="label">Unread messages</span><span class="value"><%= stats.newMessages %></span><span class="sub">Enquiries and student requests</span></a>
+  <a class="card stat" href="/admin/payments?status=pending"><span class="label">Payments to check</span><span class="value"><%= stats.pendingPayments %></span><span class="sub"><%= u.money(stats.pendingAmount, s.currency) %> waiting</span></a>
+  <div class="card stat"><span class="label">Collected this month</span><span class="value num"><%= u.money(stats.collectedMonth, s.currency) %></span><span class="sub"><%= stats.admittedMonth %> admitted this month</span></div>
+</div>
+
+<div class="split mt">
+  <section class="card" aria-labelledby="h-recent">
+    <div class="row between"><h2 id="h-recent" class="mt0">Latest applications</h2><a href="/admin/applications" class="small">See all</a></div>
+    <% if (!recentApps.length) { %><p class="muted">No applications yet. They appear here as soon as someone applies on the website.</p><% } else { %>
+    <table class="cards"><tbody>
+      <% for (const a of recentApps) { %>
+      <tr class="<%= a.status === 'new' ? 'unread' : '' %>"><td><a class="rowlink" href="/admin/applications/<%= a.id %>"><%= a.name %></a><div class="small muted"><%= a.course %></div></td>
+        <td class="nowrap"><%- '<span class="badge b-' + a.status + '">' + (u.statuses.applications[a.status] || a.status) + '</span>' %></td>
+        <td class="small muted nowrap right"><%= u.ago(a.created_at) %></td></tr>
+      <% } %>
+    </tbody></table>
+    <% } %>
+  </section>
+  <div class="stack">
+    <section class="card" aria-labelledby="h-courses">
+      <h2 id="h-courses" class="mt0">Applications by course</h2>
+      <p class="small muted">Last 90 days</p>
+      <% if (!byCourse.length) { %><p class="muted">No data yet.</p><% } else { const max = Math.max(...byCourse.map(c => c.n)); %>
+      <ul class="bars">
+        <% for (const c of byCourse) { %><li><span><%= c.course %></span><span class="num"><b><%= c.n %></b> <span class="muted small">(<%= c.admitted %> admitted)</span></span><span class="track"><span class="fill" style="width:<%= Math.round(c.n / max * 100) %>%"></span></span></li><% } %>
+      </ul>
+      <% } %>
+    </section>
+    <% if (can('messages')) { %>
+    <section class="card" aria-labelledby="h-msgs">
+      <div class="row between"><h2 id="h-msgs" class="mt0">Latest messages</h2><a href="/admin/messages" class="small">See all</a></div>
+      <% if (!recentMsgs.length) { %><p class="muted">No messages yet.</p><% } else { %>
+      <ul style="list-style:none;margin:0;padding:0" class="stack">
+        <% for (const m of recentMsgs) { %><li><a class="rowlink" href="/admin/messages/<%= m.id %>" style="<%= m.status === 'new' ? 'font-weight:800' : '' %>"><%= m.subject || 'Message' %></a> <span class="small muted">from <%= m.name || 'a visitor' %> · <%= u.ago(m.created_at) %></span></li><% } %>
+      </ul>
+      <% } %>
+    </section>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/bottom') %>

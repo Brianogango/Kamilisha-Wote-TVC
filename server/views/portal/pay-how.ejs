@@ -1,0 +1,7 @@
+<% if (s.paybill || s.bank_account || s.till) { %>
+<dl class="dl small">
+  <% if (s.paybill) { %><dt>M-Pesa Paybill</dt><dd><b><%= s.paybill %></b>, account: <b><%= /admission/i.test(s.account_format) ? st.admission_no : /name/i.test(s.account_format) ? st.name : s.account_format %></b></dd><% } %>
+  <% if (s.till) { %><dt>M-Pesa Till</dt><dd><b><%= s.till %></b></dd><% } %>
+  <% if (s.bank_account) { %><dt>Bank</dt><dd><%= s.bank_name %><%= s.bank_branch ? ', ' + s.bank_branch : '' %><br>Account name: <b><%= s.bank_account_name %></b><br>Account number: <b><%= s.bank_account %></b></dd><% } %>
+</dl>
+<% } else { %><p class="small">Ask the office for the payment details on <%= s.phone %>.</p><% } %>

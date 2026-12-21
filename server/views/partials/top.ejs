@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title><%= title %> | <%= s.short_name %> admin</title>
+<link rel="icon" href="/admin/logo.png">
+<link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<% if (user) { %>
+<header class="topbar">
+  <button class="navtoggle" type="button" aria-controls="sidenav" aria-expanded="false" aria-label="Open menu"><span></span><span></span><span></span></button>
+  <a class="brand" href="/admin"><img src="/admin/logo.png" alt=""><span><b><%= s.short_name %></b><small>Admin</small></span></a>
+  <div class="topright">
+    <a class="viewsite" href="/" target="_blank" rel="noopener">View website ↗</a>
+    <details class="usermenu">
+      <summary aria-label="Account menu"><span class="avatar" aria-hidden="true"><%= (user.name || '?').charAt(0).toUpperCase() %></span><span class="uname"><%= user.name %></span></summary>
+      <div>
+        <div class="muted small" style="padding:4px 10px 8px"><%= user.email %><br><%= user.role.charAt(0).toUpperCase() + user.role.slice(1) %></div>
+        <a href="/admin/account">My account and password</a>
+        <a href="/admin/account/two-step">Two-step sign-in <%= user.totp_enabled ? '(on)' : '(off)' %></a>
+        <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button type="submit" class="linkbtn">Sign out</button></form>
+      </div>
+    </details>
+  </div>
+</header>
+<div class="shell">
+<nav id="sidenav" class="sidenav" aria-label="Admin">
+<%
+const icons = {
+  dashboard: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  applications: 'M9 4h6l1 2h3v15H5V6h3zM9 12h6M9 16h4',
+  students: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6',
+  messages: 'M4 5h16v11H8l-4 4z',
+  payments: 'M3 7h18v10H3zM3 11h18M7 15h3',
+  fees: 'M12 3v18M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6',
+  intakes: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  templates: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+  settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
+  users: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8',
+};
+const items = [
+  ['/admin', 'Dashboard', 'dashboard', null],
+  ['/admin/applications', 'Applications', 'applications', 'applications'],
+  ['/admin/students', 'Students', 'students', 'students'],
+  ['/admin/messages', 'Messages', 'messages', 'messages'],
+  ['/admin/payments', 'Payments', 'payments', 'payments'],
+  null,
+  ['/admin/fees', 'Courses and fees', 'fees', 'fees'],
+  ['/admin/intakes', 'Intakes', 'intakes', 'intakes'],
+  ['/admin/templates', 'Reply templates', 'templates', 'templates'],
+  ['/admin/settings', 'Settings', 'settings', 'settings'],
+  ['/admin/users', 'Staff and security', 'users', 'users'],
+];
+for (const it of items) {
+  if (!it) { %><hr><% continue; }
+  const [href, label, key, perm] = it;
+  if (perm && !can(perm)) continue;
+%>
+  <a href="<%= href %>"<% if (active === key) { %> aria-current="page"<% } %>><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<%= icons[key] %>"/></svg><span><%= label %></span><% if (typeof counts !== 'undefined' && counts[key]) { %><em class="count" aria-label="<%= counts[key] %> new"><%= counts[key] %></em><% } %></a>
+<% } %>
+</nav>
+<main id="main" class="main">
+<% } else { %>
+<main id="main" class="main solo">
+<% } %>
+<% for (const [type, msg] of flashes()) { %><div class="flash flash-<%= type %>" role="<%= type === 'error' ? 'alert' : 'status' %>"><%= msg %></div><% } %>

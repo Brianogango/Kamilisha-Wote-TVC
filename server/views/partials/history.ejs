@@ -1,0 +1,24 @@
+<section class="card" id="history" aria-labelledby="h-history">
+  <h2 id="h-history">History</h2>
+  <% if (editable) { %>
+  <form method="post" action="<%= base %>/note" class="mt0" style="margin-bottom:16px">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <label for="note">Add a note for staff</label>
+    <textarea id="note" name="body" rows="2" style="min-height:70px" placeholder="For example: called, will visit on Monday"></textarea>
+    <button class="btn secondary small mt" type="submit">Add note</button>
+  </form>
+  <% } %>
+  <% if (!activity.length) { %><p class="muted">Nothing yet.</p><% } else { %>
+  <ol class="timeline">
+    <% for (const a of activity) {
+      const what = a.kind === 'reply' ? ({ email: 'Emailed', whatsapp: 'WhatsApp message', call: 'Phone call' }[a.channel] || 'Reply')
+        : a.kind === 'note' ? 'Note' : a.kind === 'payment' ? 'Payment' : 'Update'; %>
+    <li class="<%= a.kind %>">
+      <div class="meta"><b style="color:var(--ink)"><%= what %></b> · <%= a.user_name || 'System' %> · <time datetime="<%= a.created_at %>"><%= u.date(a.created_at) %></time></div>
+      <% if (a.subject) { %><div class="small" style="margin-top:2px"><%= a.subject %></div><% } %>
+      <% if (a.body) { %><div class="body"><%= a.body %></div><% } %>
+    </li>
+    <% } %>
+  </ol>
+  <% } %>
+</section>

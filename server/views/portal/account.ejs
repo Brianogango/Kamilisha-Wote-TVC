@@ -1,0 +1,13 @@
+<%- include('top') %>
+<div class="pagehead"><div><h1>My account</h1><p>You sign in with <b><%= student.admission_no %></b><%= student.email ? ' or ' + student.email : '' %>.</p></div></div>
+<form class="card" method="post" action="/portal/account" style="max-width:560px">
+  <h2>Change password</h2>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <input type="text" name="username" value="<%= student.admission_no %>" autocomplete="username" hidden>
+  <div class="field"><label for="current">Current password</label><input id="current" name="current" type="password" autocomplete="current-password" required></div>
+  <div class="field"><label for="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required></div>
+  <div class="field"><label for="password2">New password again</label><input id="password2" name="password2" type="password" autocomplete="new-password" required></div>
+  <button class="btn" type="submit">Change password</button>
+</form>
+<%- include('bottom') %>

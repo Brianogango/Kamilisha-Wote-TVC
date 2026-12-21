@@ -1,0 +1,13 @@
+<%- include('partials/top') %>
+<div class="authcard">
+  <div class="authlogo"><img src="/admin/logo.png" alt=""><div><b><%= s.short_name %></b><span class="muted small">Two-step sign in</span></div></div>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/admin/login/code">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field"><label for="code">6-digit code from your authenticator app</label>
+      <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" maxlength="7" required autofocus style="font-size:22px;letter-spacing:.3em;text-align:center"></div>
+    <button class="btn block" type="submit">Verify</button>
+  </form>
+  <p class="muted small mt">Lost your phone? Ask an administrator to reset two-step sign-in for your account.</p>
+</div>
+<%- include('partials/bottom') %>

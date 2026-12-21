@@ -1,0 +1,34 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Intakes</h1><p>Open intakes appear in the website's application form, earliest first.</p></div></div>
+<div class="tablewrap">
+<table class="cards">
+  <thead><tr><th>Intake</th><th>Starts</th><th>Applications close</th><th>Note</th><th>Applicants</th><th>Open</th><th><span style="position:absolute;left:-9999px">Save</span></th></tr></thead>
+  <tbody>
+  <% for (const i of intakes) { const f = 'f' + i.id; %>
+    <tr>
+      <td><form id="<%= f %>" method="post" action="/admin/intakes/<%= i.id %>"><input type="hidden" name="_csrf" value="<%= csrf() %>"></form>
+        <label for="n<%= i.id %>" style="position:absolute;left:-9999px">Name</label><input id="n<%= i.id %>" form="<%= f %>" name="name" type="text" value="<%= i.name %>"></td>
+      <td data-label="Starts"><input form="<%= f %>" name="starts_on" type="date" value="<%= i.starts_on %>" aria-label="Start date"></td>
+      <td data-label="Closes"><input form="<%= f %>" name="closes_on" type="date" value="<%= i.closes_on %>" aria-label="Applications close"></td>
+      <td data-label="Note"><input form="<%= f %>" name="note" type="text" value="<%= i.note %>" aria-label="Note"></td>
+      <td data-label="Applicants" class="num"><a href="/admin/applications?q=&intake=<%= encodeURIComponent(i.name) %>"><%= i.applicants %></a></td>
+      <td><label class="check" style="margin:0"><input form="<%= f %>" type="checkbox" name="is_open" value="1"<%= i.is_open ? ' checked' : '' %>><span class="small">Open</span></label></td>
+      <td class="nowrap"><button class="btn small" form="<%= f %>" type="submit">Save</button>
+        <button class="btn danger small" form="<%= f %>" type="submit" name="delete" value="1" data-confirm="Remove <%= i.name %>?">Remove</button></td>
+    </tr>
+  <% } %>
+  </tbody>
+</table>
+</div>
+<form class="card mt" method="post" action="/admin/intakes/new">
+  <h2>Add an intake</h2>
+  <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="is_open" value="1">
+  <div class="grid g4">
+    <div class="field"><label for="in">Name</label><input id="in" name="name" type="text" placeholder="e.g. January 2027" required></div>
+    <div class="field"><label for="is">Starts</label><input id="is" name="starts_on" type="date"></div>
+    <div class="field"><label for="ic">Applications close</label><input id="ic" name="closes_on" type="date"></div>
+    <div class="field"><label for="inote">Note</label><input id="inote" name="note" type="text"></div>
+  </div>
+  <button class="btn" type="submit">Add intake</button>
+</form>
+<%- include('partials/bottom') %>
