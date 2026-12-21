@@ -70,8 +70,19 @@ module.exports = function (need) {
     if (app) await logActivity('application', app.id, req.user.id, 'payment', { body: `${method} payment recorded: ${util.money(amount)}${reference ? ' (' + reference + ')' : ''}` });
     await require('../../security').audit(req, 'payment.recorded', `${method} ${reference || ''} ${amount} for ${name}`);
     req.flash('Payment of ' + util.money(amount) + ' recorded.');
+    await suggestEnrol(req, app && !stu ? app.id : null);
     res.redirect(back);
   });
+
+  /** Once the registration fee is in, the next step is enrolment, which gives the admission number. */
+  async function suggestEnrol(req, applicationId) {
+    if (!applicationId) return;
+    const a = await db.one('SELECT id, name, course FROM applications WHERE id = ?', applicationId);
+    if (!a || (await db.one('SELECT 1 FROM students WHERE application_id = ?', a.id))) return;
+    if (await require('../../students').registrationPaid({ application_id: a.id, course: a.course })) {
+      req.flash(`${a.name}'s registration fee is verified. Next, open their application and enrol them to give them an admission number.`, 'info');
+    }
+  }
 
   async function load(req, res, next) {
     const p = await db.one('SELECT * FROM payments WHERE id = ?', toInt(req.params.id));
@@ -111,6 +122,7 @@ module.exports = function (need) {
     if (linked && status !== p.status) await logActivity('application', linked, req.user.id, 'payment', { body: `Payment ${p.reference || ''} ${util.money(amount)}: ${statuses.payments[status]}` });
     if (status !== p.status) await require('../../security').audit(req, 'payment.' + status, `${p.reference || '#' + p.id} ${amount}`);
     req.flash('Payment marked ' + statuses.payments[status].toLowerCase() + '.');
+    if (status === 'verified' && !studentId) await suggestEnrol(req, linkId);
     res.redirect(req.body.back === 'list' ? '/admin/payments?status=pending' : '/admin/payments/' + p.id);
   });
 

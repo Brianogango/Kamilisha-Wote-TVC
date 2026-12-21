@@ -7,6 +7,8 @@ const util = require('../../util');
 const students = require('../../students');
 const auth = require('../../auth');
 const { activityFor, logActivity } = require('./applications');
+const documents = require('../../documents');
+const docRoutes = require('./documents');
 
 const { clean, toInt } = util;
 
@@ -52,7 +54,14 @@ module.exports = function (need) {
     if (already) return res.redirect('/admin/students/' + already.id);
     const s = await students.enrolFromApplication(app, req.user.id);
     await logActivity('student', s.id, req.user.id, 'status', { body: `Enrolled from application ${app.ref}. Admission number ${s.admission_no}.` });
-    req.flash(`${s.name} is now student ${s.admission_no}. Next, send the portal invite.`);
+    // tell the new student their admission number straight away when we have their email
+    let told = '';
+    if ((await settings.get('auto_admission_message')) === '1' && s.email && mail.mailReady()) {
+      const err = await students.emailAdmission(s, req.user.id, req);
+      told = err ? ` The admission email did not go: ${err}` : ` Their admission number was emailed to ${s.email}.`;
+      if (!err) await require('../../security').audit(req, 'student.admission-sent', `${s.admission_no} by email (automatic)`);
+    }
+    req.flash(`${s.name} is now student ${s.admission_no}.${told || ' Share the admission number with them below.'}`, told.includes('did not') ? 'warn' : 'ok');
     res.redirect('/admin/students/' + s.id);
   });
 
@@ -66,7 +75,8 @@ module.exports = function (need) {
   router.get('/:id', load, async (req, res) => {
     const s = req.student;
     const fees = await students.feeSummary(s);
-    const app = s.application_id ? (await db.one('SELECT id, ref, created_at FROM applications WHERE id = ?', s.application_id)) : null;
+    const app = s.application_id ? (await db.one(`SELECT a.id, a.ref, a.created_at, a.consent_method, cb.name AS consent_by_name
+      FROM applications a LEFT JOIN users cb ON cb.id = a.consent_by WHERE a.id = ?`, s.application_id)) : null;
     const regPaid = await students.registrationPaid({ application_id: s.application_id, student_id: s.id, course: s.course });
     const courses = await db.all('SELECT * FROM courses ORDER BY sort_order, name');
     const intakes = await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC');
@@ -77,6 +87,8 @@ module.exports = function (need) {
       title: s.name, active: 'students', st: s, fees, app, regPaid, courses, intakes, requests, inviteLink,
       statuses: students.statuses, activity: await activityFor('student', s.id), mailReady: mail.mailReady(),
       inviteValid: s.invite_expires && s.invite_expires > Date.now(), purposes: util.paymentPurposes, methods: util.paymentMethods,
+      docs: await documents.list({ applicationId: s.application_id, studentId: s.id }), kinds: documents.kinds,
+      admission: await students.admissionMessage(s, req),
     });
   });
 
@@ -102,6 +114,47 @@ module.exports = function (need) {
     if (!students.canSignIn(v)) await auth.studentSessions.endAllFor(s.id);
     req.flash('Saved.');
     res.redirect('/admin/students/' + s.id);
+  });
+
+  router.post('/:id/documents', need('students.edit'), load, (req, res) =>
+    docRoutes.upload(req, res, { studentId: req.student.id, consented: !!req.student.consent_at, back: '/admin/students/' + req.student.id + '#documents' }));
+
+  router.post('/:id/consent', need('students.edit'), load, async (req, res) => {
+    const st = req.student;
+    const method = ['paper', 'in-person', 'phone', 'whatsapp'].includes(req.body.consent_method) ? req.body.consent_method : null;
+    if (!method || req.body.consent !== '1') { req.flash('Choose how they agreed and tick the box.', 'warn'); return res.redirect('/admin/students/' + st.id + '#consent'); }
+    await db.run('UPDATE students SET consent_at = now(), consent_version = ?, updated_at = now() WHERE id = ?', util.CONSENT_VERSION, st.id);
+    if (st.application_id) await db.run('UPDATE applications SET consent_at = now(), consent_version = ?, consent_method = ?, consent_by = ? WHERE id = ? AND consent_at IS NULL', util.CONSENT_VERSION, method, req.user.id, st.application_id);
+    await logActivity('student', st.id, req.user.id, 'note', { body: 'Recorded consent: ' + util.consentMethods[method] + '.' });
+    req.flash('Consent recorded.');
+    res.redirect('/admin/students/' + st.id + '#consent');
+  });
+
+  // Share the admission number by email, WhatsApp or SMS
+  router.post('/:id/admission', need('students.edit'), load, async (req, res) => {
+    const st = req.student;
+    const back = '/admin/students/' + st.id + '#admission';
+    const channel = req.body.channel === 'whatsapp' ? 'whatsapp' : 'email';
+    if (channel === 'email') {
+      const err = await students.emailAdmission(st, req.user.id, req);
+      if (err) { req.flash('Not sent. ' + err, 'error'); return res.redirect(back); }
+      await require('../../security').audit(req, 'student.admission-sent', `${st.admission_no} by email`);
+      req.flash('Admission number emailed to ' + st.email + '.');
+      return res.redirect(back);
+    }
+    if (!st.phone) { req.flash('This student has no phone number.', 'warn'); return res.redirect(back); }
+    const m = await students.admissionMessage(st, req);
+    await students.markAdmissionSent(st, req.user.id, channel, 'Admission number', m.body);
+    await require('../../security').audit(req, 'student.admission-sent', `${st.admission_no} by ${channel}`);
+    res.redirect(util.waLink(st.phone, m.body));
+  });
+
+  // A printable admission letter
+  router.get('/:id/letter', load, async (req, res) => {
+    const st = req.student;
+    const course = await db.one('SELECT * FROM courses WHERE name = ?', st.course);
+    const intake = st.intake ? await db.one('SELECT * FROM intakes WHERE name = ?', st.intake) : null;
+    res.render('admission-letter', { title: 'Admission letter: ' + st.name, active: 'students', st, course, intake, back: '/admin/students/' + st.id });
   });
 
   router.post('/:id/note', need('students.edit'), load, async (req, res) => {

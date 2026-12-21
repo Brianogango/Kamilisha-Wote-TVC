@@ -97,6 +97,8 @@ sudo crontab -u kamilisha -e
 ```
 
 Each backup is a full `pg_dump` of the database (`kamilisha-YYYY-MM-DD-HH-MM.dump`), taken while the site keeps running.
+Uploaded documents (ID copies, certificates, photos) are files, not database rows, so they are not in the dump. They live in `/var/lib/kamilisha/documents` (inside `DATA_DIR`). Back that folder up too, for example with a nightly `tar czf /var/backups/kamilisha/documents-$(date +\%F).tgz -C /var/lib/kamilisha documents` line in the same crontab, and keep those archives private: they hold personal data.
+
 Copy a backup off the server now and then (for example with `scp` to your laptop or to cloud storage).
 
 To restore one:

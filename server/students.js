@@ -4,6 +4,8 @@ const db = require('./db');
 const settings = require('./settings');
 const config = require('./config');
 const auth = require('./auth');
+const mail = require('./mail');
+const util = require('./util');
 
 const statuses = { active: 'Active', completed: 'Completed', suspended: 'Suspended', left: 'Left' };
 const canSignIn = s => s && (s.status === 'active' || s.status === 'completed');
@@ -58,9 +60,11 @@ async function enrolFromApplication(app, userId) {
     const no = await nextAdmissionNo(q);
     // a second email on another student would break the unique rule, so only keep it when it is free
     const email = app.email && !(await q.one('SELECT 1 FROM students WHERE lower(email) = lower(?)', app.email)) ? app.email : null;
-    const sid = await q.insert(`INSERT INTO students (admission_no, application_id, name, phone, email, id_number, course, intake, class_time, total_fee, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
-    no, app.id, app.name, app.phone, email, app.id_number || null, app.course, app.intake || null, app.class_time || null, total);
+    // the consent given on the application carries over to the student record
+    const sid = await q.insert(`INSERT INTO students (admission_no, application_id, name, phone, email, id_number, course, intake, class_time, total_fee, status, consent_at, consent_version)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+    no, app.id, app.name, app.phone, email, app.id_number || null, app.course, app.intake || null, app.class_time || null, total, app.consent_at || null, app.consent_version || null);
+    await q.run('UPDATE documents SET student_id = ? WHERE application_id = ?', sid, app.id);
     await q.run("UPDATE applications SET status = 'enrolled', updated_at = now() WHERE id = ?", app.id);
     await q.run('UPDATE payments SET student_id = ? WHERE application_id = ?', sid, app.id);
     await q.run('INSERT INTO activity (entity, entity_id, user_id, kind, body) VALUES (?, ?, ?, ?, ?)',
@@ -68,6 +72,37 @@ async function enrolFromApplication(app, userId) {
     return sid;
   });
   return db.one('SELECT * FROM students WHERE id = ?', id);
+}
+
+/** The "Admission confirmed" message for a student, filled in. Falls back to a plain text if the template was removed. */
+async function admissionMessage(st, req = null) {
+  const set = await settings.all();
+  const course = await db.one('SELECT * FROM courses WHERE name = ?', st.course);
+  const vars = util.templateVars(set, st, course);
+  const t = await db.one("SELECT subject, body FROM templates WHERE name = 'Admission confirmed'");
+  const subject = util.fillTemplate(t ? t.subject : 'Your admission number is {admission_no}', vars);
+  let body = util.fillTemplate(t ? t.body : 'Hello {first_name},\n\nWelcome to {school}. Your admission number is {admission_no}.\n\n{short_name}, {phone}', vars);
+  if (!body.includes(st.admission_no)) body = `Your admission number is ${st.admission_no}.\n\n` + body;
+  // a short version that fits in two SMS, opened in the phone's own messaging app
+  const sms = `${set.short_name}: Welcome ${util.firstName(st.name)}. Your admission number is ${st.admission_no}. Use it when paying fees and to sign in to the student portal. ${set.phone}`;
+  return { subject, body, sms, smsLink: st.phone ? 'sms:+' + util.phoneIntl(st.phone) + '?body=' + encodeURIComponent(sms) : null, portal: portalUrl('', req) };
+}
+
+/** Emails the admission number. Returns null when sent, or the reason it was not. */
+async function emailAdmission(st, userId, req = null) {
+  if (!st.email) return 'This student has no email.';
+  if (!mail.mailReady()) return 'Email is not set up on the server yet.';
+  const m = await admissionMessage(st, req);
+  const err = await mail.send({ to: st.email, subject: m.subject, text: m.body });
+  if (err) return err;
+  await markAdmissionSent(st, userId, 'email', `${m.subject} (to ${st.email})`, m.body);
+  return null;
+}
+
+async function markAdmissionSent(st, userId, channel, subject, body) {
+  await db.run('UPDATE students SET admission_sent_at = now() WHERE id = ?', st.id);
+  await db.run('INSERT INTO activity (entity, entity_id, user_id, kind, channel, subject, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'student', st.id, userId, 'reply', channel, subject, body);
 }
 
 /** Full portal address. PUBLIC_URL in .env wins; otherwise the address staff are using. */
@@ -91,4 +126,4 @@ async function findByInvite(token) {
   return s;
 }
 
-module.exports = { statuses, canSignIn, nextAdmissionNo, payments, feeSummary, registrationPaid, enrolFromApplication, makeInvite, findByInvite, portalUrl, INVITE_DAYS };
+module.exports = { statuses, canSignIn, nextAdmissionNo, admissionMessage, emailAdmission, markAdmissionSent, payments, feeSummary, registrationPaid, enrolFromApplication, makeInvite, findByInvite, portalUrl, INVITE_DAYS };

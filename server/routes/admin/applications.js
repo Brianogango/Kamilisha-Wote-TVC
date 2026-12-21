@@ -4,6 +4,8 @@ const db = require('../../db');
 const mail = require('../../mail');
 const settings = require('../../settings');
 const util = require('../../util');
+const documents = require('../../documents');
+const docRoutes = require('./documents');
 
 const { statuses, clean, toInt } = util;
 
@@ -63,14 +65,18 @@ module.exports = function (need) {
 
   router.post('/new', need('applications.edit'), async (req, res) => {
     const b = req.body;
-    const v = { course: clean(b.course, 150), intake: clean(b.intake, 120), class_time: clean(b.class_time, 80), name: clean(b.name, 150), phone: clean(b.phone, 40), email: clean(b.email, 190), id_number: clean(b.id_number, 40), education: clean(b.education, 80), payment_plan: clean(b.payment_plan, 60), needs: clean(b.needs, 2000), source: ['walk-in', 'phone', 'whatsapp', 'website'].includes(b.source) ? b.source : 'walk-in' };
-    const err = !v.name ? 'Please give the name.' : !v.phone ? 'Please give the phone number.' : !v.course ? 'Please choose a course.' : v.email && !mail.validEmail(v.email) ? 'Please check the email address.' : null;
+    const v = { course: clean(b.course, 150), intake: clean(b.intake, 120), class_time: clean(b.class_time, 80), name: clean(b.name, 150), phone: clean(b.phone, 40), email: clean(b.email, 190), id_number: clean(b.id_number, 40), education: clean(b.education, 80), payment_plan: clean(b.payment_plan, 60), needs: clean(b.needs, 2000), source: ['walk-in', 'phone', 'whatsapp', 'website'].includes(b.source) ? b.source : 'walk-in',
+      consent: b.consent === '1', consent_method: ['paper', 'in-person', 'phone', 'whatsapp'].includes(b.consent_method) ? b.consent_method : 'in-person' };
+    const err = !v.name ? 'Please give the name.' : !v.phone ? 'Please give the phone number.' : !v.course ? 'Please choose a course.' : v.email && !mail.validEmail(v.email) ? 'Please check the email address.'
+      : !v.consent ? 'Tick the box once the applicant has agreed to us keeping their details. We cannot save it without their agreement.' : null;
     if (err) return res.status(400).render('application-new', { title: 'Add an application', active: 'applications', courses: await courseList(), intakes: await intakeList(), error: err, v });
     let ref = util.makeRef();
     while ((await db.one('SELECT 1 FROM applications WHERE ref = ?', ref))) ref = util.makeRef();
     const t = db.now();
-    const id = (await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, source, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ref, v.course, v.intake, v.class_time, v.name, v.phone, v.email, v.id_number, v.education, v.needs, v.payment_plan, v.source, t, t));
+    const id = (await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, source, created_at, updated_at,
+      consent_at, consent_version, consent_method, consent_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, ?, ?)`, ref, v.course, v.intake, v.class_time, v.name, v.phone, v.email, v.id_number, v.education, v.needs, v.payment_plan, v.source, t, t,
+    util.CONSENT_VERSION, v.consent_method, req.user.id));
     await logActivity('application', id, req.user.id, 'note', { body: `Added by staff (${v.source}).` });
     req.flash('Application ' + ref + ' added.');
     res.redirect('/admin/applications/' + id);
@@ -80,7 +86,8 @@ module.exports = function (need) {
   function intakeList() { return db.all('SELECT * FROM intakes ORDER BY is_open DESC, starts_on NULLS LAST, id'); }
 
   async function load(req, res, next) {
-    const a = await db.one('SELECT a.*, u.name AS assigned_name FROM applications a LEFT JOIN users u ON u.id = a.assigned_to WHERE a.id = ?', toInt(req.params.id));
+    const a = await db.one(`SELECT a.*, u.name AS assigned_name, cb.name AS consent_by_name FROM applications a
+      LEFT JOIN users u ON u.id = a.assigned_to LEFT JOIN users cb ON cb.id = a.consent_by WHERE a.id = ?`, toInt(req.params.id));
     if (!a) return res.status(404).render('error', { title: 'Not found', message: 'That application does not exist.' });
     req.app_ = a;
     next();
@@ -102,10 +109,25 @@ module.exports = function (need) {
       newer: (await db.one('SELECT id FROM applications WHERE id > ? ORDER BY id ASC LIMIT 1', a.id)),
       older: (await db.one('SELECT id FROM applications WHERE id < ? ORDER BY id DESC LIMIT 1', a.id)),
     };
-    const studentRec = (await db.one('SELECT id, admission_no FROM students WHERE application_id = ?', a.id)) || null;
+    const studentRec = (await db.one('SELECT id, admission_no, admission_sent_at FROM students WHERE application_id = ?', a.id)) || null;
     const regPaid = await require('../../students').registrationPaid({ application_id: a.id, student_id: studentRec && studentRec.id, course: a.course });
     const intakes = await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC');
-    res.render('application', { title: a.name, active: 'applications', a, course, templates, payments, paid, staff, others, neighbours, studentRec, regPaid, intakes, activity: await activityFor('application', a.id), mailReady: mail.mailReady(), purposes: util.paymentPurposes, methods: util.paymentMethods });
+    res.render('application', { title: a.name, active: 'applications', a, course, templates, payments, paid, staff, others, neighbours, studentRec, regPaid, intakes, docs: await documents.list({ applicationId: a.id, studentId: studentRec && studentRec.id }), kinds: documents.kinds, activity: await activityFor('application', a.id), mailReady: mail.mailReady(), purposes: util.paymentPurposes, methods: util.paymentMethods });
+  });
+
+  router.post('/:id/documents', need('applications.edit'), load, (req, res) =>
+    docRoutes.upload(req, res, { applicationId: req.app_.id, consented: !!req.app_.consent_at, back: '/admin/applications/' + req.app_.id + '#documents' }));
+
+  // Records consent given later, for applications that came in before the consent step existed
+  router.post('/:id/consent', need('applications.edit'), load, async (req, res) => {
+    const a = req.app_;
+    const method = ['paper', 'in-person', 'phone', 'whatsapp'].includes(req.body.consent_method) ? req.body.consent_method : null;
+    if (!method || req.body.consent !== '1') { req.flash('Choose how they agreed and tick the box.', 'warn'); return res.redirect('/admin/applications/' + a.id + '#consent'); }
+    await db.run('UPDATE applications SET consent_at = now(), consent_version = ?, consent_method = ?, consent_by = ?, updated_at = now() WHERE id = ?', util.CONSENT_VERSION, method, req.user.id, a.id);
+    await db.run('UPDATE students SET consent_at = now(), consent_version = ? WHERE application_id = ? AND consent_at IS NULL', util.CONSENT_VERSION, a.id);
+    await logActivity('application', a.id, req.user.id, 'note', { body: 'Recorded consent: ' + util.consentMethods[method] + '.' });
+    req.flash('Consent recorded.');
+    res.redirect('/admin/applications/' + a.id + '#consent');
   });
 
   router.post('/:id/update', need('applications.edit'), load, async (req, res) => {
@@ -165,10 +187,14 @@ module.exports = function (need) {
   });
 
   router.post('/:id/delete', need('applications.delete'), load, async (req, res) => {
+    // documents that now belong to a student stay with the student; the rest go with the application
+    const files = await db.all('SELECT stored_name FROM documents WHERE application_id = ? AND student_id IS NULL', req.app_.id);
     await db.tx(async q => {
+      await q.run('UPDATE documents SET application_id = NULL WHERE application_id = ? AND student_id IS NOT NULL', req.app_.id);
       await q.run("DELETE FROM activity WHERE entity = 'application' AND entity_id = ?", req.app_.id);
       await q.run('DELETE FROM applications WHERE id = ?', req.app_.id);
     });
+    documents.removeFiles(files);
     await require('../../security').audit(req, 'application.deleted', req.app_.ref + ' ' + req.app_.name);
     req.flash('Application ' + req.app_.ref + ' deleted.');
     res.redirect('/admin/applications');

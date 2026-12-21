@@ -6,6 +6,8 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://kamilish
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
 process.env.MAIL_TRANSPORT = 'memory';
 process.env.APP_SECRET = 'test-secret-for-the-test-run-only-1234567890';
+// uploaded documents go to a throwaway folder
+process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'kw-test-'));
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,6 +43,15 @@ class Browser {
     const m = r.text_.match(/name="_csrf" value="([a-f0-9]+)"/);
     assert.ok(m, 'csrf token on ' + path);
     return m[1];
+  }
+  /** Sends a form with one file, like a browser upload. */
+  async upload(path, form, file, from) {
+    const _csrf = await this.csrf(from || path);
+    const fd = new FormData();
+    fd.append('_csrf', _csrf);
+    for (const [k, v] of Object.entries(form)) fd.append(k, v);
+    if (file) fd.append('file', new Blob([file.data], { type: file.type }), file.name);
+    return this.req(path, { method: 'POST', body: fd });
   }
   async post(path, form, from) {
     const _csrf = await this.csrf(from || path);
@@ -86,13 +97,23 @@ test('site API lists courses in the set order with fees and no secrets', async (
 
 test('an application from the website is saved and staff are alerted', async () => {
   mail.outbox.length = 0;
-  const r = await new Browser().req('/api/forms/application', { json: { course: 'Painting and Fine Arts', intake: 'Next intake', classTime: 'Weekends', name: 'Amina Wanjiru', phone: '0712 345 678', email: 'amina@example.com', education: 'Secondary (KCSE)', paymentPlan: 'Monthly instalments' } });
+    const form = { course: 'Painting and Fine Arts', intake: 'Next intake', classTime: 'Weekends', name: 'Amina Wanjiru', phone: '0712 345 678', email: 'amina@example.com', education: 'Secondary (KCSE)', paymentPlan: 'Monthly instalments' };
+  // without agreeing to the privacy notice nothing is kept
+  const before = await db.val('SELECT COUNT(*) n FROM applications');
+  const noConsent = await new Browser().req('/api/forms/application', { json: form });
+  assert.equal(noConsent.status, 400);
+  assert.match(JSON.parse(noConsent.text_).error, /tick the box/);
+  assert.equal(await db.val('SELECT COUNT(*) n FROM applications'), before);
+  const r = await new Browser().req('/api/forms/application', { json: { ...form, consent: true, contactConsent: true } });
   const j = JSON.parse(r.text_);
   assert.equal(j.ok, true);
   ref = j.ref;
   const row = await db.one('SELECT * FROM applications WHERE ref = ?', ref);
   appId = row.id;
   assert.equal(row.name, 'Amina Wanjiru');
+  assert.ok(row.consent_at, 'consent time is recorded');
+  assert.equal(row.consent_method, 'website');
+  assert.equal(row.consent_version, require('../server/util').CONSENT_VERSION);
   await new Promise(r2 => setTimeout(r2, 50));
   assert.ok(mail.outbox.some(m => /New application/.test(m.subject) && m.to === 'kamilishawote@gmail.com'));
   assert.ok(mail.outbox.some(m => m.to === 'amina@example.com' && /received your application/.test(m.subject)));
@@ -149,6 +170,50 @@ test('a payment confirmed on the website is checked by staff', async () => {
   assert.equal(JSON.parse(dup.text_).duplicate, true);
   await staff.post(`/admin/payments/${p.id}/status`, { status: 'verified', amount: '1000', application_id: String(appId), note: '' }, '/admin/payments/' + p.id);
   assert.equal((await db.one('SELECT status FROM payments WHERE id = ?', p.id)).status, 'verified');
+  // the next step, enrolment, is suggested
+  assert.match((await staff.req('/admin/payments/' + p.id)).text_, /enrol them to give them an admission number/);
+});
+
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
+
+test('staff upload, open and remove documents, checked by their content', async () => {
+  const page = '/admin/applications/' + appId;
+  const up = await staff.upload(page + '/documents', { kind: 'certificate', label: 'KCSE slip' }, { data: PDF, type: 'application/pdf', name: 'kcse.pdf' }, page);
+  assert.equal(up.status, 302);
+  const d = await db.one('SELECT * FROM documents WHERE application_id = ?', appId);
+  assert.equal(d.mime, 'application/pdf');
+  assert.equal(d.original_name, 'kcse.pdf');
+  assert.match(d.stored_name, /^[a-f0-9]{36}\.pdf$/);
+  // a web page renamed to .pdf is refused
+  await staff.upload(page + '/documents', { kind: 'other' }, { data: Buffer.from('<html><script>alert(1)</script>'), type: 'application/pdf', name: 'evil.pdf' }, page);
+  assert.equal(await db.val('SELECT COUNT(*) FROM documents WHERE application_id = ?', appId), 1);
+  // opening it is logged and served safely
+  const open = await staff.req('/admin/documents/' + d.id);
+  assert.equal(open.status, 200);
+  assert.equal(open.headers.get('content-type'), 'application/pdf');
+  assert.match(open.headers.get('content-security-policy'), /sandbox/);
+  assert.ok(await db.one("SELECT 1 FROM audit WHERE action = 'document.viewed'"));
+  assert.match((await staff.req(page)).text_, /Agreed to the privacy notice/);
+  // not signed in: no file
+  assert.equal((await new Browser().req('/admin/documents/' + d.id)).status, 302);
+  // a second one to remove again
+  await staff.upload(page + '/documents', { kind: 'photo' }, { data: PNG, type: 'image/png', name: 'me.png' }, page);
+  const png = await db.one("SELECT * FROM documents WHERE kind = 'photo'");
+  await staff.post(`/admin/documents/${png.id}/delete`, {}, page);
+  assert.ok(!(await db.one('SELECT 1 FROM documents WHERE id = ?', png.id)));
+  assert.equal(require('fs').existsSync(require('path').join(process.env.DATA_DIR, 'documents', png.stored_name)), false);
+});
+
+test('staff-added applications need the applicant to agree first', async () => {
+  const v = { name: 'Paper Person', phone: '0722 000 111', course: 'Tailoring and Fashion Design', source: 'walk-in', consent_method: 'paper' };
+  const no = await staff.post('/admin/applications/new', v, '/admin/applications/new');
+  assert.equal(no.status, 400);
+  const ok = await staff.post('/admin/applications/new', { ...v, consent: '1' }, '/admin/applications/new');
+  assert.equal(ok.status, 302);
+  const a = await db.one("SELECT * FROM applications WHERE name = 'Paper Person'");
+  assert.equal(a.consent_method, 'paper');
+  assert.equal(a.consent_by, 1);
 });
 
 test('enrol the applicant and invite them to the portal', async () => {
@@ -158,6 +223,22 @@ test('enrol the applicant and invite them to the portal', async () => {
   studentId = s.id;
   assert.match(s.admission_no, /^KW\/\d{4}\/0001$/);
   assert.equal(s.total_fee, 28500);
+  // consent and documents carry over, and the admission number is emailed straight away
+  assert.ok(s.consent_at);
+  assert.ok(s.admission_sent_at);
+  assert.equal(await db.val('SELECT COUNT(*) FROM documents WHERE student_id = ?', s.id), 1);
+  const welcome = mail.outbox.find(m => m.to === 'amina@example.com' && m.subject.includes(s.admission_no));
+  assert.ok(welcome, 'admission email sent');
+  assert.match(welcome.text, new RegExp('admission number is: ' + s.admission_no.replace(/\//g, '\\/')));
+  // and can be sent again from the student page, or printed as a letter
+  mail.outbox.length = 0;
+  await staff.post(`/admin/students/${s.id}/admission`, { channel: 'email' }, '/admin/students/' + s.id);
+  assert.ok(mail.outbox[0].subject.includes(s.admission_no));
+  const wa = await staff.post(`/admin/students/${s.id}/admission`, { channel: 'whatsapp' }, '/admin/students/' + s.id);
+  assert.match(wa.headers.get('location'), /^https:\/\/wa\.me\/254712345678\?text=.*KW%2F/);
+  const letter = await staff.req(`/admin/students/${s.id}/letter`);
+  assert.match(letter.text_, /Letter of admission/);
+  assert.ok(letter.text_.includes(s.admission_no));
   const inv = await staff.post(`/admin/students/${studentId}/invite`, { channel: 'link' }, '/admin/students/' + studentId);
   assert.equal(inv.status, 302);
   const page = await staff.req('/admin/students/' + studentId);
@@ -188,6 +269,19 @@ test('the student sets a password and sees their details and balance', async () 
   assert.equal((await db.one("SELECT student_id FROM payments WHERE reference = 'SLK9XYZ789'")).student_id, studentId);
   await stu.post('/portal/requests', { type: 'Admission letter', body: 'For my employer please' }, '/portal/requests');
   assert.ok((await db.one("SELECT 1 FROM messages WHERE student_id = ? AND subject = 'Admission letter'", studentId)));
+  // the admission number is up front, and the student sees and adds their own documents
+  assert.match(home.text_, /Your admission number/);
+  const docs = await stu.req('/portal/documents');
+  assert.match(docs.text_, /KCSE slip|Certificate or result slip/);
+  const up = await stu.upload('/portal/documents', { kind: 'id' }, { data: PNG, type: 'image/png', name: 'id.png' }, '/portal/documents');
+  assert.equal(up.status, 302);
+  const mine = await db.one('SELECT * FROM documents WHERE student_id = ? AND by_student', studentId);
+  assert.ok(mine);
+  assert.equal((await stu.req('/portal/documents/' + mine.id)).status, 200);
+  // another student's document is not reachable
+  const other = await db.insert("INSERT INTO documents (application_id, kind, original_name, stored_name, mime, size_bytes, sha256) VALUES ((SELECT id FROM applications WHERE name = 'Paper Person'), 'other', 'x.pdf', 'ffffffffffffffffffffffffffffffffffff.pdf', 'application/pdf', 10, 'x')");
+  assert.equal((await stu.req('/portal/documents/' + other)).status, 404);
+  assert.equal((await stu.req('/portal/letter')).status, 200);
   // the student session does not open the admin, and the staff session does not open the portal
   assert.equal((await stu.req('/admin')).status, 302);
   const staffOnPortal = await staff.req('/portal');
@@ -259,7 +353,7 @@ test('every admin and portal page opens without errors', async () => {
   const pay = (await db.one('SELECT id FROM payments LIMIT 1')).id;
   for (const p of ['/admin', '/admin/applications', '/admin/applications/new', '/admin/applications/' + appId, '/admin/students', '/admin/students/' + studentId,
     '/admin/messages', '/admin/messages/' + msg, '/admin/payments', '/admin/payments/' + pay, '/admin/fees', '/admin/intakes', '/admin/templates',
-    '/admin/settings', '/admin/users', '/admin/users/log', '/admin/account', '/admin/account/two-step', '/admin/students?export=csv', '/admin/payments?export=csv']) {
+    '/admin/settings', '/admin/users', '/admin/students/' + studentId + '/letter', '/admin/users/log', '/admin/account', '/admin/account/two-step', '/admin/students?export=csv', '/admin/payments?export=csv']) {
     const r = await staff.req(p);
     assert.equal(r.status, 200, p);
   }
@@ -268,7 +362,7 @@ test('every admin and portal page opens without errors', async () => {
   const stu = new Browser();
   const s = await db.one('SELECT admission_no FROM students WHERE id = ?', studentId);
   await stu.post('/portal/login', { login: s.admission_no, password: 'my portal password' }, '/portal/login');
-  for (const p of ['/portal', '/portal/fees', '/portal/statement', '/portal/requests', '/portal/account']) {
+  for (const p of ['/portal', '/portal/fees', '/portal/statement', '/portal/requests', '/portal/account', '/portal/documents', '/portal/letter']) {
     const r = await stu.req(p);
     assert.equal(r.status, 200, p);
   }

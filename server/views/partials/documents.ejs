@@ -1,0 +1,53 @@
+<%# Consent record and documents, shared by the application and student pages.
+    Needs: docs, kinds, uploadAction, editable, consent { at, version, method, by }, consentAction (optional) %>
+<section class="card" id="documents" aria-labelledby="h-docs">
+  <div class="shead"><span class="sicon"><%- u.icon('file') %></span><h2 id="h-docs">Consent and documents</h2><span class="right-end small muted"><%= docs.length %> <%= docs.length === 1 ? 'file' : 'files' %></span></div>
+
+  <div id="consent" class="consentrec <%= consent.at ? 'yes' : 'no' %>">
+    <% if (consent.at) { %>
+      <b><%- u.icon('shield') %> Agreed to the privacy notice</b>
+      <div class="small"><%= u.consentMethods[consent.method] || 'Recorded' %> · <%= u.date(consent.at) %><%= consent.by ? ' · recorded by ' + consent.by : '' %> · notice version <%= consent.version || '—' %></div>
+    <% } else { %>
+      <b>No consent on record</b>
+      <div class="small">This record came in before the consent step. Ask them to agree before you keep any documents.</div>
+    <% } %>
+  </div>
+
+  <% if (!consent.at && locals.consentAction && editable) { %>
+  <form method="post" action="<%= consentAction %>" class="mt">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field"><label for="c-method">How they agreed</label><select id="c-method" name="consent_method"><% for (const k of ['paper', 'in-person', 'phone', 'whatsapp']) { %><option value="<%= k %>"><%= u.consentMethods[k] %></option><% } %></select></div>
+    <label class="check"><input type="checkbox" name="consent" value="1" required> They agreed to us keeping their details and documents.</label>
+    <button class="btn secondary small mt" type="submit">Record consent</button>
+  </form>
+  <% } %>
+
+  <% if (docs.length) { %>
+  <ul class="doclist">
+    <% for (const d of docs) { %>
+    <li>
+      <span class="docicon <%= d.mime === 'application/pdf' ? 'pdf' : 'img' %>" aria-hidden="true"><%= d.mime === 'application/pdf' ? 'PDF' : d.mime === 'image/png' ? 'PNG' : 'JPG' %></span>
+      <div class="docmeta"><a href="/admin/documents/<%= d.id %>" target="_blank" rel="noopener"><b><%= kinds[d.kind] %></b></a><%= d.label ? ' · ' + d.label : '' %>
+        <div class="small muted"><%= d.original_name %> · <%= u.fileSize(d.size_bytes) %> · <%= d.by_student ? 'from the student' : (d.uploader || 'staff') %> · <%= u.date(d.created_at, false) %></div></div>
+      <div class="row">
+        <a class="btn secondary small" href="/admin/documents/<%= d.id %>?download=1">Download</a>
+        <% if (editable) { %><form method="post" action="/admin/documents/<%= d.id %>/delete" data-confirm="Remove this document? The file is deleted for good."><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn danger small" type="submit">Remove</button></form><% } %>
+      </div>
+    </li>
+    <% } %>
+  </ul>
+  <% } else { %><p class="small muted mt">No documents yet.</p><% } %>
+
+  <% if (editable && uploadAction && !consent.at) { %><p class="small muted">Uploading unlocks once consent is recorded.</p><% } %>
+  <% if (editable && uploadAction && consent.at) { %>
+  <details class="more mt"><summary>Upload a document</summary><div>
+    <form method="post" action="<%= uploadAction %>" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="field"><label for="d-kind">What it is</label><select id="d-kind" name="kind"><% for (const [k, l] of Object.entries(kinds)) { %><option value="<%= k %>"><%= l %></option><% } %></select></div>
+      <div class="field"><label for="d-label">Note (optional)</label><input id="d-label" name="label" type="text" maxlength="120" placeholder="e.g. KCSE 2019 result slip"></div>
+      <div class="field"><label for="d-file">File</label><input id="d-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" required><div class="hint">PDF, JPG or PNG, up to 5 MB. Files are kept on the server, not on the website.</div></div>
+      <button class="btn" type="submit">Upload</button>
+    </form>
+  </div></details>
+  <% } %>
+</section>

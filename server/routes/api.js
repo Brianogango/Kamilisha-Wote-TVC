@@ -7,7 +7,7 @@ const settings = require('../settings');
 const mail = require('../mail');
 const auth = require('../auth');
 const config = require('../config');
-const { clean, toInt, makeRef, fillTemplate, templateVars, paymentPurposes } = require('../util');
+const { clean, toInt, makeRef, fillTemplate, templateVars, paymentPurposes, CONSENT_VERSION } = require('../util');
 
 const router = express.Router();
 router.use(express.json({ limit: '20kb' }));
@@ -81,6 +81,8 @@ router.post('/forms/:kind', async (req, res) => {
     if (s.applications_open !== '1') return res.status(403).json({ ok: false, error: s.closed_message });
     const course = clean(b.course, 150);
     if (!course) return res.status(400).json({ ok: false, error: 'Please choose a course.' });
+    // Kenya Data Protection Act: we only keep an application when the person has agreed to it
+    if (![true, 'true', '1', 'yes', 'on'].includes(b.consent)) return res.status(400).json({ ok: false, error: 'Please tick the box to agree to how we use your details and documents.' });
     let ref = makeRef();
     while ((await db.one('SELECT 1 FROM applications WHERE ref = ?', ref))) ref = makeRef();
     const row = {
@@ -88,9 +90,10 @@ router.post('/forms/:kind', async (req, res) => {
       id_number: clean(b.idNumber || b.id_number, 40), education: clean(b.education, 80), needs: clean(b.needs, 2000),
       payment_plan: clean(b.paymentPlan || b.payment_plan, 60), ip,
     };
-    const id = await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    row.ref, row.course, row.intake, row.class_time, name, phone, email, row.id_number, row.education, row.needs, row.payment_plan, ip);
+    const id = await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip,
+      consent_at, consent_version, consent_method, consent_ip)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, 'website', ?)`,
+    row.ref, row.course, row.intake, row.class_time, name, phone, email, row.id_number, row.education, row.needs, row.payment_plan, ip, CONSENT_VERSION, ip);
     mail.notifyStaff('applications', `New application: ${course} - ${name}`,
       `A new application arrived on the website.\n\nNumber: ${ref}\nCourse: ${course}\nIntake: ${row.intake}\nClasses: ${row.class_time}\nName: ${name}\nPhone: ${phone}\nEmail: ${email}\nEducation: ${row.education}\nPayment plan: ${row.payment_plan}\n${row.needs ? 'Accessibility needs: ' + row.needs + '\n' : ''}\nOpen it in the admin: ${config.publicUrl}/admin/applications/${id}`);
     // confirmation to the applicant, using the "Application received" template

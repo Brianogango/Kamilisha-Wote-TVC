@@ -10,6 +10,8 @@ const QRCode = require('qrcode');
 const router = express.Router();
 router.use(express.urlencoded({ extended: false, limit: '200kb' }));
 router.use(auth.staffSessions.middleware);
+// file uploads are read before the form check below, so the check can see the form's token; only for signed-in staff
+router.use(require('../../documents').parseUpload(req => !!req.session.userId));
 
 // Shared helpers and values for every admin page
 router.use(async (req, res, next) => {
@@ -249,6 +251,7 @@ router.post('/account/two-step', async (req, res) => {
 
 router.use('/applications', need('applications'), require('./applications')(need));
 router.use('/students', need('students'), require('./students')(need));
+router.use('/documents', require('./documents'));
 router.use('/messages', need('messages'), require('./messages')(need));
 router.use('/payments', need('payments'), require('./payments')(need));
 router.use('/fees', need('fees'), require('./fees'));

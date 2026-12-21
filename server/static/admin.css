@@ -343,3 +343,39 @@ details.more>div{padding:0 16px 16px}
   table.cards td.right{text-align:left}
   .feegrid{grid-template-columns:1fr 1fr}
 }
+
+/* Consent, documents and admission numbers */
+.consentrec{border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
+.consentrec.yes{background:var(--green-soft);border-color:#BFDCC8}
+.consentrec.no{background:var(--amber-soft);border-color:#F2D58A}
+.consentrec b{display:flex;align-items:center;gap:6px}
+.consentrec svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.consentrec.yes b{color:var(--green)}
+.consentbox{border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px 16px;margin:0 0 16px;background:#FFFCF6}
+.consentbox legend{font-weight:700;padding:0 6px}
+.doclist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.doclist li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px;background:#fff;flex-wrap:wrap}
+.doclist .docmeta{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.doclist .row{gap:6px}
+.docicon{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 11px/1 var(--font);letter-spacing:.03em}
+.docicon.pdf{background:var(--red-soft);color:var(--red)}
+.docicon.img{background:var(--blue-soft);color:var(--blue)}
+.admno{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}
+.admno span{font:800 22px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;color:var(--brown-d);background:var(--gold-soft);border:1px dashed #E6C15A;border-radius:10px;padding:6px 12px}
+.admno.big{flex-direction:column;align-items:flex-start;gap:2px;margin:16px 0}
+.admno.big b{font:800 28px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--brown-d)}
+.hero-adm{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--brown-d);color:#fff;border-radius:var(--radius-lg);padding:18px 20px;margin-bottom:16px}
+.hero-adm .lbl{font-size:13px;color:#E9D7BC}
+.hero-adm .no{font:800 28px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;color:var(--gold)}
+.hero-adm .btn.secondary{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.letter{max-width:760px;margin:0 auto;padding:36px 40px}
+.letter h1{font-size:24px;margin:8px 0 18px}
+.letterhead{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:14px;margin-bottom:10px}
+.letterhead img{width:64px;height:64px;object-fit:contain}
+.letterhead div{display:flex;flex-direction:column;font-size:13px;color:var(--muted)}
+.letterhead b{font-size:17px;color:var(--ink)}
+.signline{margin-top:36px;border-top:1px solid var(--ink);padding-top:6px;width:240px;font-size:14px}
+@media (max-width:600px){.letter{padding:22px 18px}.hero-adm .no{font-size:22px}}
+.flash-info{background:var(--blue-soft);color:var(--blue);border-color:#C3D5EE}
+.admno.big span{font:400 13px/1.4 var(--font);letter-spacing:0;color:var(--muted);background:none;border:0;padding:0}
+.letter .dl{margin-bottom:18px}

@@ -57,10 +57,31 @@
     </section>
     <% } %>
 
+    <%- include('partials/documents', { docs, kinds, editable: can('students.edit'), uploadAction: '/admin/students/' + st.id + '/documents', consentAction: '/admin/students/' + st.id + '/consent',
+      consent: { at: st.consent_at, version: st.consent_version, method: app && app.consent_method, by: app && app.consent_by_name } }) %>
+
     <%- include('partials/history', { base: '/admin/students/' + st.id, editable: can('students.edit') }) %>
   </div>
 
   <div class="stack">
+    <section class="card" id="admission" aria-labelledby="h-adm">
+      <div class="shead"><span class="sicon gold"><%- u.icon('badge') %></span><h2 id="h-adm">Admission number</h2></div>
+      <div class="admno"><span id="adm-no"><%= st.admission_no %></span><button class="btn secondary small" type="button" data-copy="adm-no">Copy</button></div>
+      <p class="small"><%- st.admission_sent_at ? '<span class="badge b-yes">Shared</span> Last sent ' + u.date(st.admission_sent_at) : '<span class="badge b-pending">Not shared yet</span> The student does not have their number yet.' %></p>
+      <% if (can('students.edit')) { %>
+      <form method="post" action="/admin/students/<%= st.id %>/admission">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="row">
+          <button class="btn" type="submit" name="channel" value="email"<%= st.email && mailReady ? '' : ' disabled' %>>Email it</button>
+          <button class="btn green" type="submit" name="channel" value="whatsapp" formtarget="_blank"<%= st.phone ? '' : ' disabled' %>>WhatsApp</button>
+          <% if (admission.smsLink) { %><a class="btn secondary" href="<%= admission.smsLink %>">SMS</a><% } %>
+        </div>
+      </form>
+      <% } %>
+      <p class="small mt"><a href="/admin/students/<%= st.id %>/letter" target="_blank" rel="noopener">Print the admission letter</a></p>
+      <details class="more"><summary>See the message</summary><div><div class="preview-mail"><div class="hdr">Subject: <b><%= admission.subject %></b></div><div class="bdy"><%= admission.body %></div></div></div></details>
+    </section>
+
     <section class="card" id="account" aria-labelledby="h-acc">
       <div class="shead"><span class="sicon"><%- u.icon('key') %></span><h2 id="h-acc">Portal account</h2></div>
       <p><%- st.password_hash ? '<span class="badge b-yes">Active</span> Last signed in: ' + (st.last_login_at ? u.date(st.last_login_at) : 'not yet') : st.invited_at ? '<span class="badge b-pending">Invited</span> ' + u.date(st.invited_at) + (inviteValid ? '' : ' (link expired)') : '<span class="badge">Not invited yet</span>' %></p>

@@ -1,0 +1,42 @@
+<%- include('top') %>
+<div class="pagehead"><div><h1>My documents</h1><p>Your ID, certificates and photo, kept safely by the office.</p></div></div>
+<div class="split">
+  <section class="card" aria-labelledby="h-list">
+    <h2 id="h-list">On file</h2>
+    <% if (!docs.length) { %><p class="muted">No documents yet.</p><% } else { %>
+    <ul class="doclist">
+      <% for (const d of docs) { %>
+      <li>
+        <span class="docicon <%= d.mime === 'application/pdf' ? 'pdf' : 'img' %>" aria-hidden="true"><%= d.mime === 'application/pdf' ? 'PDF' : d.mime === 'image/png' ? 'PNG' : 'JPG' %></span>
+        <div class="docmeta"><a href="/portal/documents/<%= d.id %>" target="_blank" rel="noopener"><b><%= kinds[d.kind] %></b></a><%= d.label ? ' · ' + d.label : '' %>
+          <div class="small muted"><%= d.original_name %> · <%= u.fileSize(d.size_bytes) %> · <%= d.by_student ? 'you uploaded it' : 'added by the office' %> · <%= u.date(d.created_at, false) %></div></div>
+        <% if (d.by_student) { %><form method="post" action="/portal/documents/<%= d.id %>/delete" data-confirm="Remove this document?"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn danger small" type="submit">Remove</button></form><% } %>
+      </li>
+      <% } %>
+    </ul>
+    <% } %>
+  </section>
+
+  <div class="stack">
+    <% if (!st.consent_at) { %>
+    <form class="card" method="post" action="/portal/consent" aria-labelledby="h-consent">
+      <div class="shead"><span class="sicon green"><%- u.icon('shield') %></span><h2 id="h-consent">Before you upload</h2></div>
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <p class="small">We keep your documents only to confirm your admission, run your classes and issue your certificate. Only office staff can open them. You can ask us to see, correct or delete them at any time. Read the <a href="/privacy.html" target="_blank" rel="noopener">privacy notice</a>.</p>
+      <label class="check"><input type="checkbox" name="consent" value="1" required> I agree to <%= s.short_name %> keeping and using my details and documents as the privacy notice says.</label>
+      <button class="btn mt" type="submit">Agree and continue</button>
+    </form>
+    <% } else { %>
+    <form class="card" method="post" action="/portal/documents" enctype="multipart/form-data" aria-labelledby="h-up">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="shead"><span class="sicon"><%- u.icon('file') %></span><h2 id="h-up">Upload a document</h2></div>
+      <div class="field"><label for="kind">What is it?</label><select id="kind" name="kind"><% for (const k of ['id', 'certificate', 'photo', 'other']) { %><option value="<%= k %>"><%= kinds[k] %></option><% } %></select></div>
+      <div class="field"><label for="label">Note (optional)</label><input id="label" name="label" type="text" maxlength="120"></div>
+      <div class="field"><label for="file">File</label><input id="file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" required><div class="hint">A PDF, or a clear photo (JPG or PNG), up to 5 MB.</div></div>
+      <button class="btn" type="submit">Upload</button>
+      <p class="small muted mt">You agreed to the privacy notice on <%= u.date(st.consent_at, false) %>.</p>
+    </form>
+    <% } %>
+  </div>
+</div>
+<%- include('bottom') %>

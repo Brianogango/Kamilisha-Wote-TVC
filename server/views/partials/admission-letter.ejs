@@ -1,0 +1,22 @@
+<%# The admission letter. Used by the admin and the student portal. Needs st, course, intake, s, u. %>
+<article class="card letter">
+  <header class="letterhead">
+    <img src="/admin/logo.png" alt="">
+    <div><b><%= s.school_name %></b><span><%= s.address %></span><span><%= s.phone %> · <%= s.email %></span></div>
+  </header>
+  <p class="right small"><%= u.date(new Date().toISOString(), false) %></p>
+  <h1>Letter of admission</h1>
+  <p>Dear <%= st.name %>,</p>
+  <p>We are pleased to confirm your admission to <b><%= s.school_name %></b>. Your registration is complete.</p>
+  <div class="admno big"><span class="small muted">Admission number</span><b><%= st.admission_no %></b></div>
+  <dl class="dl">
+    <dt>Course</dt><dd><%= st.course %></dd>
+    <dt>Intake</dt><dd><%= st.intake || 'To be confirmed' %><%= intake && intake.starts_on ? ', starting ' + u.date(intake.starts_on, false) : '' %></dd>
+    <dt>Classes</dt><dd><%= st.class_time || 'To be confirmed' %></dd>
+    <% if (course && course.duration) { %><dt>Duration</dt><dd><%= course.duration %></dd><% } %>
+  </dl>
+  <p>Please keep your admission number safe. Use it when you pay fees, when you sign in to the student portal, and whenever you contact the office.</p>
+  <p>Welcome to the Kamilisha Wote family. We look forward to learning with you.</p>
+  <p class="mt">Yours faithfully,</p>
+  <div class="signline">Admissions office<br><%= s.short_name %></div>
+</article>

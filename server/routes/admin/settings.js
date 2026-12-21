@@ -62,6 +62,7 @@ router.post('/', async (req, res) => {
     notify_messages: flag(b.notify_messages),
     notify_payments: flag(b.notify_payments),
     auto_reply: flag(b.auto_reply),
+    auto_admission_message: flag(b.auto_admission_message),
     mail_from_name: clean(b.mail_from_name, 80) || 'Kamilisha Wote',
     mail_reply_to: clean(b.mail_reply_to, 190),
     require_2fa: flag(b.require_2fa),
