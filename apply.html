@@ -65,7 +65,7 @@ a{color:#6B3A1E}a:hover{color:#24170E}
     <div style="position:relative;max-width:1200px;margin:0 auto;padding-left:32px;padding-right:32px;box-sizing:border-box;padding-top:164px;padding-bottom:72px">
       <div style="display:flex;align-items:center;gap:8px;font:500 14px Inter,sans-serif;color:#C9B08C;margin-bottom:20px"><a href="index.html" style="color:#C9B08C;text-decoration:none">Home</a><span>/</span><span style="color:#F4B400">Apply</span></div>
       <h1 style="margin:0 0 14px;font:800 46px/1.1 Poppins,sans-serif;color:#FFFFFF;letter-spacing:-.5px;max-width:760px">Apply to Kamilisha Wote</h1>
-      <p style="margin:0;font:400 18px/1.6 Inter,sans-serif;color:#E9D7BC;max-width:620px">It takes about 5 minutes. Any level of education is welcome, and you only pay the registration fee to secure your place.</p>
+      <p style="margin:0;font:400 18px/1.6 Inter,sans-serif;color:#E9D7BC;max-width:620px">It takes about 5 minutes. Any level of education is welcome. Have the M-Pesa code for your registration fee ready.</p>
 
     </div>
   </section>
@@ -94,10 +94,16 @@ a{color:#6B3A1E}a:hover{color:#24170E}
         <p id="kw-err" hidden style="margin:0;color:#B3261E;font:600 14px Inter,sans-serif">Please add your name and phone number so we can reach you.</p>
       </fieldset>
       <fieldset class="kw-step" data-step="3" hidden>
-        <legend>How will you pay?</legend>
-        <p style="margin:0;font:400 16px/1.6 Inter,sans-serif;color:#4A3524">Fees can be paid in instalments. You only pay the registration fee to secure your place.</p>
+        <legend>Fees</legend>
+        <div style="background:#FFF8EC;border-radius:14px;padding:16px 18px;font:400 15px/1.6 Inter,sans-serif;border:1px dashed #D9C6A8;display:flex;flex-direction:column;gap:8px">
+          <div style="font:700 16px Poppins,sans-serif;color:#24170E">Registration fee: <span id="kw-regamt">KES 1,000</span></div>
+          <div>Pay it by M-Pesa before you send this form. It is separate from the course fee and is not refundable.</div>
+          <div><b>Pay to:</b> <span id="kw-payto">call or WhatsApp 0708 219 112 for the payment details</span></div>
+        </div>
+        <div><label for="regcode" style="display:block;font:600 14px Inter,sans-serif;margin:0 0 8px">M-Pesa code for the registration fee</label><input id="regcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="For example SLK4ABC123" aria-describedby="regcode-hint" style="box-sizing:border-box;width:100%;min-height:52px;border:1.5px solid #D9C6A8;border-radius:12px;padding:12px 14px;font:400 16px Inter,sans-serif;color:#24170E;background:#fff"><div id="regcode-hint" style="font:400 14px Inter,sans-serif;color:#6B5640;margin-top:6px">It is at the start of the M-Pesa confirmation SMS.</div></div>
+        <p id="kw-regerr" hidden role="alert" style="margin:0;color:#B3261E;font:600 14px Inter,sans-serif"></p>
+        <div style="font:700 16px Poppins,sans-serif;color:#24170E">How will you pay the course fee?</div>
         <div class="kw-opts"><label class="kw-opt"><input type="radio" name="pay" value="Monthly instalments" checked><span><b>Monthly instalments</b><small>Spread across your course</small></span></label><label class="kw-opt"><input type="radio" name="pay" value="Pay in full"><span><b>Pay in full</b><small>One payment at the start</small></span></label></div>
-        <div style="background:#FFF8EC;border-radius:14px;padding:16px 18px;font:400 15px/1.55 Inter,sans-serif;border:1px dashed #D9C6A8">Registration fee: a one-off amount, paid by M-Pesa after our team calls to confirm.</div>
       </fieldset>
       <fieldset class="kw-step" data-step="4" hidden>
         <legend>Check and send</legend>
@@ -125,7 +131,7 @@ a{color:#6B3A1E}a:hover{color:#24170E}
     <aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:16px">
       <div style="background:#2A170B;border-radius:24px;padding:28px;color:#E9D7BC">
         <div style="font:700 19px Poppins,sans-serif;color:#FFFFFF;margin-bottom:14px">What happens next</div>
-        <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font:400 15px/1.55 Inter,sans-serif"><li>Your application reaches our admissions team by email, and you can also send it on WhatsApp.</li><li>You pay the registration fee by M-Pesa.</li><li>You get your class times and start date.</li></ol>
+        <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font:400 15px/1.55 Inter,sans-serif"><li>You pay the registration fee by M-Pesa and send your application with the M-Pesa code.</li><li>Our admissions team checks the payment and calls you.</li><li>You get your admission number, class times and start date.</li></ol>
       </div>
       <div style="background:#FFFFFF;border:1px solid #F0E4D2;border-radius:24px;padding:28px">
         <div style="font:700 17px Poppins,sans-serif;color:#24170E">Prefer to talk?</div>
@@ -153,6 +159,15 @@ a{color:#6B3A1E}a:hover{color:#24170E}
   var val = function (id) { return document.getElementById(id).value.trim(); };
   var picked = function (n) { var r = document.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // the registration fee for the chosen course, and whether the school has published where to pay it
+  function regInfo() {
+    var site = window.KW_SITE, slug = document.getElementById('course').value, out = { amount: null, needed: false };
+    if (!site) return out;
+    var p = site.payment || {}, c = (site.courses || []).filter(function (x) { return x.slug === slug; })[0];
+    out.amount = c && c.fees ? c.fees.registration : null;
+    out.needed = !!((p.paybill || p.till) && out.amount);
+    return out;
+  }
   function show() {
     steps.forEach(function (s) { s.hidden = +s.dataset.step !== step; });
     document.getElementById('kw-progress').hidden = step > 4;
@@ -162,9 +177,21 @@ a{color:#6B3A1E}a:hover{color:#24170E}
     document.getElementById('kw-bar').style.width = (step * 25) + '%';
     back.hidden = step === 1;
     next.textContent = step === 4 ? 'Finish' : 'Continue';
+    if (step === 3) {
+      var info = regInfo();
+      document.getElementById('kw-regamt').textContent = info.amount ? 'KES ' + Number(info.amount).toLocaleString('en-KE') : 'KES 1,000';
+      // applicants have no admission number yet, so the registration fee goes in under their name
+      var pay = window.KW_SITE && window.KW_SITE.payment, how = [];
+      if (pay) {
+        var acc = !pay.account || /admission/i.test(pay.account) ? 'your full name' : pay.account;
+        if (pay.paybill) how.push('M-Pesa Paybill ' + pay.paybill + ', account: ' + acc);
+        if (pay.till) how.push('M-Pesa Till ' + pay.till);
+        if (how.length) document.getElementById('kw-payto').textContent = how.join('; or ');
+      }
+    }
     if (step === 4) {
       var c = document.getElementById('course');
-      var rows = [['Course', c.options[c.selectedIndex].text], ['Classes', picked('time')], ['Name', val('name')], ['Phone', val('phone')], ['Payment', picked('pay')]];
+      var rows = [['Course', c.options[c.selectedIndex].text], ['Classes', picked('time')], ['Name', val('name')], ['Phone', val('phone')], ['Registration fee', val('regcode') ? 'M-Pesa ' + val('regcode').toUpperCase() : 'Not paid yet'], ['Course fee', picked('pay')]];
       document.getElementById('kw-review').innerHTML = rows.map(function (r) { return '<div class="kw-row"><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
     }
     var top = document.getElementById('kw-apply').getBoundingClientRect().top + window.scrollY - 120;
@@ -173,18 +200,26 @@ a{color:#6B3A1E}a:hover{color:#24170E}
   next.addEventListener('click', function () {
     if (step === 2 && (!val('name') || !val('phone'))) { document.getElementById('kw-err').hidden = false; return; }
     document.getElementById('kw-err').hidden = true;
+    if (step === 3) {
+      var code = val('regcode').toUpperCase().replace(/\s+/g, ''), rerr = document.getElementById('kw-regerr');
+      document.getElementById('regcode').value = code;
+      var msgErr = code && !/^[A-Z0-9]{8,12}$/.test(code) ? 'Please check the M-Pesa code. It is 10 letters and numbers, like SLK4ABC123.'
+        : !code && regInfo().needed ? 'Please pay the registration fee and enter the M-Pesa code from the confirmation SMS.' : '';
+      rerr.textContent = msgErr; rerr.hidden = !msgErr;
+      if (msgErr) { document.getElementById('regcode').focus(); return; }
+    }
     if (step === 4) {
       var cons = document.getElementById('consent'), agr = document.getElementById('agree');
       if (!cons.checked || !agr.checked) { document.getElementById('kw-consent-err').hidden = false; document.getElementById('kw-consent').style.borderColor = '#B3261E'; (cons.checked ? agr : cons).focus(); return; }
       document.getElementById('kw-consent-err').hidden = true;
       var c = document.getElementById('course');
-      var msg = 'New application to Kamilisha Wote\nCourse: ' + c.options[c.selectedIndex].text + '\nIntake: ' + val('intake') + '\nClasses: ' + picked('time') + '\nName: ' + val('name') + '\nPhone: ' + val('phone') + (val('email') ? '\nEmail: ' + val('email') : '') + (val('idno') ? '\nID: ' + val('idno') : '') + '\nEducation: ' + val('edu') + (val('needs') ? '\nAccessibility needs: ' + val('needs') : '') + '\nPayment: ' + picked('pay');
+      var msg = 'New application to Kamilisha Wote\nCourse: ' + c.options[c.selectedIndex].text + '\nIntake: ' + val('intake') + '\nClasses: ' + picked('time') + '\nName: ' + val('name') + '\nPhone: ' + val('phone') + (val('email') ? '\nEmail: ' + val('email') : '') + (val('idno') ? '\nID: ' + val('idno') : '') + '\nEducation: ' + val('edu') + (val('needs') ? '\nAccessibility needs: ' + val('needs') : '') + '\nRegistration fee M-Pesa code: ' + (val('regcode') || 'not paid yet') + '\nCourse fee: ' + picked('pay');
       document.getElementById('kw-send').href = 'https://wa.me/254708219112?text=' + encodeURIComponent(msg);
       var mail = document.getElementById('kw-mail');
       var hp = document.getElementById('kw-hp');
       window.kwSend('application',
-        { course: c.options[c.selectedIndex].text, intake: val('intake'), classTime: picked('time'), name: val('name'), phone: val('phone'), email: val('email'), idNumber: val('idno'), education: val('edu'), needs: val('needs'), paymentPlan: picked('pay'), consent: true, contactConsent: true, website: hp ? hp.value : '' },
-        'New application: ' + c.options[c.selectedIndex].text + ' - ' + val('name'), { Course: c.options[c.selectedIndex].text, Intake: val('intake'), Classes: picked('time'), Name: val('name'), Phone: val('phone'), Email: val('email'), 'ID number': val('idno'), Education: val('edu'), 'Accessibility needs': val('needs'), Payment: picked('pay'), Consent: 'Agreed to the privacy notice (version 2026-12) and to be contacted' })
+        { course: c.options[c.selectedIndex].text, intake: val('intake'), classTime: picked('time'), name: val('name'), phone: val('phone'), email: val('email'), idNumber: val('idno'), education: val('edu'), needs: val('needs'), paymentPlan: picked('pay'), registrationCode: val('regcode'), consent: true, contactConsent: true, website: hp ? hp.value : '' },
+        'New application: ' + c.options[c.selectedIndex].text + ' - ' + val('name'), { Course: c.options[c.selectedIndex].text, Intake: val('intake'), Classes: picked('time'), Name: val('name'), Phone: val('phone'), Email: val('email'), 'ID number': val('idno'), Education: val('edu'), 'Accessibility needs': val('needs'), 'Registration fee M-Pesa code': val('regcode') || 'Not paid yet', Payment: picked('pay'), Consent: 'Agreed to the privacy notice (version 2026-12) and to be contacted' })
         .then(function (j) { mail.textContent = 'Your application has reached our admissions team' + (j && j.ref ? ' (number ' + j.ref + ')' : '') + '. We will call or WhatsApp you.'; mail.style.color = '#1F6B3A'; })
         .catch(function (e) { mail.textContent = (e && e.userMessage ? e.userMessage + ' ' : 'We could not send it just now. ') + 'Please send it on WhatsApp below, or call us.'; mail.style.color = '#B3261E'; });
     }

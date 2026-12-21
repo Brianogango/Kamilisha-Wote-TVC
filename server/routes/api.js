@@ -7,7 +7,7 @@ const settings = require('../settings');
 const mail = require('../mail');
 const auth = require('../auth');
 const config = require('../config');
-const { clean, toInt, makeRef, fillTemplate, templateVars, paymentPurposes, CONSENT_VERSION } = require('../util');
+const { clean, toInt, makeRef, fillTemplate, templateVars, paymentPurposes, CONSENT_VERSION, REGISTRATION } = require('../util');
 
 const router = express.Router();
 router.use(express.json({ limit: '20kb' }));
@@ -83,6 +83,17 @@ router.post('/forms/:kind', async (req, res) => {
     if (!course) return res.status(400).json({ ok: false, error: 'Please choose a course.' });
     // Kenya Data Protection Act: we only keep an application when the person has agreed to it
     if (![true, 'true', '1', 'yes', 'on'].includes(b.consent)) return res.status(400).json({ ok: false, error: 'Please tick the box to agree to how we use your details and documents.' });
+    // The registration fee is paid by M-Pesa before the form is sent, so the code comes with the application.
+    // It is only asked for once the school has published where to pay and the course has a registration fee.
+    const course1 = await db.one('SELECT * FROM courses WHERE name = ?', course);
+    const regFee = course1 && course1.registration_fee ? course1.registration_fee : null;
+    const canPay = !!(s.paybill || s.till);
+    const regCode = clean(b.registrationCode || b.registration_code, 30).toUpperCase().replace(/\s+/g, '');
+    if (regCode && !/^[A-Z0-9]{8,12}$/.test(regCode)) return res.status(400).json({ ok: false, error: 'Please check the M-Pesa code for the registration fee. It is 10 letters and numbers, like SLK4ABC123.' });
+    if (!regCode && regFee && canPay) return res.status(400).json({ ok: false, error: 'Please pay the registration fee and enter the M-Pesa code from the confirmation SMS.' });
+    if (regCode && await db.one("SELECT 1 FROM payments WHERE upper(reference) = ? AND status <> 'rejected'", regCode)) {
+      return res.status(400).json({ ok: false, error: 'That M-Pesa code has already been used. Please check it, or call us if you think this is wrong.' });
+    }
     let ref = makeRef();
     while ((await db.one('SELECT 1 FROM applications WHERE ref = ?', ref))) ref = makeRef();
     const row = {
@@ -90,17 +101,30 @@ router.post('/forms/:kind', async (req, res) => {
       id_number: clean(b.idNumber || b.id_number, 40), education: clean(b.education, 80), needs: clean(b.needs, 2000),
       payment_plan: clean(b.paymentPlan || b.payment_plan, 60), ip,
     };
-    const id = await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip,
-      consent_at, consent_version, consent_method, consent_ip)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, 'website', ?)`,
-    row.ref, row.course, row.intake, row.class_time, name, phone, email, row.id_number, row.education, row.needs, row.payment_plan, ip, CONSENT_VERSION, ip);
+    let id;
+    try {
+      id = await db.tx(async q => {
+        const appId = await q.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip,
+          consent_at, consent_version, consent_method, consent_ip)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, 'website', ?)`,
+        row.ref, row.course, row.intake, row.class_time, name, phone, email, row.id_number, row.education, row.needs, row.payment_plan, ip, CONSENT_VERSION, ip);
+        // the registration fee waits for staff to check it against the M-Pesa statement
+        if (regCode) {
+          await q.run(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, application_id, source, ip)
+            VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', ?, 'website', ?)`, name, phone, course, REGISTRATION, regFee || 1000, regCode, appId, ip);
+        }
+        return appId;
+      });
+    } catch (e) {
+      if (db.isDuplicate(e)) return res.status(400).json({ ok: false, error: 'That M-Pesa code has already been used. Please check it, or call us if you think this is wrong.' });
+      throw e;
+    }
     mail.notifyStaff('applications', `New application: ${course} - ${name}`,
-      `A new application arrived on the website.\n\nNumber: ${ref}\nCourse: ${course}\nIntake: ${row.intake}\nClasses: ${row.class_time}\nName: ${name}\nPhone: ${phone}\nEmail: ${email}\nEducation: ${row.education}\nPayment plan: ${row.payment_plan}\n${row.needs ? 'Accessibility needs: ' + row.needs + '\n' : ''}\nOpen it in the admin: ${config.publicUrl}/admin/applications/${id}`);
+      `A new application arrived on the website.\n\nNumber: ${ref}\nCourse: ${course}\nIntake: ${row.intake}\nClasses: ${row.class_time}\nName: ${name}\nPhone: ${phone}\nEmail: ${email}\nEducation: ${row.education}\nPayment plan: ${row.payment_plan}\nRegistration fee M-Pesa code: ${regCode || 'not given'}${regCode ? ' (check it under Payments)' : ''}\n${row.needs ? 'Accessibility needs: ' + row.needs + '\n' : ''}\nOpen it in the admin: ${config.publicUrl}/admin/applications/${id}`);
     // confirmation to the applicant, using the "Application received" template
     if (email && s.auto_reply === '1') {
       const tpl = await db.one("SELECT * FROM templates WHERE name = 'Application received'");
       if (tpl) {
-        const course1 = await db.one('SELECT * FROM courses WHERE name = ?', course);
         const vars = templateVars(s, row, course1);
         mail.send({ to: email, subject: fillTemplate(tpl.subject, vars), text: fillTemplate(tpl.body, vars) }).then(err => {
           if (!err) {

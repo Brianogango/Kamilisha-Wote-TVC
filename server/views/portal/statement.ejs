@@ -9,10 +9,11 @@
     <dt>Student</dt><dd><%= st.name %></dd><dt>Admission no.</dt><dd><%= st.admission_no %></dd><dt>Course</dt><dd><%= st.course %></dd><dt>Intake</dt><dd><%= st.intake || '—' %></dd>
   </dl>
   <div class="mt" style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="right">Amount</th></tr></thead><tbody>
-    <tr><td></td><td><b>Total fee</b></td><td></td><td class="right num"><b><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></b></td></tr>
-    <% for (const p of fees.list.filter(x => x.status === 'verified').reverse()) { %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td><%= p.purpose %> (<%= p.method %>)</td><td><%= p.reference || '' %></td><td class="right num">− <%= u.money(p.amount, s.currency) %></td></tr><% } %>
+    <tr><td></td><td><b>Course fee</b></td><td></td><td class="right num"><b><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></b></td></tr>
+    <% for (const p of fees.list.filter(x => x.status === 'verified' && x.purpose !== 'Registration fee').reverse()) { %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td><%= p.purpose %> (<%= p.method %>)</td><td><%= p.reference || '' %></td><td class="right num">− <%= u.money(p.amount, s.currency) %></td></tr><% } %>
     <tr><td></td><td><b>Balance</b></td><td></td><td class="right num"><b><%= fees.balance == null ? '—' : u.money(fees.balance, s.currency) %></b></td></tr>
   </tbody></table></div>
-  <p class="small muted mt">Payments still being checked are not included. This statement comes from the student portal.</p>
+  <p class="small mt">Registration fee: <%= fees.registration.verified ? u.money(fees.registration.paid, s.currency) + ' received with the application' : 'not on record' %>. It is separate from the course fee and is not refundable.</p>
+  <p class="small muted">Payments still being checked are not included. This statement comes from the student portal.</p>
 </section>
 <%- include('bottom') %>

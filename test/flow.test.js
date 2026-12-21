@@ -222,7 +222,7 @@ test('enrol the applicant and invite them to the portal', async () => {
   const s = await db.one('SELECT * FROM students WHERE application_id = ?', appId);
   studentId = s.id;
   assert.match(s.admission_no, /^KW\/\d{4}\/0001$/);
-  assert.equal(s.total_fee, 28500);
+  assert.equal(s.total_fee, 27500, 'the course fee only, without the registration fee');
   // consent and documents carry over, and the admission number is emailed straight away
   assert.ok(s.consent_at);
   assert.ok(s.admission_sent_at);
@@ -261,7 +261,7 @@ test('the student sets a password and sees their details and balance', async () 
   const home = await stu.req('/portal');
   assert.equal(home.status, 200);
   assert.match(home.text_, /Amina/);
-  assert.match(home.text_, /KES 27,500/); // 28,500 less the 1,000 registration fee
+  assert.match(home.text_, /KES 27,500/); // the course fee: the verified 1,000 registration fee does not reduce it
   // the link works once
   assert.equal((await new Browser().req(path)).status, 410);
   // the student can confirm a payment and send a request
@@ -373,7 +373,7 @@ test('attacks are turned away: SQL injection, scripts, odd form values, forged f
   const api = new Browser();
   // SQL injection through a public form is stored as plain text and the tables stay intact
   const evil = "Robert'); DROP TABLE students; --";
-  const r = await api.req('/api/forms/application', { json: { course: 'Painting and Fine Arts', name: evil, phone: '0799 000 111', consent: true } });
+  const r = await api.req('/api/forms/application', { json: { course: 'Painting and Fine Arts', name: evil, phone: '0799 000 111', registrationCode: 'SQL1NJ3CT0', consent: true } });
   assert.equal(JSON.parse(r.text_).ok, true);
   assert.ok(await db.one('SELECT 1 FROM applications WHERE name = ?', evil));
   assert.ok((await db.val('SELECT COUNT(*) FROM students')) >= 1);
@@ -446,4 +446,48 @@ test('attacks are turned away: SQL injection, scripts, odd form values, forged f
     const doc = await db.one('SELECT id FROM documents LIMIT 1');
     if (doc) assert.equal((await bursar.post(`/admin/documents/${doc.id}/delete`, {}, '/admin/payments')).status, 403);
   }
+});
+
+test('the registration fee comes with the application and stays separate from the course fee', async () => {
+  await db.run('DELETE FROM hits'); // earlier tests used up this connection's hourly form allowance
+  // a Paybill is published (earlier test), so the M-Pesa code for the registration fee is required
+  const form = { course: 'Art of Event Decor', name: 'Wanjiku Reg', phone: '0711 222 333', consent: true };
+  const none = await new Browser().req('/api/forms/application', { json: form });
+  assert.equal(none.status, 400);
+  assert.match(JSON.parse(none.text_).error, /M-Pesa code/);
+  const bad = await new Browser().req('/api/forms/application', { json: { ...form, registrationCode: 'abc' } });
+  assert.equal(bad.status, 400);
+  const ok = await new Browser().req('/api/forms/application', { json: { ...form, registrationCode: 'reg1abc234' } });
+  assert.equal(JSON.parse(ok.text_).ok, true);
+  const app = await db.one("SELECT * FROM applications WHERE name = 'Wanjiku Reg'");
+  const pay = await db.one("SELECT * FROM payments WHERE reference = 'REG1ABC234'");
+  assert.equal(pay.application_id, app.id);
+  assert.equal(pay.purpose, 'Registration fee');
+  assert.equal(pay.amount, 1000);
+  assert.equal(pay.status, 'pending');
+  // the same code cannot be used for a second application
+  const again = await new Browser().req('/api/forms/application', { json: { ...form, name: 'Someone Else', registrationCode: 'REG1ABC234' } });
+  assert.equal(again.status, 400);
+  assert.ok(!(await db.one("SELECT 1 FROM applications WHERE name = 'Someone Else'")));
+  // no enrolment until the fee is verified
+  const page = '/admin/applications/' + app.id;
+  await staff.post('/admin/students/enrol', { application_id: String(app.id) }, page);
+  assert.ok(!(await db.one('SELECT 1 FROM students WHERE application_id = ?', app.id)));
+  // a course fee payment does not count as the registration fee
+  await db.run("INSERT INTO payments (name, amount, purpose, reference, status, verified_at, application_id) VALUES ('Wanjiku Reg', 5000, 'Full course fee', 'CRS1FEE001', 'verified', now(), ?)", app.id);
+  await staff.post('/admin/students/enrol', { application_id: String(app.id) }, page);
+  assert.ok(!(await db.one('SELECT 1 FROM students WHERE application_id = ?', app.id)));
+  await staff.post(`/admin/payments/${pay.id}/status`, { status: 'verified', amount: '1000', application_id: String(app.id), note: '' }, '/admin/payments/' + pay.id);
+  await staff.post('/admin/students/enrol', { application_id: String(app.id) }, page);
+  const st = await db.one('SELECT * FROM students WHERE application_id = ?', app.id);
+  assert.ok(st);
+  assert.equal(st.total_fee, 30000, 'course fee only');
+  // the 1,000 is not counted towards the course fee: 30,000 less the 5,000 course payment
+  const fees = await require('../server/students').feeSummary(st);
+  assert.equal(fees.paid, 5000);
+  assert.equal(fees.balance, 25000);
+  assert.equal(fees.registration.paid, 1000);
+  assert.ok(fees.registration.verified);
+  const view = await staff.req('/admin/students/' + st.id);
+  assert.match(view.text_, /Registration fee \(separate, not refundable\): KES 1,000 verified/);
 });

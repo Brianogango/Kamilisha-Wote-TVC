@@ -10,6 +10,7 @@ const util = require('./util');
 const statuses = require('./util').dict({ active: 'Active', completed: 'Completed', suspended: 'Suspended', left: 'Left' });
 const canSignIn = s => s && (s.status === 'active' || s.status === 'completed');
 const INVITE_DAYS = 7;
+const REGISTRATION = util.REGISTRATION;
 
 /** Next free number like KW/2026/0001. Pass the transaction so the check and the insert see the same data. */
 async function nextAdmissionNo(q = db) {
@@ -29,29 +30,35 @@ function payments(student) {
     student.id, student.application_id || -1);
 }
 
+/** The registration fee is paid with the application. It is not part of the course fee, so it never
+    reduces the balance. Its own payment is reported separately. */
+const isRegistration = p => p.purpose === REGISTRATION;
+
 async function feeSummary(student) {
   const list = await payments(student);
-  const paid = list.filter(p => p.status === 'verified').reduce((n, p) => n + p.amount, 0);
-  const pending = list.filter(p => p.status === 'pending').reduce((n, p) => n + p.amount, 0);
+  const course = list.filter(p => !isRegistration(p));
+  const sum = (rows, status) => rows.filter(p => p.status === status).reduce((n, p) => n + p.amount, 0);
+  const paid = sum(course, 'verified');
+  const pending = sum(course, 'pending');
+  const reg = list.filter(isRegistration);
+  const registration = { paid: sum(reg, 'verified'), pending: sum(reg, 'pending'), verified: reg.some(p => p.status === 'verified') };
   const total = student.total_fee;
-  return { list, paid, pending, total, balance: total == null ? null : total - paid };
+  return { list, paid, pending, total, balance: total == null ? null : total - paid, registration };
 }
 
-/** True when a verified payment covers the registration fee for the student's course. */
-async function registrationPaid({ application_id, student_id, course: courseName }) {
-  const list = await db.all("SELECT purpose, amount FROM payments WHERE status = 'verified' AND (application_id = ? OR student_id = ?)",
-    application_id || -1, student_id || -1);
-  if (list.some(p => p.purpose === 'Registration fee' || p.purpose === 'Full course fee')) return true;
-  const course = await db.one('SELECT registration_fee FROM courses WHERE name = ?', courseName);
-  const sum = list.reduce((n, p) => n + p.amount, 0);
-  return !!(course && course.registration_fee && sum >= course.registration_fee);
+/** True when a verified payment marked "Registration fee" is on file. Course fee payments never count,
+    because the registration fee is a separate, non-refundable payment made with the application. */
+async function registrationPaid({ application_id, student_id }) {
+  return !!(await db.one("SELECT 1 FROM payments WHERE status = 'verified' AND purpose = ? AND (application_id = ? OR student_id = ?) LIMIT 1",
+    REGISTRATION, application_id || -1, student_id || -1));
 }
 
 async function enrolFromApplication(app, userId) {
   const existing = await db.one('SELECT * FROM students WHERE application_id = ?', app.id);
   if (existing) return existing;
-  const course = await db.one('SELECT registration_fee, full_fee FROM courses WHERE name = ?', app.course);
-  const total = course && (course.registration_fee != null || course.full_fee != null) ? (course.registration_fee || 0) + (course.full_fee || 0) : null;
+  // the total is the course fee only: the registration fee was paid with the application and is not part of it
+  const course = await db.one('SELECT full_fee FROM courses WHERE name = ?', app.course);
+  const total = course && course.full_fee != null ? course.full_fee : null;
   const id = await db.tx(async q => {
     // one enrolment at a time, so two staff clicking at once cannot get the same admission number
     await q.query('SELECT pg_advisory_xact_lock(74520262)');
@@ -126,4 +133,4 @@ async function findByInvite(token) {
   return s;
 }
 
-module.exports = { statuses, canSignIn, nextAdmissionNo, admissionMessage, emailAdmission, markAdmissionSent, payments, feeSummary, registrationPaid, enrolFromApplication, makeInvite, findByInvite, portalUrl, INVITE_DAYS };
+module.exports = { statuses, canSignIn, nextAdmissionNo, admissionMessage, emailAdmission, markAdmissionSent, payments, feeSummary, registrationPaid, isRegistration, enrolFromApplication, makeInvite, findByInvite, portalUrl, INVITE_DAYS };

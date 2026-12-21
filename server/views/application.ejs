@@ -67,12 +67,13 @@
         <p class="small"><%- enrolled.admission_sent_at ? '<span class="badge b-yes">Shared with the student</span>' : '<span class="badge b-pending">Not shared yet</span>' %></p>
         <a class="btn secondary" href="/admin/students/<%= enrolled.id %>#admission"><%= enrolled.admission_sent_at ? 'Open student' : 'Share the number' %></a>
       <% } else { %>
-        <p class="small muted">After admission and the registration fee, enrol the applicant. That gives them an admission number<%= s.auto_admission_message === '1' && a.email ? ', which is emailed to them straight away' : '' %>.</p>
+        <p class="small muted">Once the registration fee is verified, enrol the applicant. That gives them an admission number<%= s.auto_admission_message === '1' && a.email ? ', which is emailed to them straight away' : '' %>.</p>
         <p class="small">Registration fee: <%- regPaid ? '<span class="badge b-verified">Verified</span>' : '<span class="badge b-pending">Not verified yet</span>' %></p>
         <% if (can('students.edit')) { %>
         <form method="post" action="/admin/students/enrol" data-confirm="Enrol <%= a.name %> as a student?">
           <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="application_id" value="<%= a.id %>">
-          <button class="btn<%= regPaid ? '' : ' secondary' %>" type="submit">Enrol as student</button>
+          <% if (!regPaid && user.role === 'admin') { %><label class="check"><input type="checkbox" name="override" value="1"> Enrol anyway (fee not verified)</label><% } %>
+          <button class="btn<%= regPaid ? '' : ' secondary' %>" type="submit"<%= regPaid || user.role === 'admin' ? '' : ' disabled' %>>Enrol as student</button>
         </form>
         <% } %>
       <% } %>
@@ -82,7 +83,7 @@
       <h2 id="h-fees">Fees</h2>
       <% if (course) { %>
       <dl class="dl small">
-        <dt>Registration</dt><dd><%= course.registration_fee != null ? u.money(course.registration_fee, s.currency) : 'Not set' %></dd>
+        <dt>Registration</dt><dd><%= course.registration_fee != null ? u.money(course.registration_fee, s.currency) : 'Not set' %> <span class="muted">(paid with the application, not refundable)</span></dd>
         <dt>Course fee</dt><dd><%= course.full_fee != null ? u.money(course.full_fee, s.currency) : 'Not set' %></dd>
         <% if (course.monthly_fee != null) { %><dt>Monthly</dt><dd><%= u.money(course.monthly_fee, s.currency) %></dd><% } %>
       </dl>
