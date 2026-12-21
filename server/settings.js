@@ -20,7 +20,7 @@ const defaults = {
   auto_reply: '1',
   mail_from_name: 'Kamilisha Wote',
   mail_reply_to: 'kamilishawote@gmail.com',
-  paybill: '',
+  paybill: '930591',
   till: '',
   bank_name: '',
   bank_branch: '',

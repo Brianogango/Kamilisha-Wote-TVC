@@ -59,7 +59,7 @@
     <% } else if (prompts[0] && prompts[0].status === 'paid') { %><div class="flash flash-ok" role="status">Received: <%= u.money(prompts[0].amount, s.currency) %>, M-Pesa <%= prompts[0].receipt %>. Thank you.</div>
     <% } else if (prompts[0] && prompts[0].status === 'failed') { %><div class="flash flash-warn" role="status">The last prompt did not go through<%= prompts[0].result_desc ? ': ' + prompts[0].result_desc : '' %>. You can try again.</div><% } %>
     <div class="tabs" role="tablist" data-tabs>
-      <button type="button" role="tab" id="t-stk" aria-controls="p-stk" aria-selected="<%= !msgTab %>">M-Pesa prompt</button>
+      <button type="button" role="tab" id="t-stk" aria-controls="p-stk" aria-selected="<%= !msgTab %>"><%= mpesaReady ? 'M-Pesa prompt' : 'Pay by Paybill' %></button>
       <button type="button" role="tab" id="t-msg" aria-controls="p-msg" aria-selected="<%= msgTab %>">I have paid</button>
     </div>
     <div role="tabpanel" id="p-stk" aria-labelledby="t-stk">
@@ -77,7 +77,7 @@
       <div class="paysteps">
         <p class="small" style="margin:0 0 6px"><b><%= dueAmount ? 'Pay ' + u.money(dueAmount, s.currency) + ' by M-Pesa:' : 'Pay by M-Pesa:' %></b></p>
         <%- include('pay-how') %>
-        <p class="small muted" style="margin:8px 0 0">Then open <b>I have paid</b> and paste the M-Pesa message. Paying straight from this page will be switched on soon.</p>
+        <p class="small muted" style="margin:8px 0 0">Then open <b>I have paid</b> and paste the M-Pesa message, so the office can match your payment.</p>
       </div>
       <% } %>
     </div>

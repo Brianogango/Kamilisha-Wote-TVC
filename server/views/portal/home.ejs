@@ -20,7 +20,7 @@
 </section>
 
 <nav class="pquick" aria-label="Quick actions">
-  <a href="/portal/fees#pay"><span class="qi gold"><%- u.icon('money') %></span><span><b>Pay fees</b><small>Confirm an M-Pesa payment</small></span></a>
+  <a href="/portal/fees#pay"><span class="qi gold"><%- u.icon('money') %></span><span><b>Pay fees</b><small><%= s.paybill ? 'Paybill ' + s.paybill + ', then tell us' : 'Confirm an M-Pesa payment' %></small></span></a>
   <a href="/portal/statement"><span class="qi"><%- u.icon('receipt') %></span><span><b>Fee statement</b><small>Print or save as PDF</small></span></a>
   <a href="/portal/letter"><span class="qi green"><%- u.icon('badge') %></span><span><b>Admission letter</b><small>Print or save as PDF</small></span></a>
   <a href="/portal/documents"><span class="qi blue"><%- u.icon('upload') %></span><span><b>Documents</b><small>Upload your ID or certificates</small></span></a>
