@@ -1,0 +1,27 @@
+{
+  "name": "kamilisha-wote-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kamilisha Wote website and admin: one Node.js app that serves the public pages, takes form submissions and runs the staff admin.",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "create-admin": "node server/scripts/create-admin.js",
+    "backup": "node server/scripts/backup.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0",
+    "nodemailer": "^10.6.10",
+    "qrcode": "^1.5.4"
+  }
+}

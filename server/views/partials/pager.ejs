@@ -1,0 +1,7 @@
+<% if (pg.pages > 1) { %>
+<nav class="pager" aria-label="Pages">
+  <% if (pg.page > 1) { %><a href="<%= u.qs(query, { page: pg.page - 1 }) %>">← Newer</a><% } %>
+  <span class="muted">Page <%= pg.page %> of <%= pg.pages %> · <%= pg.total %> in all</span>
+  <% if (pg.page < pg.pages) { %><a href="<%= u.qs(query, { page: pg.page + 1 }) %>">Older →</a><% } %>
+</nav>
+<% } %>

@@ -1,6 +1,23 @@
-# Kamilisha Wote website
+# Kamilisha Wote website, admin and student portal
 
-A ready-to-host static website: plain HTML, CSS and a little JavaScript. No build step, no database.
+The public website is plain HTML, CSS and a little JavaScript. A Node.js server (`server/`) serves it and adds:
+
+- **Staff admin** at `/admin`: applications (view, status, notes, reply by email, WhatsApp or phone), students, messages,
+  payments to verify, courses and fees, intakes, reply templates, settings, staff accounts with roles, two-step sign-in and a security log.
+- **Student portal** at `/portal`: after the registration fee is verified, staff send an invite link; the student sets a password
+  and sees their details, fee balance, payments and fee statement, confirms M-Pesa payments and sends requests to the office.
+- **Website API** at `/api`: the forms save straight into the admin, and fees, intakes, payment details and notices on the pages come from the admin.
+
+To put it on a server, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer:
+
+```bash
+npm install
+npm run create-admin     # make your staff account
+npm run dev              # then open http://localhost:3000 and http://localhost:3000/admin
+npm test                 # end-to-end tests
+```
+
+The pages still work as a plain static site (for example on GitHub Pages): forms then fall back to email through FormSubmit.
 
 ## Pages
 - index.html: Home
@@ -16,7 +33,7 @@ A ready-to-host static website: plain HTML, CSS and a little JavaScript. No buil
 - news.html, gallery.html
 
 ## How forms work
-Applications and contact messages go two ways:
+On the Node.js server, every form is saved in the admin and staff get an email alert. On a static host without the server, forms go two ways:
 1. **Email.** Each submission is emailed to kamilishawote@gmail.com through FormSubmit (formsubmit.co), a free form-to-email service. No account is needed.
    - The very first time the live site sends a form, FormSubmit emails an activation link to kamilishawote@gmail.com. Click it once. Until then, no applications are delivered by email.
    - To use a different inbox, change the address at the bottom of assets/site.js (KW_EMAIL_ENDPOINT).
@@ -28,12 +45,10 @@ If the email can't be sent (for example, no internet), the page says so and poin
 Email only works once the site is hosted on the internet. It does not work in the Claude preview.
 
 ## Hosting
-Upload the whole folder (keep the assets folder next to the pages) to any web host: cPanel hosting, Netlify, GitHub Pages or Cloudflare Pages all work.
+Use a VPS with the Node.js server for the admin and portal (see DEPLOY.md). Without the server, the pages alone can still go on any static host (GitHub Pages, Netlify, Cloudflare Pages), but there is then no admin.
 
 ## Details you can add later
-The pages use plain wording where real details are not known yet, for example "Pay in instalments", "Intake is ongoing, ask us for the next start date" and "We send you the Paybill number when we call". When you have the real details, add them here:
-- Course fees, registration fee and instalment amounts (admissions.html, print-fees.html)
-- M-Pesa Paybill number (pay-fees.html, print-fees.html, print-application.html)
+Course fees, the registration fee, the Paybill or bank account, intakes and notices are set in the admin (Courses and fees, Intakes, Settings) and appear on the pages automatically. Other details are still in the pages:
 - Start dates, open day and graduation dates (intakes.html, news.html)
 - Materials lists and rules (print-joining.html, print-rules.html)
 - Trainer names and photos (about.html)

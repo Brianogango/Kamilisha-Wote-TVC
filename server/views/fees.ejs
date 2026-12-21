@@ -1,0 +1,72 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Courses and fees</h1><p>What you set here shows on the website's fees table, the application form and the student portal within a minute.</p></div></div>
+
+<section class="card" id="payment" aria-labelledby="h-pay">
+  <h2 id="h-pay">Where learners pay</h2>
+  <form method="post" action="/admin/fees/payment">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="grid g3">
+      <div class="field"><label for="paybill">M-Pesa Paybill number</label><input id="paybill" name="paybill" type="text" inputmode="numeric" value="<%= s.paybill %>" placeholder="e.g. 123456"></div>
+      <div class="field"><label for="account_format">Paybill account number</label><input id="account_format" name="account_format" type="text" value="<%= s.account_format %>"><div class="hint">What learners type as the account, e.g. "Your full name" or "Your admission number".</div></div>
+      <div class="field"><label for="till">Till number (optional)</label><input id="till" name="till" type="text" inputmode="numeric" value="<%= s.till %>"></div>
+      <div class="field"><label for="bank_name">Bank</label><input id="bank_name" name="bank_name" type="text" value="<%= s.bank_name %>" placeholder="e.g. Equity Bank"></div>
+      <div class="field"><label for="bank_branch">Branch</label><input id="bank_branch" name="bank_branch" type="text" value="<%= s.bank_branch %>"></div>
+      <div class="field"><label for="bank_account_name">Account name</label><input id="bank_account_name" name="bank_account_name" type="text" value="<%= s.bank_account_name %>"></div>
+      <div class="field"><label for="bank_account">Account number</label><input id="bank_account" name="bank_account" type="text" value="<%= s.bank_account %>"></div>
+      <div class="field"><label for="currency">Currency</label><input id="currency" name="currency" type="text" value="<%= s.currency %>" maxlength="8"></div>
+    </div>
+    <div class="field"><label for="fee_rules">Fee rules shown on the website (one per line)</label><textarea id="fee_rules" name="fee_rules" rows="5"><%= s.fee_rules %></textarea></div>
+    <label class="check"><input type="checkbox" name="show_fees_public" value="1"<%= s.show_fees_public === '1' ? ' checked' : '' %>> Show fee amounts on the public website</label>
+    <button class="btn" type="submit">Save payment details</button>
+  </form>
+  <p class="small muted mt">Automatic M-Pesa confirmation (STK Push): <%= mpesaReady ? 'keys are on the server (' + mpesaEnv + ').' : 'not connected. The Daraja keys go in the server .env file, never here.' %></p>
+</section>
+
+<h2 class="mt" style="margin-top:28px">Courses</h2>
+<p class="muted small">Courses show on the website in the order of the "Order" number. Leave a fee empty if it does not apply. Extra fees: one per line, written as <span class="code" style="font-size:13px;padding:1px 6px">Description | amount</span>.</p>
+<div class="stack">
+<% for (const c of courses) { %>
+<details class="more" id="course-<%= c.id %>">
+  <summary><%= c.sort_order %>. <%= c.name %> <span class="muted" style="font-weight:500">· <%= c.full_fee != null ? u.money(c.full_fee, s.currency) : 'fee not set' %><%= c.is_open ? '' : ' · closed' %></span></summary>
+  <div>
+    <form method="post" action="/admin/fees/courses/<%= c.id %>">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="grid g3">
+        <div class="field"><label for="n<%= c.id %>">Name</label><input id="n<%= c.id %>" name="name" type="text" value="<%= c.name %>" required></div>
+        <div class="field"><label for="o<%= c.id %>">Order</label><input id="o<%= c.id %>" name="sort_order" type="number" min="0" value="<%= c.sort_order %>"></div>
+        <div class="field"><label for="d<%= c.id %>">Duration</label><input id="d<%= c.id %>" name="duration" type="text" value="<%= c.duration %>"></div>
+        <div class="field"><label for="c<%= c.id %>">Classes</label><input id="c<%= c.id %>" name="classes" type="text" value="<%= c.classes %>"></div>
+        <div class="field"><label for="r<%= c.id %>">Registration fee</label><input id="r<%= c.id %>" name="registration_fee" type="text" inputmode="numeric" value="<%= c.registration_fee ?? '' %>"></div>
+        <div class="field"><label for="f<%= c.id %>">Course fee</label><input id="f<%= c.id %>" name="full_fee" type="text" inputmode="numeric" value="<%= c.full_fee ?? '' %>"></div>
+        <div class="field"><label for="m<%= c.id %>">Monthly instalment</label><input id="m<%= c.id %>" name="monthly_fee" type="text" inputmode="numeric" value="<%= c.monthly_fee ?? '' %>"></div>
+        <div class="field"><label for="e<%= c.id %>">Exam or certificate fee</label><input id="e<%= c.id %>" name="exam_fee" type="text" inputmode="numeric" value="<%= c.exam_fee ?? '' %>"></div>
+        <div class="field"><label for="p<%= c.id %>">Website page</label><input id="p<%= c.id %>" name="page" type="text" value="<%= c.page %>" placeholder="course-name.html"></div>
+      </div>
+      <div class="field"><label for="nt<%= c.id %>">Note shown with the fee</label><input id="nt<%= c.id %>" name="fee_note" type="text" value="<%= c.fee_note %>"></div>
+      <div class="field"><label for="x<%= c.id %>">Extra fees or rate card</label><textarea id="x<%= c.id %>" name="extra_fees" rows="3" style="min-height:80px"><%= c.extra_fees %></textarea></div>
+      <label class="check"><input type="checkbox" name="is_open" value="1"<%= c.is_open ? ' checked' : '' %>> Taking applications</label>
+      <div class="row"><button class="btn" type="submit">Save <%= c.name.split(':')[0] %></button>
+        <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Remove <%= c.name %>? Applications for it are kept.">Remove course</button></div>
+    </form>
+  </div>
+</details>
+<% } %>
+<details class="more">
+  <summary>+ Add a course</summary>
+  <div>
+    <form method="post" action="/admin/fees/courses/new">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="is_open" value="1">
+      <div class="grid g3">
+        <div class="field"><label for="nn">Name</label><input id="nn" name="name" type="text" required></div>
+        <div class="field"><label for="nd">Duration</label><input id="nd" name="duration" type="text" value="12 weeks, 80% practical"></div>
+        <div class="field"><label for="nc">Classes</label><input id="nc" name="classes" type="text"></div>
+        <div class="field"><label for="nr">Registration fee</label><input id="nr" name="registration_fee" type="text" inputmode="numeric" value="1000"></div>
+        <div class="field"><label for="nf">Course fee</label><input id="nf" name="full_fee" type="text" inputmode="numeric"></div>
+        <div class="field"><label for="no">Order</label><input id="no" name="sort_order" type="number" min="0" value="<%= courses.length + 1 %>"></div>
+      </div>
+      <button class="btn" type="submit">Add course</button>
+    </form>
+  </div>
+</details>
+</div>
+<%- include('partials/bottom') %>

@@ -1,0 +1,62 @@
+'use strict';
+const express = require('express');
+const settings = require('../../settings');
+const mail = require('../../mail');
+const config = require('../../config');
+const { clean } = require('../../util');
+const security = require('../../security');
+
+const router = express.Router();
+
+router.get('/', (req, res) => {
+  res.render('settings', {
+    title: 'Settings', active: 'settings', mailReady: mail.mailReady(),
+    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl,
+  });
+});
+
+const flag = v => (v === '1' ? '1' : '0');
+
+router.post('/', (req, res) => {
+  const b = req.body;
+  const emails = clean(b.notify_emails, 1000).split(/[\s,;]+/).filter(Boolean);
+  const bad = emails.find(e => !mail.validEmail(e));
+  if (bad) { req.flash(`"${bad}" is not a valid email address.`, 'error'); return res.redirect('/admin/settings'); }
+  if (b.email && !mail.validEmail(b.email)) { req.flash('The school email is not valid.', 'error'); return res.redirect('/admin/settings'); }
+  const link = clean(b.announcement_link, 300);
+  if (link && !/^(https?:\/\/|\/|[\w-]+\.html)/.test(link)) { req.flash('The notice link must be a web address or a page name like news.html.', 'error'); return res.redirect('/admin/settings'); }
+  settings.set({
+    school_name: clean(b.school_name, 150) || settings.defaults.school_name,
+    short_name: clean(b.short_name, 60) || settings.defaults.short_name,
+    phone: clean(b.phone, 40),
+    whatsapp: clean(b.whatsapp, 20).replace(/\D/g, ''),
+    email: clean(b.email, 190),
+    address: clean(b.address, 300),
+    office_hours: clean(b.office_hours, 200),
+    announcement: clean(b.announcement, 300),
+    announcement_link: link,
+    applications_open: flag(b.applications_open),
+    closed_message: clean(b.closed_message, 300) || settings.defaults.closed_message,
+    notify_emails: emails.join(', '),
+    notify_applications: flag(b.notify_applications),
+    notify_messages: flag(b.notify_messages),
+    notify_payments: flag(b.notify_payments),
+    auto_reply: flag(b.auto_reply),
+    mail_from_name: clean(b.mail_from_name, 80) || 'Kamilisha Wote',
+    mail_reply_to: clean(b.mail_reply_to, 190),
+    require_2fa: flag(b.require_2fa),
+    portal_open: flag(b.portal_open),
+    admission_prefix: clean(b.admission_prefix, 8).replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'KW',
+  });
+  security.audit(req, 'settings.saved');
+  req.flash('Settings saved.');
+  res.redirect('/admin/settings');
+});
+
+router.post('/test-email', async (req, res) => {
+  const err = await mail.send({ to: req.user.email, subject: 'Test email from the Kamilisha Wote admin', text: 'Email sending works. You can reply to applicants from the admin.' });
+  req.flash(err ? 'Test failed. ' + err : 'Test email sent to ' + req.user.email + '.', err ? 'error' : 'ok');
+  res.redirect('/admin/settings#email');
+});
+
+module.exports = router;

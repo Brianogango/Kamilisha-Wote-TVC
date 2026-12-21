@@ -1,0 +1,38 @@
+<%- include('top') %>
+<% if (s.announcement) { %><div class="notice" role="note"><%= s.announcement %><% if (s.announcement_link) { %> <a href="<%= /^(https?:\/\/|\/)/.test(s.announcement_link) ? s.announcement_link : '/' + s.announcement_link %>">More</a><% } %></div><% } %>
+<div class="pagehead"><div><h1>Hello, <%= u.firstName(st.name) %></h1><p><%= st.admission_no %> · <%= st.course %></p></div></div>
+<div class="grid g2">
+  <section class="card dark" aria-labelledby="h-bal">
+    <div class="muted small" id="h-bal">Fee balance</div>
+    <div class="balance" style="color:var(--gold)"><%= fees.balance == null ? 'Ask the office' : fees.balance <= 0 ? 'Fully paid' : u.money(fees.balance, s.currency) %></div>
+    <% if (fees.total) { %>
+      <div class="progress" aria-hidden="true"><span style="width:<%= Math.min(100, Math.round(fees.paid / fees.total * 100)) %>%"></span></div>
+      <p class="small mt" style="color:#E9D7BC">Paid <%= u.money(fees.paid, s.currency) %> of <%= u.money(fees.total, s.currency) %><%= fees.pending ? ' · ' + u.money(fees.pending, s.currency) + ' being checked' : '' %></p>
+    <% } %>
+    <a class="btn mt" href="/portal/fees" style="background:var(--gold);color:var(--ink)">See payments and pay</a>
+  </section>
+  <section class="card" aria-labelledby="h-me">
+    <h2 id="h-me">My details</h2>
+    <dl class="dl">
+      <dt>Name</dt><dd><%= st.name %></dd>
+      <dt>Admission no.</dt><dd><%= st.admission_no %></dd>
+      <dt>Course</dt><dd><%= st.course %></dd>
+      <% if (course && course.duration) { %><dt>Duration</dt><dd><%= course.duration %></dd><% } %>
+      <dt>Intake</dt><dd><%= st.intake || '—' %><%= intake && intake.starts_on ? ', starts ' + u.date(intake.starts_on, false) : '' %></dd>
+      <dt>Classes</dt><dd><%= st.class_time || '—' %></dd>
+      <dt>Phone</dt><dd><%= st.phone || '—' %></dd>
+      <dt>Email</dt><dd><%= st.email || '—' %></dd>
+      <dt>Status</dt><dd><span class="badge b-<%= st.status %>"><%= st.status.charAt(0).toUpperCase() + st.status.slice(1) %></span></dd>
+    </dl>
+    <p class="small muted mt">Something wrong? <a href="/portal/requests">Ask the office to change it</a>.</p>
+  </section>
+</div>
+<div class="grid g2 mt">
+  <section class="card"><h2>How to pay</h2><%- include('pay-how') %></section>
+  <section class="card"><div class="row between"><h2 class="mt0">My requests</h2><a class="small" href="/portal/requests">New request</a></div>
+    <% if (!requests.length) { %><p class="muted small">Ask for a fee statement, a letter or a change of class time.</p><% } else { %>
+    <ul class="small" style="padding-left:18px"><% for (const r of requests) { %><li><%= r.subject %> · <%= u.date(r.created_at, false) %> · <span class="badge b-<%= r.status %>"><%= u.statuses.messages[r.status] %></span></li><% } %></ul><% } %>
+  </section>
+</div>
+<p class="small muted mt">Office: <%= s.phone %> · <a href="<%= u.waLink(s.whatsapp) %>" target="_blank" rel="noopener">WhatsApp</a> · <%= s.office_hours %></p>
+<%- include('bottom') %>

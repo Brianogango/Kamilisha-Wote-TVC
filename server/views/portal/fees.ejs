@@ -1,0 +1,31 @@
+<%- include('top') %>
+<div class="pagehead"><div><h1>My fees</h1><p><%= st.course %></p></div><a class="btn secondary" href="/portal/statement">Fee statement</a></div>
+<div class="grid g3">
+  <div class="card stat"><span class="label">Total fee</span><span class="value"><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></span></div>
+  <div class="card stat"><span class="label">Paid</span><span class="value"><%= u.money(fees.paid, s.currency) %></span><% if (fees.pending) { %><span class="sub"><%= u.money(fees.pending, s.currency) %> being checked</span><% } %></div>
+  <div class="card stat"><span class="label">Balance</span><span class="value" style="color:var(--brown)"><%= fees.balance == null ? '—' : u.money(Math.max(0, fees.balance), s.currency) %></span></div>
+</div>
+<div class="split mt">
+  <section class="card"><h2>Payments</h2>
+    <% if (!fees.list.length) { %><p class="muted">No payments yet.</p><% } else { %>
+    <div class="tablewrap" style="box-shadow:none"><table class="cards"><thead><tr><th>Date</th><th>For</th><th>Reference</th><th class="right">Amount</th><th>Status</th></tr></thead><tbody>
+    <% for (const p of fees.list) { if (p.status === 'rejected') continue; %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td data-label="For"><%= p.purpose %></td><td data-label="Reference"><%= p.method %> <%= p.reference || '' %></td><td data-label="Amount" class="right num nowrap"><%= u.money(p.amount, s.currency) %></td>
+      <td><span class="badge b-<%= p.status %>"><%= p.status === 'verified' ? 'Received' : 'Being checked' %></span></td></tr><% } %>
+    </tbody></table></div>
+    <% } %>
+  </section>
+  <div class="stack">
+    <section class="card"><h2>How to pay</h2><%- include('pay-how') %></section>
+    <form class="card" method="post" action="/portal/fees/confirm">
+      <h2>Paid by M-Pesa? Tell us</h2>
+      <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="field"><label for="amount">Amount (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" required></div>
+      <div class="field"><label for="reference">M-Pesa code</label><input id="reference" name="reference" type="text" placeholder="e.g. SLK4ABC123" autocapitalize="characters" required></div>
+      <div class="field"><label for="purpose">For</label><select id="purpose" name="purpose"><% for (const p of purposes) { %><option<%= p === 'Monthly instalment' ? ' selected' : '' %>><%= p %></option><% } %></select></div>
+      <button class="btn" type="submit">Send</button>
+      <p class="small muted mt">The office checks it against the M-Pesa statement, then it shows as received.</p>
+    </form>
+  </div>
+</div>
+<%- include('bottom') %>

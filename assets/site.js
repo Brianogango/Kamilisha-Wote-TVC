@@ -14,8 +14,10 @@ document.documentElement.classList.add('kw-js');
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { nav.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); } });
 })();
 
-/* Forms: each application and enquiry is emailed to the institute through FormSubmit (formsubmit.co).
-   To change the receiving inbox, change the address at the end of this line. */
+/* Forms: when the site runs on the Kamilisha server, each form is saved to the admin through /api.
+   If the server cannot be reached (for example the GitHub Pages copy), the form is emailed through
+   FormSubmit (formsubmit.co) instead. To change that inbox, change the address below. */
+window.KW_API = window.KW_API || '/api';
 window.KW_EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/kamilishawote@gmail.com';
 window.kwEmail = function (subject, fields) {
   var body = { _subject: subject, _template: 'table', _captcha: 'false' };
@@ -24,6 +26,105 @@ window.kwEmail = function (subject, fields) {
     .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
     .then(function (j) { if (String(j.success) !== 'true') throw new Error('not sent'); });
 };
+/* kind: application, enquiry, request or payment. data: the fields the server expects.
+   subject and fields: the email version, used only when the server is not there. */
+window.kwSend = function (kind, data, subject, fields) {
+  var fallback = function () { return window.kwEmail(subject, fields).then(function () { return { ok: true, via: 'email' }; }); };
+  return fetch(window.KW_API + '/forms/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
+    .then(function (r) {
+      var json = /json/.test(r.headers.get('content-type') || '');
+      if (!json || r.status === 404 || r.status === 405) return fallback();
+      return r.json().then(function (j) {
+        if (r.ok && j.ok) return j;
+        var e = new Error(j.error || 'not sent'); e.userMessage = j.error; throw e;
+      });
+    }, fallback);
+};
+
+/* Live details from the admin: fees, payment details, intakes, notices and course order. */
+(function () {
+  if (!/^https?:/.test(location.protocol) || !window.fetch) return;
+  var money = function (cur, n) { return cur + ' ' + Number(n).toLocaleString('en-KE'); };
+  var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+  fetch(window.KW_API + '/site', { headers: { Accept: 'application/json' } })
+    .then(function (r) { return /json/.test(r.headers.get('content-type') || '') && r.ok ? r.json() : null; })
+    .then(function (site) {
+      if (!site) return;
+      window.KW_SITE = site;
+      var cur = site.payment.currency || 'KES';
+      // notice bar
+      if (site.announcement && site.announcement.text) {
+        var bar = document.createElement('div');
+        bar.setAttribute('role', 'note');
+        bar.style.cssText = 'background:#F4B400;color:#24170E;font:600 15px/1.4 Inter,sans-serif;text-align:center;padding:10px 16px;position:relative;z-index:30';
+        bar.innerHTML = esc(site.announcement.text) + (site.announcement.link ? ' <a href="' + esc(site.announcement.link) + '" style="color:#24170E;text-decoration:underline">Find out more</a>' : '');
+        document.body.insertBefore(bar, document.body.firstChild);
+      }
+      // fee table on the admissions page
+      var box = document.querySelector('[data-kw-fees]');
+      if (box && site.showFees) {
+        var rows = box.querySelectorAll('.kw-fees-r');
+        var tpl = rows[0];
+        if (tpl) {
+          rows.forEach(function (r) { r.parentNode.removeChild(r); });
+          site.courses.forEach(function (c, i) {
+            var r = tpl.cloneNode(true), cells = r.children, f = c.fees || {};
+            cells[0].textContent = c.name;
+            cells[1].textContent = c.classes || '';
+            var main = f.full != null ? money(cur, f.full) : 'Ask us';
+            var extra = (f.extras || []).filter(function (x) { return x.amount; }).slice(0, 1).map(function (x) { return x.label + ': ' + money(cur, x.amount); });
+            cells[2].innerHTML = esc(main) + (extra.length ? '<br><small style="font-weight:400;color:#5A4430">' + esc(extra[0]) + '</small>' : '');
+            r.style.borderBottom = i === site.courses.length - 1 ? '0' : '1px solid #F0E4D2';
+            box.appendChild(r);
+          });
+        }
+      }
+      // fee table on the printable fee structure
+      var t = document.querySelector('[data-kw-fees-table] tbody');
+      if (t && site.showFees) {
+        t.innerHTML = site.courses.map(function (c) {
+          var f = c.fees || {};
+          return '<tr><td>' + esc(c.name) + '</td><td>' + (f.registration != null ? esc(Number(f.registration).toLocaleString('en-KE')) : '') + '</td><td>' + (f.full != null ? esc(Number(f.full).toLocaleString('en-KE')) : 'Ask us') + '</td></tr>';
+        }).join('');
+      }
+      // payment details
+      var p = site.payment, how = [];
+      if (p.paybill) how.push('M-Pesa Paybill ' + p.paybill + ', account: ' + (p.account || 'your full name'));
+      if (p.till) how.push('M-Pesa Till ' + p.till);
+      if (p.bank) how.push(p.bank.name + (p.bank.branch ? ' (' + p.bank.branch + ')' : '') + ', account name ' + p.bank.accountName + ', account number ' + p.bank.account);
+      if (how.length) document.querySelectorAll('[data-kw="paybill-text"]').forEach(function (el) { el.textContent = how.join('; or '); });
+      if (p.paybill) document.querySelectorAll('[data-kw="paybill"]').forEach(function (el) { el.textContent = p.paybill; });
+      // course lists in forms follow the admin's order
+      document.querySelectorAll('select[data-kw-courses]').forEach(function (sel) {
+        var keep = sel.value, bySlug = sel.getAttribute('data-kw-courses') === 'slug';
+        var fixed = Array.prototype.filter.call(sel.options, function (o) { return o.hasAttribute('data-keep'); });
+        sel.innerHTML = '';
+        fixed.forEach(function (o) { sel.appendChild(o); });
+        site.courses.forEach(function (c) {
+          if (bySlug && !c.open) return;
+          var o = document.createElement('option');
+          o.textContent = c.name; if (bySlug) o.value = c.slug;
+          sel.appendChild(o);
+        });
+        for (var i = 0; i < sel.options.length; i++) if ((bySlug ? sel.options[i].value : sel.options[i].text) === keep) sel.selectedIndex = i;
+      });
+      // intakes in the application form
+      var ik = document.getElementById('intake');
+      if (ik && site.intakes && site.intakes.length) {
+        ik.innerHTML = site.intakes.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('');
+      }
+      // applications closed
+      var form = document.getElementById('kw-apply');
+      if (form && !site.applicationsOpen) {
+        var note = document.createElement('div');
+        note.setAttribute('role', 'status');
+        note.style.cssText = 'background:#FFF1CC;border-radius:16px;padding:16px 18px;margin-bottom:20px;font:500 15px/1.5 Inter,sans-serif;color:#24170E';
+        note.textContent = site.closedMessage;
+        form.insertBefore(note, form.firstChild);
+      }
+    })
+    .catch(function () { /* the static page still works */ });
+})();
 
 /* Motion: hero entrance, scroll reveals, hover lift */
 (function () {

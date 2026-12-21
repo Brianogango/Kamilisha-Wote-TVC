@@ -1,0 +1,37 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Applications</h1><p>Everyone who applied on the website, by phone or at the office.</p></div>
+  <div class="row"><a class="btn secondary" href="<%= u.qs(query, { export: 'csv', page: '' }) %>">Download CSV</a><% if (can('applications.edit')) { %><a class="btn" href="/admin/applications/new">Add an application</a><% } %></div></div>
+<nav class="tabs" aria-label="Filter by status">
+  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All <em><%= Object.values(tally).reduce((a, b) => a + b, 0) %></em></a>
+  <% for (const [k, label] of Object.entries(u.statuses.applications)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= label %> <em><%= tally[k] || 0 %></em></a><% } %>
+</nav>
+<form class="filters" method="get" role="search">
+  <% if (q.status) { %><input type="hidden" name="status" value="<%= q.status %>"><% } %>
+  <div class="field wide"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q.q %>" placeholder="Name, phone, email or number"></div>
+  <div class="field"><label for="course">Course</label><select id="course" name="course"><option value="">All courses</option><% for (const c of courses) { %><option<%= q.course === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
+  <div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="<%= q.from %>"></div>
+  <div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="<%= q.to %>"></div>
+  <button class="btn secondary" type="submit">Search</button>
+  <% if (q.q || q.course || q.from || q.to) { %><a href="<%= u.qs({ status: q.status }, {}) %>" class="small">Clear</a><% } %>
+</form>
+<div class="tablewrap">
+<% if (!rows.length) { %><div class="empty">No applications match. <%= (q.q || q.course || q.status) ? 'Try clearing the filters.' : 'They appear here as soon as someone applies.' %></div><% } else { %>
+<table class="cards">
+  <thead><tr><th>Name</th><th>Course</th><th>Phone</th><th>Intake</th><th>Status</th><th>Received</th></tr></thead>
+  <tbody>
+  <% for (const a of rows) { %>
+    <tr class="<%= a.status === 'new' ? 'unread' : '' %>">
+      <td><a class="rowlink" href="/admin/applications/<%= a.id %>"><%= a.name %></a><div class="small muted"><%= a.ref %><%= a.source !== 'website' ? ' · ' + a.source : '' %></div></td>
+      <td data-label="Course"><%= a.course %><% if (a.class_time) { %><div class="small muted"><%= a.class_time %></div><% } %></td>
+      <td data-label="Phone" class="nowrap"><a href="tel:<%= a.phone.replace(/\s+/g, '') %>"><%= a.phone %></a></td>
+      <td data-label="Intake"><%= a.intake %></td>
+      <td><%- '<span class="badge b-' + a.status + '">' + (u.statuses.applications[a.status] || a.status) + '</span>' %></td>
+      <td data-label="Received" class="nowrap small"><time datetime="<%= a.created_at %>" title="<%= u.date(a.created_at) %>"><%= u.ago(a.created_at) %></time></td>
+    </tr>
+  <% } %>
+  </tbody>
+</table>
+<% } %>
+</div>
+<%- include('partials/pager') %>
+<%- include('partials/bottom') %>

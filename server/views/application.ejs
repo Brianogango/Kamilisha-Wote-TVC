@@ -1,0 +1,106 @@
+<%- include('partials/top') %>
+<div class="pagehead">
+  <div><div class="crumbs"><a href="/admin/applications">Applications</a> / <%= a.ref %></div>
+    <h1><%= a.name %> <%- '<span class="badge b-' + a.status + '" style="vertical-align:middle">' + (u.statuses.applications[a.status] || a.status) + '</span>' %></h1>
+    <p><%= a.course %> · applied <%= u.date(a.created_at) %><%= a.source !== 'website' ? ' · added by staff (' + a.source + ')' : '' %></p></div>
+  <div class="row">
+    <% if (neighbours.newer) { %><a class="btn secondary small" href="/admin/applications/<%= neighbours.newer.id %>">← Newer</a><% } %>
+    <% if (neighbours.older) { %><a class="btn secondary small" href="/admin/applications/<%= neighbours.older.id %>">Older →</a><% } %>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <section class="card" aria-labelledby="h-details">
+      <h2 id="h-details">Details</h2>
+      <dl class="dl">
+        <dt>Phone</dt><dd><a href="tel:<%= a.phone.replace(/\s+/g, '') %>"><%= a.phone %></a> · <a href="<%= u.waLink(a.phone) %>" target="_blank" rel="noopener">WhatsApp</a></dd>
+        <dt>Email</dt><dd><%= a.email ? a.email : '—' %></dd>
+        <dt>ID number</dt><dd><%= a.id_number || '—' %></dd>
+        <dt>Course</dt><dd><%= a.course %></dd>
+        <dt>Intake</dt><dd><%= a.intake || '—' %></dd>
+        <dt>Classes</dt><dd><%= a.class_time || '—' %></dd>
+        <dt>Education</dt><dd><%= a.education || '—' %></dd>
+        <dt>Payment plan</dt><dd><%= a.payment_plan || '—' %></dd>
+        <% if (a.needs) { %><dt>Accessibility needs</dt><dd><%= a.needs %></dd><% } %>
+        <dt>Number</dt><dd><span class="code" style="font-size:14px;padding:2px 8px"><%= a.ref %></span></dd>
+      </dl>
+      <% if (others.length) { %><p class="small mt">Same phone also applied for: <% others.forEach((o, i) => { %><%= i ? ', ' : '' %><a href="/admin/applications/<%= o.id %>"><%= o.course %> (<%= o.ref %>)</a><% }) %></p><% } %>
+    </section>
+
+    <% if (can('applications.edit')) { %>
+    <%- include('partials/reply', { base: '/admin/applications/' + a.id, rec: a, callable: true }) %>
+    <% } %>
+
+    <%- include('partials/history', { base: '/admin/applications/' + a.id, editable: can('applications.edit') }) %>
+  </div>
+
+  <div class="stack">
+    <% if (can('applications.edit')) { %>
+    <form class="card" method="post" action="/admin/applications/<%= a.id %>/update" aria-labelledby="h-status">
+      <h2 id="h-status">Status</h2>
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="field"><label for="status">Status</label><select id="status" name="status"><% for (const [k, l] of Object.entries(u.statuses.applications)) { %><option value="<%= k %>"<%= a.status === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
+      <div class="field"><label for="assigned">Handled by</label><select id="assigned" name="assigned_to"><option value="">Nobody yet</option><% for (const st of staff) { %><option value="<%= st.id %>"<%= a.assigned_to === st.id ? ' selected' : '' %>><%= st.name %></option><% } %></select></div>
+      <div class="field"><label for="intake">Intake</label><input id="intake" name="intake" type="text" value="<%= a.intake %>" list="intake-list"></div>
+      <div class="field"><label for="class_time">Classes</label><input id="class_time" name="class_time" type="text" value="<%= a.class_time %>"></div>
+      <datalist id="intake-list"><% for (const i of intakes) { %><option value="<%= i.name %>"><% } %></datalist>
+      <button class="btn" type="submit">Save</button>
+    </form>
+    <% } %>
+
+    <section class="card" aria-labelledby="h-student">
+      <h2 id="h-student">Student account</h2>
+      <% const enrolled = locals.studentRec; if (enrolled) { %>
+        <p>Enrolled as <a href="/admin/students/<%= enrolled.id %>"><b><%= enrolled.admission_no %></b></a>.</p>
+        <a class="btn secondary" href="/admin/students/<%= enrolled.id %>">Open student</a>
+      <% } else { %>
+        <p class="small muted">After admission and the registration fee, enrol the applicant to give them an admission number and a portal invite.</p>
+        <p class="small">Registration fee: <%- regPaid ? '<span class="badge b-verified">Verified</span>' : '<span class="badge b-pending">Not verified yet</span>' %></p>
+        <% if (can('students.edit')) { %>
+        <form method="post" action="/admin/students/enrol" data-confirm="Enrol <%= a.name %> as a student?">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="application_id" value="<%= a.id %>">
+          <button class="btn<%= regPaid ? '' : ' secondary' %>" type="submit">Enrol as student</button>
+        </form>
+        <% } %>
+      <% } %>
+    </section>
+
+    <section class="card" aria-labelledby="h-fees">
+      <h2 id="h-fees">Fees</h2>
+      <% if (course) { %>
+      <dl class="dl small">
+        <dt>Registration</dt><dd><%= course.registration_fee != null ? u.money(course.registration_fee, s.currency) : 'Not set' %></dd>
+        <dt>Course fee</dt><dd><%= course.full_fee != null ? u.money(course.full_fee, s.currency) : 'Not set' %></dd>
+        <% if (course.monthly_fee != null) { %><dt>Monthly</dt><dd><%= u.money(course.monthly_fee, s.currency) %></dd><% } %>
+      </dl>
+      <% } %>
+      <p class="mt">Verified so far: <b class="num"><%= u.money(paid, s.currency) %></b></p>
+      <% if (payments.length) { %>
+      <ul class="small" style="padding-left:18px">
+        <% for (const p of payments) { %><li><a href="/admin/payments/<%= p.id %>"><%= u.money(p.amount, s.currency) %></a> <%= p.purpose %> · <%- '<span class="badge b-' + p.status + '">' + u.statuses.payments[p.status] + '</span>' %></li><% } %>
+      </ul>
+      <% } %>
+      <% if (can('payments.edit')) { %>
+      <details class="more mt"><summary>Record a payment</summary><div>
+        <form method="post" action="/admin/payments/new">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="application_id" value="<%= a.id %>">
+          <div class="field"><label for="p-amount">Amount (<%= s.currency %>)</label><input id="p-amount" name="amount" type="text" inputmode="numeric" required></div>
+          <div class="field"><label for="p-purpose">For</label><select id="p-purpose" name="purpose"><% for (const p of purposes) { %><option><%= p %></option><% } %></select></div>
+          <div class="field"><label for="p-method">Paid by</label><select id="p-method" name="method"><% for (const m of methods) { %><option><%= m %></option><% } %></select></div>
+          <div class="field"><label for="p-ref">M-Pesa code or receipt number</label><input id="p-ref" name="reference" type="text"></div>
+          <button class="btn" type="submit">Record payment</button>
+          <p class="small muted mt">Payments recorded here count as verified.</p>
+        </form>
+      </div></details>
+      <% } %>
+    </section>
+
+    <% if (can('applications.delete')) { %>
+    <form method="post" action="/admin/applications/<%= a.id %>/delete" data-confirm="Delete this application and its history? This cannot be undone.">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn danger small" type="submit">Delete application</button>
+    </form>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/bottom') %>

@@ -1,0 +1,15 @@
+<%- include('top') %>
+<div class="authcard">
+  <div class="authlogo"><img src="/admin/logo.png" alt=""><div><b><%= s.short_name %></b><span class="muted small">Student portal</span></div></div>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/portal/login" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field"><label for="login">Admission number or email</label><input id="login" name="login" type="text" autocomplete="username" value="<%= login %>" required autofocus placeholder="<%= s.admission_prefix %>/<%= new Date().getFullYear() %>/0001"></div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn block" type="submit">Sign in</button>
+  </form>
+  <p class="small mt"><a href="/portal/forgot">Forgot your password?</a></p>
+  <p class="small muted">No account yet? The office sends you a link to create one after you pay the registration fee.</p>
+</div>
+<p class="small mt" style="text-align:center"><a href="/">← Back to the website</a></p>
+<%- include('bottom') %>

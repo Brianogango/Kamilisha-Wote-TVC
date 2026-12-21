@@ -1,0 +1,271 @@
+'use strict';
+/* End-to-end test of the website API, the admin and the student portal, on a throwaway in-memory database. */
+process.env.DB_FILE = ':memory:';
+process.env.MAIL_TRANSPORT = 'memory';
+process.env.APP_SECRET = 'test-secret-for-the-test-run-only-1234567890';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const createApp = require('../server/app');
+const db = require('../server/db');
+const auth = require('../server/auth');
+const security = require('../server/security');
+const mail = require('../server/mail');
+
+let server, base;
+
+class Browser {
+  constructor() { this.jar = {}; }
+  cookieHeader() { return Object.entries(this.jar).map(([k, v]) => `${k}=${v}`).join('; '); }
+  async req(path, opts = {}) {
+    const headers = { ...(opts.headers || {}), cookie: this.cookieHeader() };
+    let body = opts.body;
+    if (opts.form) { headers['content-type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(opts.form).toString(); }
+    if (opts.json) { headers['content-type'] = 'application/json'; body = JSON.stringify(opts.json); }
+    const res = await fetch(base + path, { method: opts.method || (body ? 'POST' : 'GET'), headers, body, redirect: 'manual' });
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';');
+      const i = pair.indexOf('=');
+      const v = pair.slice(i + 1);
+      if (v) this.jar[pair.slice(0, i)] = v; else delete this.jar[pair.slice(0, i)];
+    }
+    res.text_ = await res.text();
+    return res;
+  }
+  async csrf(path) {
+    const r = await this.req(path);
+    const m = r.text_.match(/name="_csrf" value="([a-f0-9]+)"/);
+    assert.ok(m, 'csrf token on ' + path);
+    return m[1];
+  }
+  async post(path, form, from) {
+    const _csrf = await this.csrf(from || path);
+    return this.req(path, { form: { ...form, _csrf } });
+  }
+}
+
+test.before(async () => {
+  const app = createApp();
+  await new Promise(r => { server = app.listen(0, '127.0.0.1', r); });
+  base = 'http://127.0.0.1:' + server.address().port;
+  const d = db.get();
+  d.prepare('INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)').run('Grace Admin', 'admin@example.com', auth.hashPassword('correct horse battery'), 'admin', db.now());
+  d.prepare('INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)').run('Ben Bursar', 'bursar@example.com', auth.hashPassword('bursar password 1'), 'bursar', db.now());
+});
+test.after(() => server.close());
+
+const staff = new Browser();
+let appId, ref, studentId, inviteUrl;
+
+test('public pages are served and private files are not', async () => {
+  const b = new Browser();
+  assert.equal((await b.req('/')).status, 200);
+  assert.equal((await b.req('/apply.html')).status, 200);
+  assert.equal((await b.req('/assets/site.css')).status, 200);
+  for (const p of ['/.env', '/package.json', '/server/app.js', '/data/kamilisha.sqlite', '/assets/../package.json', '/.git/config']) {
+    assert.equal((await b.req(p)).status, 404, p);
+  }
+});
+
+test('site API lists courses in the set order with fees and no secrets', async () => {
+  const r = await new Browser().req('/api/site');
+  const j = JSON.parse(r.text_);
+  assert.deepEqual(j.courses.map(c => c.slug), ['painting', 'event-decor', 'tailoring', 'ministry', 'music', 'sign-language', 'languages']);
+  assert.equal(j.courses[0].fees.full, 27500);
+  assert.equal(j.courses[0].fees.registration, 1000);
+  assert.equal(j.courses[4].fees.full, 23500);
+  assert.equal(j.courses[4].fees.extras[0].amount, 850);
+  assert.ok(!/smtp|notify_emails|password|secret/i.test(r.text_));
+});
+
+test('an application from the website is saved and staff are alerted', async () => {
+  mail.outbox.length = 0;
+  const r = await new Browser().req('/api/forms/application', { json: { course: 'Painting and Fine Arts', intake: 'Next intake', classTime: 'Weekends', name: 'Amina Wanjiru', phone: '0712 345 678', email: 'amina@example.com', education: 'Secondary (KCSE)', paymentPlan: 'Monthly instalments' } });
+  const j = JSON.parse(r.text_);
+  assert.equal(j.ok, true);
+  ref = j.ref;
+  const row = db.get().prepare('SELECT * FROM applications WHERE ref = ?').get(ref);
+  appId = row.id;
+  assert.equal(row.name, 'Amina Wanjiru');
+  await new Promise(r2 => setTimeout(r2, 50));
+  assert.ok(mail.outbox.some(m => /New application/.test(m.subject) && m.to === 'kamilishawote@gmail.com'));
+  assert.ok(mail.outbox.some(m => m.to === 'amina@example.com' && /received your application/.test(m.subject)));
+});
+
+test('bad input and bots are turned away', async () => {
+  const b = new Browser();
+  assert.equal((await b.req('/api/forms/application', { json: { course: 'X', name: '', phone: '0712' } })).status, 400);
+  assert.equal((await b.req('/api/forms/payment', { json: { name: 'A', phone: '0712345678', amount: '100', reference: 'bad code!' } })).status, 400);
+  const before = db.get().prepare('SELECT COUNT(*) n FROM applications').get().n;
+  const hp = await b.req('/api/forms/application', { json: { course: 'X', name: 'Bot', phone: '0712345678', website: 'http://spam' } });
+  assert.equal(hp.status, 200);
+  assert.equal(db.get().prepare('SELECT COUNT(*) n FROM applications').get().n, before);
+});
+
+test('admin needs a sign-in, rejects wrong passwords and forged forms', async () => {
+  assert.equal((await staff.req('/admin')).status, 302);
+  const bad = await staff.post('/admin/login', { email: 'admin@example.com', password: 'wrong password here' }, '/admin/login');
+  assert.equal(bad.status, 400);
+  const noCsrf = await staff.req('/admin/login', { form: { email: 'admin@example.com', password: 'correct horse battery' } });
+  assert.equal(noCsrf.status, 403);
+  const ok = await staff.post('/admin/login', { email: 'admin@example.com', password: 'correct horse battery' }, '/admin/login');
+  assert.equal(ok.status, 302);
+  const dash = await staff.req('/admin');
+  assert.equal(dash.status, 200);
+  assert.match(dash.text_, /Grace/);
+  assert.match(dash.headers.get('content-security-policy'), /script-src 'self'/);
+});
+
+test('staff see, reply to and update an application', async () => {
+  const list = await staff.req('/admin/applications?status=new');
+  assert.match(list.text_, /Amina Wanjiru/);
+  const view = await staff.req('/admin/applications/' + appId);
+  assert.match(view.text_, /0712 345 678/);
+  mail.outbox.length = 0;
+  const sent = await staff.post(`/admin/applications/${appId}/email`, { to: 'amina@example.com', subject: 'Your place', body: 'Hello Amina, you are in.' }, '/admin/applications/' + appId);
+  assert.equal(sent.status, 302);
+  assert.equal(mail.outbox[0].to, 'amina@example.com');
+  const wa = await staff.post(`/admin/applications/${appId}/whatsapp`, { body: 'Habari Amina' }, '/admin/applications/' + appId);
+  assert.match(wa.headers.get('location'), /^https:\/\/wa\.me\/254712345678\?text=Habari/);
+  await staff.post(`/admin/applications/${appId}/update`, { status: 'admitted', intake: 'Next intake', class_time: 'Weekends', assigned_to: '1' }, '/admin/applications/' + appId);
+  assert.equal(db.get().prepare('SELECT status FROM applications WHERE id = ?').get(appId).status, 'admitted');
+  const csv = await staff.req('/admin/applications?export=csv');
+  assert.match(csv.text_, /Amina Wanjiru/);
+});
+
+test('a payment confirmed on the website is checked by staff', async () => {
+  const r = await new Browser().req('/api/forms/payment', { json: { name: 'Amina Wanjiru', phone: '0712345678', course: 'Painting and Fine Arts', purpose: 'Registration fee', amount: '1000', reference: 'slk4abc123' } });
+  assert.equal(JSON.parse(r.text_).ok, true);
+  const p = db.get().prepare("SELECT * FROM payments WHERE reference = 'SLK4ABC123'").get();
+  assert.equal(p.application_id, appId);
+  assert.equal(p.status, 'pending');
+  const dup = await new Browser().req('/api/forms/payment', { json: { name: 'Someone', phone: '0700000000', amount: '1000', reference: 'SLK4ABC123' } });
+  assert.equal(JSON.parse(dup.text_).duplicate, true);
+  await staff.post(`/admin/payments/${p.id}/status`, { status: 'verified', amount: '1000', application_id: String(appId), note: '' }, '/admin/payments/' + p.id);
+  assert.equal(db.get().prepare('SELECT status FROM payments WHERE id = ?').get(p.id).status, 'verified');
+});
+
+test('enrol the applicant and invite them to the portal', async () => {
+  const r = await staff.post('/admin/students/enrol', { application_id: String(appId) }, '/admin/applications/' + appId);
+  assert.equal(r.status, 302);
+  const s = db.get().prepare('SELECT * FROM students WHERE application_id = ?').get(appId);
+  studentId = s.id;
+  assert.match(s.admission_no, /^KW\/\d{4}\/0001$/);
+  assert.equal(s.total_fee, 28500);
+  const inv = await staff.post(`/admin/students/${studentId}/invite`, { channel: 'link' }, '/admin/students/' + studentId);
+  assert.equal(inv.status, 302);
+  const page = await staff.req('/admin/students/' + studentId);
+  inviteUrl = page.text_.match(/value="(http[^"]+\/portal\/set-password\/[\w-]+)"/)[1];
+  assert.ok(inviteUrl);
+  mail.outbox.length = 0;
+  await staff.post(`/admin/students/${studentId}/invite`, { channel: 'email' }, '/admin/students/' + studentId);
+  assert.match(mail.outbox[0].text, /portal\/set-password\//);
+  // the newest link replaces the older one
+  inviteUrl = mail.outbox[0].text.match(/(http\S+\/portal\/set-password\/[\w-]+)/)[1];
+});
+
+test('the student sets a password and sees their details and balance', async () => {
+  const stu = new Browser();
+  const path = new URL(inviteUrl).pathname;
+  const weak = await stu.post(path, { password: 'short', password2: 'short' });
+  assert.equal(weak.status, 400);
+  const ok = await stu.post(path, { password: 'my portal password', password2: 'my portal password' });
+  assert.equal(ok.status, 302);
+  const home = await stu.req('/portal');
+  assert.equal(home.status, 200);
+  assert.match(home.text_, /Amina/);
+  assert.match(home.text_, /KES 27,500/); // 28,500 less the 1,000 registration fee
+  // the link works once
+  assert.equal((await new Browser().req(path)).status, 410);
+  // the student can confirm a payment and send a request
+  await stu.post('/portal/fees/confirm', { amount: '5000', reference: 'SLK9XYZ789', purpose: 'Monthly instalment' }, '/portal/fees');
+  assert.equal(db.get().prepare("SELECT student_id FROM payments WHERE reference = 'SLK9XYZ789'").get().student_id, studentId);
+  await stu.post('/portal/requests', { type: 'Admission letter', body: 'For my employer please' }, '/portal/requests');
+  assert.ok(db.get().prepare("SELECT 1 FROM messages WHERE student_id = ? AND subject = 'Admission letter'").get(studentId));
+  // the student session does not open the admin, and the staff session does not open the portal
+  assert.equal((await stu.req('/admin')).status, 302);
+  const staffOnPortal = await staff.req('/portal');
+  assert.equal(staffOnPortal.status, 302);
+  // sign in again with the admission number
+  const again = new Browser();
+  const s = db.get().prepare('SELECT admission_no FROM students WHERE id = ?').get(studentId);
+  const login = await again.post('/portal/login', { login: s.admission_no, password: 'my portal password' }, '/portal/login');
+  assert.equal(login.headers.get('location'), '/portal');
+  // suspended students are signed out
+  await staff.post(`/admin/students/${studentId}/update`, { status: 'suspended', name: 'Amina Wanjiru', phone: '0712 345 678', email: 'amina@example.com', course: 'Painting and Fine Arts' }, '/admin/students/' + studentId);
+  assert.equal((await again.req('/portal')).status, 302);
+});
+
+test('roles limit what staff can open', async () => {
+  const bursar = new Browser();
+  await bursar.post('/admin/login', { email: 'bursar@example.com', password: 'bursar password 1' }, '/admin/login');
+  assert.equal((await bursar.req('/admin/payments')).status, 200);
+  assert.equal((await bursar.req('/admin/settings')).status, 403);
+  assert.equal((await bursar.req('/admin/users')).status, 403);
+  const del = await bursar.post(`/admin/applications/${appId}/delete`, {}, '/admin/payments');
+  assert.equal(del.status, 403);
+});
+
+test('fee settings change what the website shows', async () => {
+  const music = db.get().prepare("SELECT id FROM courses WHERE slug = 'music'").get();
+  await staff.post('/admin/fees/courses/' + music.id, { name: 'Music and Audio Production', sort_order: '5', registration_fee: '1000', full_fee: '24,000', is_open: '1' }, '/admin/fees');
+  await staff.post('/admin/fees/payment', { paybill: '123456', account_format: 'Your admission number', fee_rules: 'Rule one', show_fees_public: '1', currency: 'KES' }, '/admin/fees');
+  const j = JSON.parse((await new Browser().req('/api/site')).text_);
+  assert.equal(j.courses.find(c => c.slug === 'music').fees.full, 24000);
+  assert.equal(j.payment.paybill, '123456');
+});
+
+test('two-step sign-in protects staff accounts', async () => {
+  const setup = await staff.req('/admin/account/two-step');
+  const secret = setup.text_.match(/class="code">([A-Z2-7 ]+)</)[1].replace(/\s/g, '');
+  const step = Math.floor(Date.now() / 30000);
+  await staff.post('/admin/account/two-step', { action: 'enable', code: security.totpAt(secret, step) }, '/admin/account/two-step');
+  assert.equal(db.get().prepare('SELECT totp_enabled FROM users WHERE id = 1').get().totp_enabled, 1);
+  const b = new Browser();
+  const r = await b.post('/admin/login', { email: 'admin@example.com', password: 'correct horse battery' }, '/admin/login');
+  assert.equal(r.headers.get('location'), '/admin/login/code');
+  assert.equal((await b.req('/admin')).status, 302); // not signed in until the code is given
+  const wrong = await b.post('/admin/login/code', { code: '000000' }, '/admin/login/code');
+  assert.equal(wrong.status, 400);
+  // the same code cannot be used twice, so use the next time step
+  const ok = await b.post('/admin/login/code', { code: security.totpAt(secret, step + 1) }, '/admin/login/code');
+  assert.equal(ok.headers.get('location'), '/admin');
+  assert.equal((await b.req('/admin')).status, 200);
+});
+
+test('too many wrong passwords lock sign-in for a while', async () => {
+  const b = new Browser();
+  let last;
+  for (let i = 0; i < 7; i++) last = await b.post('/admin/login', { email: 'bursar@example.com', password: 'nope nope nope' }, '/admin/login');
+  assert.match(last.text_, /Too many tries/);
+  const logged = db.get().prepare("SELECT COUNT(*) n FROM audit WHERE action = 'login.failed'").get().n;
+  assert.ok(logged >= 5);
+});
+
+test('stored two-step secrets are encrypted', () => {
+  const u = db.get().prepare('SELECT totp_secret FROM users WHERE id = 1').get();
+  assert.match(u.totp_secret, /^v1\./);
+  assert.ok(security.open(u.totp_secret));
+});
+
+test('every admin and portal page opens without errors', async () => {
+  const d = db.get();
+  const msg = d.prepare('SELECT id FROM messages LIMIT 1').get().id;
+  const pay = d.prepare('SELECT id FROM payments LIMIT 1').get().id;
+  for (const p of ['/admin', '/admin/applications', '/admin/applications/new', '/admin/applications/' + appId, '/admin/students', '/admin/students/' + studentId,
+    '/admin/messages', '/admin/messages/' + msg, '/admin/payments', '/admin/payments/' + pay, '/admin/fees', '/admin/intakes', '/admin/templates',
+    '/admin/settings', '/admin/users', '/admin/users/log', '/admin/account', '/admin/account/two-step', '/admin/students?export=csv', '/admin/payments?export=csv']) {
+    const r = await staff.req(p);
+    assert.equal(r.status, 200, p);
+  }
+  assert.equal((await staff.req('/admin/nothing-here')).status, 404);
+  d.prepare("UPDATE students SET status = 'active' WHERE id = ?").run(studentId);
+  const stu = new Browser();
+  const s = d.prepare('SELECT admission_no FROM students WHERE id = ?').get(studentId);
+  await stu.post('/portal/login', { login: s.admission_no, password: 'my portal password' }, '/portal/login');
+  for (const p of ['/portal', '/portal/fees', '/portal/statement', '/portal/requests', '/portal/account']) {
+    const r = await stu.req(p);
+    assert.equal(r.status, 200, p);
+  }
+  for (const p of ['/portal/login', '/portal/forgot']) assert.equal((await new Browser().req(p)).status, 200, p);
+});

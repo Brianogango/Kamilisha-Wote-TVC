@@ -1,0 +1,32 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Students</h1><p>Enrolled learners, their fees and portal accounts. Outstanding from active students: <b class="num"><%= u.money(owed, s.currency) %></b></p></div>
+  <a class="btn secondary" href="<%= u.qs(query, { export: 'csv', page: '' }) %>">Download CSV</a></div>
+<form class="filters" method="get" role="search">
+  <div class="field wide"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q.q %>" placeholder="Name, phone, email or admission number"></div>
+  <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All</option><% for (const [k, l] of Object.entries(statuses)) { %><option value="<%= k %>"<%= q.status === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
+  <div class="field"><label for="course">Course</label><select id="course" name="course"><option value="">All courses</option><% for (const c of courses) { %><option<%= q.course === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
+  <div class="field"><label for="account">Portal account</label><select id="account" name="account"><option value="">Any</option><option value="yes"<%= q.account === 'yes' ? ' selected' : '' %>>Set up</option><option value="none"<%= q.account === 'none' ? ' selected' : '' %>>Not yet</option></select></div>
+  <button class="btn secondary" type="submit">Search</button>
+</form>
+<div class="tablewrap">
+<% if (!rows.length) { %><div class="empty">No students yet. Enrol an admitted applicant from their application page.</div><% } else { %>
+<table class="cards">
+  <thead><tr><th>Student</th><th>Course</th><th class="right">Fee</th><th class="right">Paid</th><th class="right">Balance</th><th>Portal</th><th>Status</th></tr></thead>
+  <tbody>
+  <% for (const r of rows) { const bal = r.total_fee == null ? null : r.total_fee - r.paid; %>
+    <tr>
+      <td><a class="rowlink" href="/admin/students/<%= r.id %>"><%= r.name %></a><div class="small muted"><%= r.admission_no %></div></td>
+      <td data-label="Course"><%= r.course %><% if (r.intake) { %><div class="small muted"><%= r.intake %></div><% } %></td>
+      <td data-label="Fee" class="right num nowrap"><%= r.total_fee == null ? '—' : u.money(r.total_fee, s.currency) %></td>
+      <td data-label="Paid" class="right num nowrap"><%= u.money(r.paid, s.currency) %></td>
+      <td data-label="Balance" class="right num nowrap"><%- bal == null ? '—' : bal > 0 ? '<b>' + u.money(bal, s.currency) + '</b>' : '<span class="badge b-verified">Paid up</span>' %></td>
+      <td data-label="Portal"><%- r.password_hash ? '<span class="badge b-yes">Active</span>' : r.invited_at ? '<span class="badge b-pending">Invited</span>' : '<span class="badge">Not invited</span>' %></td>
+      <td><%- '<span class="badge b-' + r.status + '">' + statuses[r.status] + '</span>' %></td>
+    </tr>
+  <% } %>
+  </tbody>
+</table>
+<% } %>
+</div>
+<%- include('partials/pager') %>
+<%- include('partials/bottom') %>
