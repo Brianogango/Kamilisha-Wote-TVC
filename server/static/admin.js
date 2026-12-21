@@ -175,3 +175,26 @@
     window.addEventListener('hashchange', function () { var t = fromHash(); if (t) show(t); });
   });
 })();
+
+/* Student portal: wait for an M-Pesa prompt to be answered, and read a pasted M-Pesa message. */
+(function () {
+  var wait = document.querySelector('[data-reload]');
+  if (wait) {
+    // reload a few times while the prompt is open on the phone (about two minutes at most)
+    var key = 'kw-reload:' + location.pathname, n = Number(sessionStorage.getItem(key) || 0);
+    if (n < 15) { sessionStorage.setItem(key, n + 1); setTimeout(function () { location.reload(); }, Number(wait.getAttribute('data-reload')) * 1000); }
+  } else {
+    try { sessionStorage.removeItem('kw-reload:' + location.pathname); } catch (e) { /* private mode */ }
+  }
+  document.querySelectorAll('[data-mpesa-paste]').forEach(function (f) {
+    var msg = f.querySelector('[name=message]'), amt = f.querySelector('[name=amount]'), ref = f.querySelector('[name=reference]');
+    if (!msg) return;
+    msg.addEventListener('input', function () {
+      var t = msg.value.replace(/\s+/g, ' ');
+      var code = t.match(/\b([A-Z0-9]{10})\b(?=\s*Confirmed)/i) || t.match(/^\s*([A-Z0-9]{10})\b/i);
+      var a = t.match(/Ksh\.?\s?([\d,]+(?:\.\d{1,2})?)/i);
+      if (code && !ref.value) ref.value = code[1].toUpperCase();
+      if (a && !amt.value) amt.value = String(Math.round(Number(a[1].replace(/,/g, ''))));
+    });
+  });
+})();

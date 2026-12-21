@@ -2,8 +2,8 @@
 <div class="pagehead"><div><h1>My documents</h1><p>Your ID, certificates and photo, kept safely by the office.</p></div></div>
 <div class="split">
   <section class="card" aria-labelledby="h-list">
-    <h2 id="h-list">On file</h2>
-    <% if (!docs.length) { %><p class="muted">No documents yet.</p><% } else { %>
+    <div class="shead"><span class="sicon"><%- u.icon('file') %></span><h2 id="h-list">On file</h2></div>
+    <% if (!docs.length) { %><div class="empty"><%- u.icon('file') %><p>No documents yet. Upload your ID, certificates and a passport photo.</p></div><% } else { %>
     <ul class="doclist">
       <% for (const d of docs) { %>
       <li>
@@ -29,7 +29,7 @@
     <% } else { %>
     <form class="card" method="post" action="/portal/documents" enctype="multipart/form-data" aria-labelledby="h-up">
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
-      <div class="shead"><span class="sicon"><%- u.icon('file') %></span><h2 id="h-up">Upload a document</h2></div>
+      <div class="shead"><span class="sicon blue"><%- u.icon('upload') %></span><h2 id="h-up">Upload a document</h2></div>
       <div class="field"><label for="kind">What is it?</label><select id="kind" name="kind"><% for (const k of ['id', 'certificate', 'photo', 'other']) { %><option value="<%= k %>"><%= kinds[k] %></option><% } %></select></div>
       <div class="field"><label for="label">Note (optional)</label><input id="label" name="label" type="text" maxlength="120"></div>
       <div class="field"><label for="file">File</label><input id="file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" required><div class="hint">A PDF, or a clear photo (JPG or PNG), up to 5 MB.</div></div>

@@ -111,12 +111,21 @@ module.exports = function (need) {
     if (v.email && !mail.validEmail(v.email)) { req.flash('Please check the email address.', 'error'); return res.redirect('/admin/students/' + s.id); }
     if (v.email && (await db.one('SELECT 1 FROM students WHERE lower(email) = lower(?) AND id <> ?', v.email, s.id))) { req.flash('Another student already uses that email.', 'error'); return res.redirect('/admin/students/' + s.id); }
     // only the bursar and administrators change what a student owes
-    const total = auth.can(req.user, 'payments.edit') && 'total_fee' in b ? toInt(b.total_fee) : s.total_fee;
-    if (total !== s.total_fee) await require('../../security').audit(req, 'student.fee-changed', `${s.admission_no}: ${s.total_fee ?? '-'} → ${total ?? '-'}`);
-    await db.run('UPDATE students SET name = ?, phone = ?, email = ?, id_number = ?, course = ?, intake = ?, class_time = ?, status = ?, total_fee = ?, updated_at = ? WHERE id = ?', v.name, v.phone, v.email, v.id_number, v.course, v.intake, v.class_time, v.status, total, db.now(), s.id);
+    const feeEdit = auth.can(req.user, 'payments.edit');
+    const total = feeEdit && 'total_fee' in b ? toInt(b.total_fee) : s.total_fee;
+    const plan = feeEdit && ['monthly', 'full'].includes(b.payment_plan) ? b.payment_plan : s.payment_plan;
+    const monthly = feeEdit && 'monthly_fee' in b ? (toInt(b.monthly_fee) || null) : s.monthly_fee;
+    const start = feeEdit && /^\d{4}-\d{2}-\d{2}$/.test(b.fees_start || '') && !isNaN(Date.parse(b.fees_start)) ? b.fees_start : s.fees_start;
+    if (total !== s.total_fee || plan !== s.payment_plan || monthly !== s.monthly_fee || start !== s.fees_start) {
+      await require('../../security').audit(req, 'student.fee-changed', `${s.admission_no}: fee ${s.total_fee ?? '-'} → ${total ?? '-'}, plan ${s.payment_plan} → ${plan}, monthly ${s.monthly_fee ?? '-'} → ${monthly ?? '-'}, from ${s.fees_start || '-'} → ${start || '-'}`);
+    }
+    await db.run(`UPDATE students SET name = ?, phone = ?, email = ?, id_number = ?, course = ?, intake = ?, class_time = ?, status = ?, total_fee = ?,
+      payment_plan = ?, monthly_fee = ?, fees_start = ?, updated_at = ? WHERE id = ?`,
+    v.name, v.phone, v.email, v.id_number, v.course, v.intake, v.class_time, v.status, total, plan, monthly, start, db.now(), s.id);
     const changes = [];
     if (v.status !== s.status) changes.push(`Status: ${students.statuses[s.status]} → ${students.statuses[v.status]}`);
     if (total !== s.total_fee) changes.push(`Course fee: ${util.money(s.total_fee) || 'not set'} → ${util.money(total) || 'not set'}`);
+    if (plan !== s.payment_plan || monthly !== s.monthly_fee || start !== s.fees_start) changes.push(`Payment plan: ${plan === 'full' ? 'pay in full' : 'monthly' + (monthly ? ' ' + util.money(monthly) : '')}, from ${util.date(start, false) || 'not set'}`);
     if (v.course !== s.course) changes.push(`Course: ${v.course}`);
     if (changes.length) await logActivity('student', s.id, req.user.id, 'status', { body: changes.join('\n') });
     if (!students.canSignIn(v)) await auth.studentSessions.endAllFor(s.id);

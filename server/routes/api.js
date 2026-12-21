@@ -53,6 +53,15 @@ router.get('/site', async (req, res) => {
   });
 });
 
+/* POST /api/mpesa/callback/:token: Safaricom's answer to an M-Pesa prompt sent from the student portal.
+   The token is a secret only this server and Safaricom know; anything else is ignored. */
+router.post('/mpesa/callback/:token', async (req, res) => {
+  const mpesa = require('../mpesa');
+  if (!mpesa.sameToken(req.params.token)) return res.status(404).json({ ok: false });
+  try { await mpesa.handleCallback(req.body); } catch (e) { console.error('M-Pesa callback failed:', e.message); }
+  res.json({ ResultCode: 0, ResultDesc: 'Accepted' });
+});
+
 /* POST /api/forms/:kind: application, enquiry, request or payment. */
 const kinds = new Set(['application', 'enquiry', 'request', 'payment']);
 

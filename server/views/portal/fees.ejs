@@ -1,34 +1,98 @@
 <%- include('top') %>
-<div class="pagehead"><div><h1>My fees</h1><p><%= st.course %></p></div><a class="btn secondary" href="/portal/statement">Fee statement</a></div>
-<div class="stats">
-  <div class="card stat"><span class="label">Course fee</span><span class="value"><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></span></div>
-  <div class="card stat"><span class="label">Paid</span><span class="value"><%= u.money(fees.paid, s.currency) %></span><% if (fees.pending) { %><span class="sub"><%= u.money(fees.pending, s.currency) %> being checked</span><% } %></div>
-  <div class="card stat"><span class="label">Balance</span><span class="value" style="color:var(--brown)"><%= fees.balance == null ? '—' : u.money(Math.max(0, fees.balance), s.currency) %></span></div>
-</div>
-<p class="small muted" style="margin:-4px 0 12px">Registration fee: <%= fees.registration.verified ? u.money(fees.registration.paid, s.currency) + ' received' : fees.registration.pending ? 'being checked' : 'not on record' %>. It was paid with your application, is separate from the course fee and is not refundable.</p>
-<div class="split">
-  <section class="card"><h2>Payments</h2>
-    <% if (!fees.list.length) { %><p class="muted">No payments yet.</p><% } else { %>
-    <div class="tablewrap scrollpanel" style="box-shadow:none"><table class="cards"><thead><tr><th>Date</th><th>For</th><th>Reference</th><th class="right">Amount</th><th>Status</th></tr></thead><tbody>
-    <% for (const p of fees.list) { if (p.status === 'rejected') continue; %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td data-label="For"><%= p.purpose %></td><td data-label="Reference"><%= p.method %> <%= p.reference || '' %></td><td data-label="Amount" class="right num nowrap"><%= u.money(p.amount, s.currency) %></td>
-      <td><span class="badge b-<%= p.status %>"><%= p.status === 'verified' ? 'Received' : 'Being checked' %></span></td></tr><% } %>
-    </tbody></table></div>
-    <% } %>
-  </section>
-  <div class="stack">
-    <section class="card"><h2>How to pay</h2><%- include('pay-how') %></section>
-    <form class="card" method="post" action="/portal/fees/confirm">
-      <h2>Paid by M-Pesa? Tell us</h2>
-      <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
-      <input type="hidden" name="_csrf" value="<%= csrf() %>">
-      <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">
-      <div class="field"><label for="amount">Amount (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" required></div>
-      <div class="field"><label for="reference">M-Pesa code</label><input id="reference" name="reference" type="text" placeholder="e.g. SLK4ABC123" autocapitalize="characters" required></div>
-      <div class="field"><label for="purpose">For</label><select id="purpose" name="purpose"><% for (const p of purposes) { %><option<%= p === 'Monthly instalment' ? ' selected' : '' %>><%= p %></option><% } %></select></div>
-      </div>
-      <button class="btn small" type="submit">Send</button>
-      <p class="small muted" style="margin:6px 0 0">The office checks it against the M-Pesa statement, then it shows as received.</p>
-    </form>
+<%
+  const pl = fees.plan;
+  const dueAmount = pl ? (pl.dueNow || (pl.next ? pl.next.amount : 0)) : 0;
+  const shown = fees.list.filter(p => p.status !== 'rejected');
+  const waiting = prompts.find(p => p.status === 'sent');
+  // after a failed "I have paid" form, reopen that tab
+  const msgTab = !!(error && !form.phone && (form.message || form.reference || form.amount));
+%>
+<div class="pagehead"><div><h1>My fees</h1><p><%= st.course %> · <%= !pl ? 'Fee not set yet' : pl.plan === 'full' ? 'Paying in full' : 'Monthly instalments of ' + u.money(pl.monthly, s.currency) %></p></div><a class="btn secondary" href="/portal/statement"><%- u.icon('receipt') %> Fee statement</a></div>
+
+<div class="pstats four">
+  <div class="card hl">
+    <span class="qi gold"><%- u.icon('calendar') %></span>
+    <span>
+      <% if (!pl) { %><span class="label">Amount due</span><span class="value">Ask the office</span>
+      <% } else if (!pl.next) { %><span class="label">Amount due</span><span class="value">Fully paid</span><span class="sub">Thank you</span>
+      <% } else if (pl.dueNow) { %><span class="label"><%= pl.plan === 'full' ? 'Amount owed' : 'Due now' %></span><span class="value"><%= u.money(pl.dueNow, s.currency) %></span><span class="sub due"><%= pl.plan === 'full' || pl.items.some(x => x.status === 'overdue') ? 'Was due ' + u.date(pl.next.date, false) : 'Due today' %><%= pl.plan === 'monthly' ? ' · instalment ' + pl.next.number + ' of ' + pl.next.of : '' %></span>
+      <% } else { %><span class="label"><%= pl.plan === 'full' ? 'Amount owed' : 'Next instalment' %></span><span class="value"><%= u.money(pl.next.amount, s.currency) %></span><span class="sub">Due <%= u.date(pl.next.date, false) %><%= pl.plan === 'monthly' ? ' · ' + pl.next.number + ' of ' + pl.next.of : '' %></span><% } %>
+    </span>
   </div>
+  <div class="card"><span class="qi"><%- u.icon('school') %></span><span><span class="label">Course fee</span><span class="value"><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></span></span></div>
+  <div class="card"><span class="qi green"><%- u.icon('check') %></span><span><span class="label">Paid</span><span class="value"><%= u.money(fees.paid, s.currency) %></span><% if (fees.pending) { %><span class="sub"><%= u.money(fees.pending, s.currency) %> being checked</span><% } %></span></div>
+  <div class="card"><span class="qi blue"><%- u.icon('money') %></span><span><span class="label">Balance</span><span class="value"><%= fees.balance == null ? '—' : u.money(Math.max(0, fees.balance), s.currency) %></span></span></div>
+</div>
+<p class="regnote"><%- u.icon('shield') %><span>Registration fee: <%= fees.registration.verified ? u.money(fees.registration.paid, s.currency) + ' received' : fees.registration.pending ? 'being checked' : 'not on record' %>. It was paid with your application, is separate from the course fee and is not refundable.</span></p>
+
+<div class="split">
+  <section class="card tabcard" aria-label="Payments, instalments and how to pay">
+    <div class="tabs" role="tablist" data-tabs>
+      <button type="button" role="tab" id="t-pays" aria-controls="p-pays" aria-selected="true">Payments<span class="n"><%= shown.length %></span></button>
+      <% if (pl && pl.plan === 'monthly') { %><button type="button" role="tab" id="t-plan" aria-controls="p-plan">Instalments<span class="n"><%= pl.items.length %></span></button><% } %>
+      <button type="button" role="tab" id="t-how" aria-controls="p-how">How to pay</button>
+    </div>
+    <div role="tabpanel" id="p-pays" aria-labelledby="t-pays" class="scrollpanel">
+      <% if (!shown.length) { %><div class="empty"><%- u.icon('money') %><p>No payments yet. When you pay, it shows here.</p></div><% } else { %>
+      <table class="cards"><thead><tr><th>Date</th><th>For</th><th>Reference</th><th class="right">Amount</th><th>Status</th></tr></thead><tbody>
+      <% for (const p of shown) { %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td data-label="For"><%= p.purpose %></td><td data-label="Reference"><%= p.method %> <%= p.reference || '' %></td><td data-label="Amount" class="right num nowrap"><%= u.money(p.amount, s.currency) %></td>
+        <td><span class="badge b-<%= p.status %>"><%= p.status === 'verified' ? 'Received' : 'Being checked' %></span></td></tr><% } %>
+      </tbody></table>
+      <% } %>
+    </div>
+    <% if (pl && pl.plan === 'monthly') { %>
+    <div role="tabpanel" id="p-plan" aria-labelledby="t-plan" class="scrollpanel" hidden>
+      <ol class="instal">
+        <% for (const it of pl.items) { %><li class="st-<%= it.status %>"><span class="dot" aria-hidden="true"></span><span><b>Instalment <%= it.number %></b><small>Due <%= u.date(it.date, false) %></small></span><span class="num"><%= u.money(it.amount, s.currency) %></span>
+          <span class="badge <%= { paid: 'b-verified', overdue: 'b-rejected', due: 'b-pending', part: 'b-pending', upcoming: 'b-new' }[it.status] %>"><%= { paid: 'Paid', overdue: 'Overdue', due: 'Due today', part: u.money(it.owed, s.currency) + ' left', upcoming: 'Upcoming' }[it.status] %></span></li><% } %>
+      </ol>
+      <p class="small muted" style="margin:8px 0 0">Your fee and plan were fixed when you joined. Later changes to course fees do not change them.</p>
+    </div>
+    <% } %>
+    <div role="tabpanel" id="p-how" aria-labelledby="t-how" hidden><%- include('pay-how') %></div>
+  </section>
+
+  <section class="card paybox" id="pay" aria-labelledby="h-paynow">
+    <div class="shead"><span class="sicon gold"><%- u.icon('phone') %></span><h2 id="h-paynow">Pay now</h2></div>
+    <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+    <% if (waiting) { %><div class="flash flash-info" role="status" data-reload="8">A payment prompt for <%= u.money(waiting.amount, s.currency) %> was sent to your phone. Enter your M-Pesa PIN. This page updates by itself.</div>
+    <% } else if (prompts[0] && prompts[0].status === 'paid') { %><div class="flash flash-ok" role="status">Received: <%= u.money(prompts[0].amount, s.currency) %>, M-Pesa <%= prompts[0].receipt %>. Thank you.</div>
+    <% } else if (prompts[0] && prompts[0].status === 'failed') { %><div class="flash flash-warn" role="status">The last prompt did not go through<%= prompts[0].result_desc ? ': ' + prompts[0].result_desc : '' %>. You can try again.</div><% } %>
+    <div class="tabs" role="tablist" data-tabs>
+      <button type="button" role="tab" id="t-stk" aria-controls="p-stk" aria-selected="<%= !msgTab %>">M-Pesa prompt</button>
+      <button type="button" role="tab" id="t-msg" aria-controls="p-msg" aria-selected="<%= msgTab %>">I have paid</button>
+    </div>
+    <div role="tabpanel" id="p-stk" aria-labelledby="t-stk">
+      <% if (mpesaReady) { %>
+      <form method="post" action="/portal/fees/mpesa">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="fgrid payrow2">
+          <div class="field"><label for="stk-amount">Amount (<%= s.currency %>)</label><input id="stk-amount" name="amount" type="text" inputmode="numeric" required value="<%= form.amount || (dueAmount || '') %>"></div>
+          <div class="field"><label for="stk-phone">M-Pesa phone</label><input id="stk-phone" name="phone" type="tel" autocomplete="tel" required value="<%= form.phone || st.phone || '' %>"></div>
+        </div>
+        <button class="btn gold" type="submit"><%- u.icon('phone') %> Send the prompt to my phone</button>
+        <p class="small muted" style="margin:8px 0 0">You get a pop-up on your phone. Enter your M-Pesa PIN and the payment is recorded straight away.</p>
+      </form>
+      <% } else { %>
+      <div class="paysteps">
+        <p class="small" style="margin:0 0 6px"><b><%= dueAmount ? 'Pay ' + u.money(dueAmount, s.currency) + ' by M-Pesa:' : 'Pay by M-Pesa:' %></b></p>
+        <%- include('pay-how') %>
+        <p class="small muted" style="margin:8px 0 0">Then open <b>I have paid</b> and paste the M-Pesa message. Paying straight from this page will be switched on soon.</p>
+      </div>
+      <% } %>
+    </div>
+    <div role="tabpanel" id="p-msg" aria-labelledby="t-msg" hidden>
+      <form method="post" action="/portal/fees/confirm" data-mpesa-paste>
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="field"><label for="message">Paste the M-Pesa message</label><textarea id="message" name="message" rows="2" maxlength="600" placeholder="SLK4ABC123 Confirmed. Ksh5,000.00 sent to ..."><%= form.message || '' %></textarea><div class="hint">We read the code and the amount from it. You can also type them below.</div></div>
+        <div class="fgrid payrow">
+          <div class="field"><label for="amount">Amount (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" value="<%= form.amount || '' %>"></div>
+          <div class="field"><label for="reference">M-Pesa code</label><input id="reference" name="reference" type="text" placeholder="SLK4ABC123" autocapitalize="characters" value="<%= form.reference || '' %>"></div>
+          <div class="field"><label for="purpose">For</label><select id="purpose" name="purpose"><% for (const p of purposes) { %><option<%= p === (form.purpose || (pl && pl.plan === 'full' ? 'Full course fee' : 'Monthly instalment')) ? ' selected' : '' %>><%= p %></option><% } %></select></div>
+        </div>
+        <button class="btn" type="submit">Send to the office</button>
+      </form>
+    </div>
+  </section>
 </div>
 <%- include('bottom') %>

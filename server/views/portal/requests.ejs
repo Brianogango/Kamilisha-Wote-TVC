@@ -1,13 +1,13 @@
 <%- include('top') %>
 <div class="pagehead"><div><h1>My requests</h1><p>Ask the office for letters, statements or changes. You will see when it is dealt with.</p></div></div>
 <div class="split">
-  <section class="card"><h2>Sent</h2>
-    <% if (!list.length) { %><p class="muted">Nothing yet.</p><% } else { %>
-    <ul style="list-style:none;padding:0;margin:0" class="stack"><% for (const r of list) { %><li><b><%= r.subject %></b> <span class="badge b-<%= r.status %>"><%= u.statuses.messages[r.status] %></span><div class="small muted"><%= u.date(r.created_at) %></div><% if (r.body) { %><div class="small"><%= r.body %></div><% } %></li><% } %></ul>
+  <section class="card" aria-labelledby="h-sent"><div class="shead"><span class="sicon"><%- u.icon('list') %></span><h2 id="h-sent">Sent</h2></div>
+    <% if (!list.length) { %><div class="empty"><%- u.icon('chat') %><p>Nothing yet. Your requests and their progress show here.</p></div><% } else { %>
+    <ul class="plist big"><% for (const r of list) { %><li><span><b><%= r.subject %></b><small><%= u.date(r.created_at) %></small><% if (r.body) { %><span class="small body"><%= r.body %></span><% } %></span><span class="badge b-<%= r.status %>"><%= u.statuses.messages[r.status] %></span></li><% } %></ul>
     <% } %>
   </section>
-  <form class="card" method="post" action="/portal/requests">
-    <h2>New request</h2>
+  <form class="card" method="post" action="/portal/requests" aria-labelledby="h-new">
+    <div class="shead"><span class="sicon blue"><%- u.icon('chat') %></span><h2 id="h-new">New request</h2></div>
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
     <div class="field"><label for="type">What do you need?</label><select id="type" name="type"><% for (const t of requestTypes) { %><option><%= t %></option><% } %></select></div>
     <div class="field"><label for="body">Details</label><textarea id="body" name="body" rows="5" maxlength="3000"></textarea></div>

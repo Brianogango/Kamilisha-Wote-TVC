@@ -42,6 +42,12 @@ const config = {
     consumerKey: env.MPESA_CONSUMER_KEY || '',
     consumerSecret: env.MPESA_CONSUMER_SECRET || '',
     passkey: env.MPESA_PASSKEY || '',
+    // paybill (CustomerPayBillOnline) or till (CustomerBuyGoodsOnline)
+    type: (env.MPESA_TYPE || 'paybill').toLowerCase() === 'till' ? 'till' : 'paybill',
+    // for a till the money goes to this store number; defaults to the shortcode
+    partyB: env.MPESA_PARTY_B || '',
+    // the secret part of the address Safaricom calls back on; made from APP_SECRET when not set
+    callbackToken: env.MPESA_CALLBACK_TOKEN || '',
   },
 };
 
@@ -52,5 +58,7 @@ if (!config.secret) {
   }
   config.secret = crypto.randomBytes(32).toString('hex');
 }
+
+if (!config.mpesa.callbackToken) config.mpesa.callbackToken = crypto.createHmac('sha256', config.secret).update('mpesa-callback').digest('hex').slice(0, 32);
 
 module.exports = config;
