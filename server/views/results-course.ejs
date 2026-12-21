@@ -1,0 +1,53 @@
+<%- include('partials/top') %>
+<div class="crumbs"><a href="/admin/results">Results and certificates</a> / <%= c.name %></div>
+<%
+  const totalW = list.reduce((n, a) => n + a.weight, 0);
+  const pw = totalW ? Math.round(list.filter(a => a.kind === 'practical').reduce((n, a) => n + a.weight, 0) / totalW * 100) : 0;
+%>
+<div class="pagehead"><div><h1><%= c.name %></h1><p><%= list.length %> assessment<%= list.length === 1 ? '' : 's' %> · <%= pw %>% practical · pass mark <%= PASS %>%</p></div>
+  <form method="get" class="row"><label class="small" for="intake">Intake</label><select id="intake" name="intake" data-autosubmit><option value="">All</option><% for (const i of intakes) { %><option<%= i === intake ? ' selected' : '' %>><%= i %></option><% } %></select><noscript><button class="btn secondary small">Show</button></noscript></form></div>
+
+<details class="more" style="margin-bottom:12px"<%= list.length ? '' : ' open' %>><summary>Assessments for this course (<%= list.length %>)</summary><div>
+  <% if (list.length) { %>
+  <div class="tablewrap" style="box-shadow:none;margin-bottom:10px"><table class="cards"><thead><tr><th>Name</th><th>Type</th><th>Out of</th><th>Counts</th><th>Order</th><th></th></tr></thead><tbody>
+  <% for (const a of list) { const f = 'a' + a.id; %>
+    <tr><td><input form="<%= f %>" name="name" type="text" value="<%= a.name %>" aria-label="Name"></td>
+      <td data-label="Type"><select form="<%= f %>" name="kind" aria-label="Type"><option value="practical"<%= a.kind === 'practical' ? ' selected' : '' %>>Practical</option><option value="theory"<%= a.kind === 'theory' ? ' selected' : '' %>>Theory</option></select></td>
+      <td data-label="Out of"><input form="<%= f %>" name="max_score" type="text" inputmode="numeric" value="<%= a.max_score %>" style="width:80px" aria-label="Out of"></td>
+      <td data-label="Counts"><input form="<%= f %>" name="weight" type="text" inputmode="numeric" value="<%= a.weight %>" style="width:70px" aria-label="Weight"></td>
+      <td data-label="Order"><input form="<%= f %>" name="sort_order" type="text" inputmode="numeric" value="<%= a.sort_order %>" style="width:60px" aria-label="Order"></td>
+      <td class="nowrap"><form id="<%= f %>" method="post" action="/admin/results/assessments/<%= a.id %>" class="inline"><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn small" type="submit">Save</button>
+        <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Remove <%= a.name %> and every mark entered for it?">Remove</button></form></td></tr>
+  <% } %>
+  </tbody></table></div>
+  <% } %>
+  <form method="post" action="/admin/results/course/<%= c.id %>/assessments" class="fgrid" style="grid-template-columns:minmax(200px,2fr) repeat(4,minmax(90px,1fr))">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field"><label for="na">New assessment</label><input id="na" name="name" type="text" placeholder="e.g. Practical project 1" required></div>
+    <div class="field"><label for="nk">Type</label><select id="nk" name="kind"><option value="practical">Practical</option><option value="theory">Theory</option></select></div>
+    <div class="field"><label for="nm">Out of</label><input id="nm" name="max_score" type="text" inputmode="numeric" value="100"></div>
+    <div class="field"><label for="nw">Counts (weight)</label><input id="nw" name="weight" type="text" inputmode="numeric" value="20"></div>
+    <div class="field" style="align-self:end"><button class="btn" type="submit">Add</button></div>
+  </form>
+</div></details>
+
+<% if (!list.length) { %><div class="empty card"><b>Add the first assessment above.</b><br>Then the marks sheet for <%= c.name %> appears here.</div>
+<% } else if (!rows.length) { %><div class="empty card"><b>No students on this course<%= intake ? ' in ' + intake : '' %> yet.</b></div>
+<% } else { %>
+<form method="post" action="/admin/results/course/<%= c.id %>/marks">
+  <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="intake" value="<%= intake %>">
+  <div class="tablewrap marksheet"><table>
+    <thead><tr><th>Student</th><% for (const a of list) { %><th class="right" title="<%= a.kind === 'practical' ? 'Practical' : 'Theory' %>, counts <%= a.weight %>"><%= a.name %><small>/<%= a.max_score %> · <%= a.kind === 'practical' ? 'P' : 'T' %><%= a.weight %></small></th><% } %><th class="right">Final</th><th>Grade</th></tr></thead>
+    <tbody>
+    <% for (const row of rows) { const locked = !!row.s.certificate_no; %>
+      <tr><td><a href="/admin/students/<%= row.s.id %>#results"><b><%= row.s.name %></b></a><div class="small muted"><%= row.s.admission_no %><%= locked ? ' · certificate issued' : '' %></div></td>
+        <% for (const a of list) { %><td class="right"><input name="m_<%= row.s.id %>_<%= a.id %>" type="text" inputmode="decimal" value="<%= row.scores[a.id] ?? '' %>" aria-label="<%= row.s.name %>, <%= a.name %>, out of <%= a.max_score %>"<%= locked ? ' disabled' : '' %>></td><% } %>
+        <td class="right num"><b><%= row.r.pct == null ? '—' : row.r.pct + '%' %></b><% if (!row.r.complete && row.r.entered) { %><div class="small muted">so far</div><% } %></td>
+        <td><% if (row.r.grade) { %><span class="badge <%= row.r.passed ? 'b-verified' : 'b-rejected' %>"><%= row.r.grade %></span><% } else { %><span class="small muted"><%= row.r.entered %>/<%= list.length %></span><% } %></td></tr>
+    <% } %>
+    </tbody>
+  </table></div>
+  <div class="row mt"><button class="btn" type="submit">Save marks</button><span class="small muted">Leave a box empty if there is no mark yet. Marks are locked once a certificate is issued.</span></div>
+</form>
+<% } %>
+<%- include('partials/bottom') %>

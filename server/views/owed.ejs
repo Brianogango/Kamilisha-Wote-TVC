@@ -1,0 +1,41 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Fees owed</h1><p>Worked out from each student's own fee, plan and start date. Pending payments are not counted until verified.</p></div>
+  <div class="row">
+    <a class="btn secondary" href="<%= u.qs(query, { export: 'csv' }) %>">Download CSV</a>
+    <% if (can('payments.edit') && totals.dueCount) { %><form method="post" action="/admin/owed/remind-all" class="inline" data-confirm="Email a reminder to everyone with money due now? Anyone reminded in the last <%= gap %> days is skipped."><input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn" type="submit"<%= mailReady ? '' : ' disabled title="Email is not set up on the server"' %>>Email everyone due now</button></form><% } %>
+  </div></div>
+<div class="stats">
+  <a class="card stat tone-red" href="?show=due"><span class="label">Due now</span><span class="value num"><%= u.money(totals.due, s.currency) %></span><span class="sub"><%= totals.dueCount %> student<%= totals.dueCount === 1 ? '' : 's' %></span></a>
+  <a class="card stat tone-gold" href="?show=soon"><span class="label">Due in the next 7 days</span><span class="value num"><%= u.money(totals.soon, s.currency) %></span><span class="sub"><%= totals.soonCount %> student<%= totals.soonCount === 1 ? '' : 's' %></span></a>
+  <div class="card stat<%= totals.late30 ? ' tone-red' : '' %>"><span class="label">More than 30 days late</span><span class="value"><%= totals.late30 %></span><span class="sub">Call these first</span></div>
+</div>
+<nav class="tabs" aria-label="Show">
+  <a href="?show=due" aria-current="<%= show === 'due' %>">Due now <b><%= totals.dueCount %></b></a>
+  <a href="?show=soon" aria-current="<%= show === 'soon' %>">Due soon <b><%= totals.soonCount %></b></a>
+  <a href="?show=all" aria-current="<%= show === 'all' %>">Both</a>
+</nav>
+<div class="tablewrap">
+<% if (!rows.length) { %><div class="empty"><b>Nobody here.</b><br><%= show === 'soon' ? 'No instalments fall due in the next 7 days.' : 'No student has money due right now.' %></div><% } else { %>
+<table class="cards">
+  <thead><tr><th>Student</th><th>Course and plan</th><th class="right">Due</th><th>When</th><th class="right">Balance</th><th>Last reminder</th><th><span style="position:absolute;left:-9999px">Remind</span></th></tr></thead>
+  <tbody>
+  <% for (const r of rows) { const pl = r.plan; %>
+    <tr>
+      <td><div class="person"><span class="initials <%= u.tint(r.name) %>" aria-hidden="true"><%= u.initials(r.name) %></span><div><a class="rowlink" href="/admin/students/<%= r.id %>"><%= r.name %></a><div class="small muted"><%= r.admission_no %> · <%= r.phone || 'no phone' %></div></div></div></td>
+      <td data-label="Course"><%= r.course %><div class="small muted"><%= pl.plan === 'full' ? 'Pays in full' : 'Instalment ' + pl.next.number + ' of ' + pl.next.of + ' · ' + u.money(pl.monthly, s.currency) + ' a month' %></div></td>
+      <td data-label="Due" class="right num nowrap"><b><%= u.money(pl.dueNow || pl.next.amount, s.currency) %></b></td>
+      <td data-label="When" class="nowrap"><%= u.date(pl.next.date, false) %><div><% if (r.daysLate) { %><span class="badge b-rejected"><%= r.daysLate %> day<%= r.daysLate === 1 ? '' : 's' %> late</span><% } else if (pl.dueNow) { %><span class="badge b-pending">Due today</span><% } else { %><span class="badge b-new">Upcoming</span><% } %></div></td>
+      <td data-label="Balance" class="right num nowrap"><%= u.money(pl.balance, s.currency) %></td>
+      <td data-label="Last reminder" class="small nowrap"><%= r.last_reminded_at ? u.ago(r.last_reminded_at) : '—' %></td>
+      <td class="nowrap">
+        <% if (r.phone) { %><a class="btn secondary small" href="<%= wa(r) %>" target="_blank" rel="noopener">WhatsApp</a><% } %>
+        <% if (can('payments.edit') && r.email) { %><form method="post" action="/admin/owed/<%= r.id %>/remind" class="inline"><input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="show" value="<%= show %>"><button class="btn small" type="submit"<%= mailReady ? '' : ' disabled' %>>Email</button></form><% } %>
+      </td>
+    </tr>
+  <% } %>
+  </tbody>
+</table>
+<% } %>
+</div>
+<p class="small muted mt">Reminders use the "Fee reminder" message under Reply templates. Change the wording there.</p>
+<%- include('partials/bottom') %>

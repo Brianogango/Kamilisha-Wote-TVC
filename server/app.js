@@ -49,6 +49,8 @@ function createApp() {
   /* The public website: only the pages and the assets folder are served, never the server code,
      the .env file or the database. */
   app.use(siteHelmet);
+  // photos staff add for the gallery and trainer profiles
+  app.get('/media/:name', require('./media').serve);
   app.use('/assets', express.static(path.join(config.siteDir, 'assets'), { maxAge: config.production ? '1d' : 0, index: false, dotfiles: 'deny' }));
   const allowed = /^[\w-]+\.(html|txt|xml)$/;
   app.get('/', (req, res) => res.sendFile(path.join(config.siteDir, 'index.html')));

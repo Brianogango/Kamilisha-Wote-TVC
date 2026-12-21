@@ -1,0 +1,18 @@
+<section class="card receipt">
+  <div class="row between">
+    <div class="authlogo" style="margin:0"><img src="/admin/logo.png" alt=""><div><b><%= s.school_name %></b><span class="muted small"><%= s.address %> · <%= s.phone %></span></div></div>
+    <div class="right"><h1 style="font-size:20px;margin:0">Official receipt</h1><div class="code" style="display:inline-block;margin-top:4px"><%= u.receiptNo(p) %></div></div>
+  </div>
+  <div class="rcpt-amount"><span class="muted small">Amount received</span><b><%= u.money(p.amount, s.currency) %></b></div>
+  <dl class="dl">
+    <dt>Received from</dt><dd><%= student ? student.name : p.name %></dd>
+    <% if (student) { %><dt>Admission no.</dt><dd><%= student.admission_no %></dd><% } %>
+    <dt>Course</dt><dd><%= (student && student.course) || p.course || '—' %></dd>
+    <dt>For</dt><dd><%= p.purpose %><%= p.purpose === 'Registration fee' ? ' (not refundable)' : '' %></dd>
+    <dt>Paid by</dt><dd><%= p.method %><%= p.reference ? ', ' + p.reference : '' %></dd>
+    <dt>Date paid</dt><dd><%= u.date(p.created_at, false) %></dd>
+    <dt>Confirmed</dt><dd><%= u.date(p.verified_at, false) %><%= locals.verifier ? ' by ' + verifier.name : p.source === 'mpesa' ? ' by M-Pesa' : '' %></dd>
+    <% if (fees && fees.balance != null && p.purpose !== 'Registration fee') { %><dt>Course fee balance</dt><dd><b><%= fees.balance <= 0 ? 'Fully paid' : u.money(fees.balance, s.currency) %></b> <span class="muted small">as at <%= u.date(new Date().toISOString(), false) %></span></dd><% } %>
+  </dl>
+  <p class="small muted mt" style="margin-bottom:0">This receipt was produced by the <%= s.short_name %> system. Check it any time with the office on <%= s.phone %>, quoting <%= u.receiptNo(p) %>.</p>
+</section>

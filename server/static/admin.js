@@ -198,3 +198,8 @@
     });
   });
 })();
+
+/* A filter that applies as soon as it changes, such as the intake on the marks sheet. */
+document.addEventListener('change', function (e) {
+  if (e.target.matches && e.target.matches('select[data-autosubmit]') && e.target.form) e.target.form.submit();
+});

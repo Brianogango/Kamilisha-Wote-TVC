@@ -17,7 +17,7 @@
   <div class="inner">
     <a class="brand" href="/portal"><img src="/admin/logo.png" alt=""><span><b><%= s.short_name %></b><small>Student portal</small></span></a>
     <nav class="pnav" aria-label="Portal">
-      <% for (const [href, label, key, ic] of [['/portal', 'Home', 'home', 'home'], ['/portal/fees', 'Fees', 'fees', 'money'], ['/portal/documents', 'Documents', 'documents', 'file'], ['/portal/requests', 'Requests', 'requests', 'chat'], ['/portal/account', 'Account', 'account', 'user']]) { %>
+      <% for (const [href, label, key, ic] of [['/portal', 'Home', 'home', 'home'], ['/portal/fees', 'Fees', 'fees', 'money'], ['/portal/results', 'Results', 'results', 'award'], ['/portal/documents', 'Documents', 'documents', 'file'], ['/portal/requests', 'Requests', 'requests', 'chat'], ['/portal/account', 'Account', 'account', 'user']]) { %>
       <a href="<%= href %>"<% if (locals.active === key) { %> aria-current="page"<% } %>><%- u.icon(ic) %><span><%= label %></span></a>
       <% } %>
     </nav>

@@ -91,7 +91,10 @@ module.exports = function (need) {
     const requests = await db.all('SELECT id, subject, status, created_at FROM messages WHERE student_id = ? ORDER BY id DESC LIMIT 20', s.id);
     const inviteLink = req.session.data.inviteLink && req.session.data.inviteLink.id === s.id ? req.session.data.inviteLink.url : null;
     if (inviteLink) delete req.session.data.inviteLink;
+    const resultsMod = require('../../results');
+    const res2 = await resultsMod.forStudent(s);
     res.render('student', {
+      result: res2, certBlockers: resultsMod.blockers(s, fees, res2), PASS: resultsMod.PASS,
       title: s.name, active: 'students', st: s, fees, app, regPaid, courses, intakes, requests, inviteLink,
       statuses: students.statuses, activity: await activityFor('student', s.id), mailReady: mail.mailReady(),
       inviteValid: s.invite_expires && s.invite_expires > Date.now(), purposes: util.paymentPurposes, methods: util.paymentMethods,

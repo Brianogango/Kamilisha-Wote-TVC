@@ -1,7 +1,8 @@
 <%- include('partials/top') %>
 <div class="crumbs"><a href="/admin/payments">Payments</a> / <%= p.reference || '#' + p.id %></div>
 <div class="pagehead"><div><h1>Payment from <%= p.name %> <%- '<span class="badge b-' + p.status + '" style="vertical-align:middle">' + u.statuses.payments[p.status] + '</span>' %></h1>
-  <p><%= p.purpose %> · <%= p.method %> · <%= u.date(p.created_at) %> · sent from the <%= p.source %></p></div></div>
+  <p><%= p.purpose %> · <%= p.method %> · <%= u.date(p.created_at) %> · sent from the <%= p.source %></p></div>
+  <% if (p.status === 'verified') { %><a class="btn secondary" href="/admin/payments/<%= p.id %>/receipt">Receipt <%= u.receiptNo(p) %></a><% } %></div>
 <div class="split">
   <div class="stack">
     <section class="card dark">

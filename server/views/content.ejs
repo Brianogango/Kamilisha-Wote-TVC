@@ -1,0 +1,101 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Website news, photos and trainers</h1><p>What you publish here shows on the News, Gallery and About pages within a minute. Drafts stay hidden.</p></div></div>
+
+<section class="card tabcard" aria-label="News and events, gallery and trainers">
+  <div class="tabs" role="tablist" data-tabs>
+    <button type="button" role="tab" id="t-news" aria-controls="news" aria-selected="true">News and events<span class="n"><%= posts.length %></span></button>
+    <button type="button" role="tab" id="t-gal" aria-controls="gallery">Gallery<span class="n"><%= photos.length %></span></button>
+    <button type="button" role="tab" id="t-tr" aria-controls="trainers">Trainers<span class="n"><%= trainers.length %></span></button>
+  </div>
+
+  <!-- News and events -->
+  <div role="tabpanel" id="news" aria-labelledby="t-news">
+    <div class="split content-split">
+      <div class="scrollpanel">
+        <% if (!posts.length) { %><div class="empty"><b>Nothing yet.</b><br>The News page shows its own starter text until you publish something.</div><% } %>
+        <% for (const p of posts) { %>
+        <details class="citem">
+          <summary><span class="badge <%= p.published ? 'b-verified' : 'b-pending' %>"><%= p.published ? 'On the website' : 'Draft' %></span>
+            <b><%= p.title %></b><span class="small muted"><%= p.kind === 'event' ? 'Event · ' + u.date(p.event_date, false) : 'News · ' + u.date(p.created_at, false) %></span></summary>
+          <form method="post" action="/admin/content/posts/<%= p.id %>">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>">
+            <%- include('partials/post-fields', { p, idp: 'p' + p.id }) %>
+            <div class="row"><button class="btn small" type="submit">Save</button>
+              <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Remove &quot;<%= p.title %>&quot; from the website for good?">Delete</button></div>
+          </form>
+        </details>
+        <% } %>
+      </div>
+      <form method="post" action="/admin/content/posts/new" class="card soft" aria-labelledby="h-newpost">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="shead"><span class="sicon green"><%- u.icon('edit') %></span><h2 id="h-newpost">Add news or an event</h2></div>
+        <%- include('partials/post-fields', { p: { kind: 'news', published: true }, idp: 'np' }) %>
+        <button class="btn" type="submit">Add</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Gallery -->
+  <div role="tabpanel" id="gallery" aria-labelledby="t-gal" hidden>
+    <div class="split content-split">
+      <div class="scrollpanel">
+        <% if (!photos.length) { %><div class="empty"><b>No photos yet.</b><br>The Gallery page shows the course posters until you add photos.</div><% } %>
+        <div class="photogrid">
+        <% for (const g of photos) { %>
+          <form method="post" action="/admin/content/photos/<%= g.id %>" class="photo<%= g.published ? '' : ' off' %>">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>">
+            <img src="/media/<%= g.stored_name %>" alt="<%= g.caption || g.category %>" loading="lazy">
+            <label class="sr" for="gc<%= g.id %>">Caption</label><input id="gc<%= g.id %>" name="caption" type="text" value="<%= g.caption %>" placeholder="Caption" maxlength="150">
+            <div class="row" style="gap:6px">
+              <label class="sr" for="gk<%= g.id %>">Category</label><select id="gk<%= g.id %>" name="category"><% for (const c of categories) { %><option<%= c === g.category ? ' selected' : '' %>><%= c %></option><% } %></select>
+              <label class="sr" for="go<%= g.id %>">Order</label><input id="go<%= g.id %>" name="sort_order" type="number" min="0" max="999" value="<%= g.sort_order %>" title="Order: lower numbers show first" style="width:64px">
+            </div>
+            <label class="check small"><input type="checkbox" name="published" value="1"<%= g.published ? ' checked' : '' %>> Show on the website</label>
+            <div class="row" style="gap:6px"><button class="btn small" type="submit">Save</button>
+              <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Delete this photo for good?">Delete</button></div>
+          </form>
+        <% } %>
+        </div>
+      </div>
+      <form method="post" action="/admin/content/photos/new" enctype="multipart/form-data" class="card soft" aria-labelledby="h-newphoto">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="shead"><span class="sicon green"><%- u.icon('upload') %></span><h2 id="h-newphoto">Add a photo</h2></div>
+        <div class="field"><label for="np-file">Photo</label><input id="np-file" name="file" type="file" accept="image/jpeg,image/png" required><div class="hint">JPG or PNG, up to 5 MB. Anyone can see website photos, so only use ones the people in them agreed to.</div></div>
+        <div class="field"><label for="np-cat">Category</label><input id="np-cat" name="category" type="text" list="cats" value="Events" maxlength="40" required><datalist id="cats"><% for (const c of categories) { %><option value="<%= c %>"><% } %></datalist><div class="hint">Becomes a filter button on the Gallery page.</div></div>
+        <div class="field"><label for="np-cap">Caption</label><input id="np-cap" name="caption" type="text" maxlength="150" placeholder="e.g. Graduation day, March 2026"></div>
+        <input type="hidden" name="published" value="1">
+        <button class="btn" type="submit">Upload</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Trainers -->
+  <div role="tabpanel" id="trainers" aria-labelledby="t-tr" hidden>
+    <div class="split content-split">
+      <div class="scrollpanel">
+        <% if (!trainers.length) { %><div class="empty"><b>No trainers yet.</b><br>The About page shows placeholders until you add trainers.</div><% } %>
+        <% for (const t of trainers) { %>
+        <details class="citem">
+          <summary><% if (t.photo) { %><img class="avatar" src="/media/<%= t.photo %>" alt=""><% } else { %><span class="initials <%= u.tint(t.name) %>" aria-hidden="true"><%= u.initials(t.name) %></span><% } %>
+            <b><%= t.name %></b><span class="small muted"><%= t.title || t.courses || '' %></span>
+            <span class="badge <%= t.show_on_site ? 'b-verified' : 'b-new' %>"><%= t.show_on_site ? 'On the website' : 'Staff list only' %></span></summary>
+          <form method="post" action="/admin/content/trainers/<%= t.id %>" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>">
+            <%- include('partials/trainer-fields', { t, idp: 't' + t.id }) %>
+            <% if (t.photo) { %><label class="check small"><input type="checkbox" name="remove_photo" value="1"> Remove the photo</label><% } %>
+            <div class="row"><button class="btn small" type="submit">Save</button>
+              <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Remove <%= t.name %>?">Delete</button></div>
+          </form>
+        </details>
+        <% } %>
+      </div>
+      <form method="post" action="/admin/content/trainers/new" enctype="multipart/form-data" class="card soft scrollpanel" aria-labelledby="h-newtr">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="shead"><span class="sicon green"><%- u.icon('edit') %></span><h2 id="h-newtr">Add a trainer</h2></div>
+        <%- include('partials/trainer-fields', { t: { show_on_site: true, sort_order: 99 }, idp: 'nt' }) %>
+        <button class="btn" type="submit">Add trainer</button>
+      </form>
+    </div>
+  </div>
+</section>
+<%- include('partials/bottom') %>
