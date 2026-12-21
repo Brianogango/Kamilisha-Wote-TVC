@@ -174,7 +174,7 @@ router.get('/', async (req, res) => {
     pendingAmount: (await db.val("SELECT COALESCE(SUM(amount),0) n FROM payments WHERE status = 'pending'")),
     collectedMonth: (await db.val("SELECT COALESCE(SUM(amount),0) n FROM payments WHERE status = 'verified' AND COALESCE(verified_at, created_at) >= ?", month)),
   };
-  const recentApps = await db.all('SELECT id, ref, name, course, status, created_at FROM applications ORDER BY id DESC LIMIT 6');
+  const recentApps = await db.all('SELECT id, ref, name, course, status, created_at FROM applications ORDER BY id DESC LIMIT 5');
   const recentMsgs = await db.all('SELECT id, kind, subject, name, status, created_at FROM messages ORDER BY id DESC LIMIT 5');
   const byCourse = (await db.all(`SELECT course, COUNT(*) n, SUM(CASE WHEN status IN ('admitted','enrolled') THEN 1 ELSE 0 END) admitted
     FROM applications WHERE created_at >= ? GROUP BY course ORDER BY n DESC`, new Date(Date.now() - 90 * 86400000).toISOString()));

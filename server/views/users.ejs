@@ -12,10 +12,15 @@
   <div class="card stat <%= with2fa === activeUsers.length ? 'tone-green' : 'tone-gold' %>"><span class="label">Two-step sign-in on</span><span class="value"><%= with2fa %> of <%= activeUsers.length %></span><span class="sub"><%= require2fa ? 'Required for everyone' : 'Not required yet' %></span></div>
   <a class="card stat <%= failed ? 'tone-red' : 'tone-green' %>" href="/admin/users/log?type=failed"><span class="label">Failed sign-ins, last 24 h</span><span class="value"><%= failed %></span><span class="sub"><%= failed ? 'See who and from where' : 'Nothing unusual' %></span></a>
 </div>
-<% if (!require2fa && with2fa < activeUsers.length) { %><div class="callout gold" style="margin-bottom:16px"><b>Tip:</b> require two-step sign-in for everyone in <a href="/admin/settings#security">Settings → Security</a>. A stolen password alone is then not enough to get in.</div><% } %>
+<% if (!require2fa && with2fa < activeUsers.length) { %><div class="callout gold small" style="margin-bottom:12px"><b>Tip:</b> require two-step sign-in for everyone in <a href="/admin/settings#security">Settings → Security</a>. A stolen password alone is then not enough to get in.</div><% } %>
 
-<h2>Staff</h2>
-<div class="tiles">
+<div class="tabs" role="tablist" data-tabs>
+  <button type="button" role="tab" id="ut-staff" aria-controls="up-staff" aria-selected="true">Staff<span class="n"><%= users.length %></span></button>
+  <button type="button" role="tab" id="ut-add" aria-controls="add-staff">Add a staff member</button>
+  <button type="button" role="tab" id="ut-roles" aria-controls="up-roles">What each role can do</button>
+  <button type="button" role="tab" id="ut-recent" aria-controls="up-recent">Recent activity</button>
+</div>
+<div class="tiles" role="tabpanel" id="up-staff" aria-labelledby="ut-staff">
 <% for (const x of users) { %>
   <article class="tile<%= x.active ? '' : ' off' %>">
     <div class="person"><span class="initials lg <%= u.tint(x.name) %>" aria-hidden="true"><%= u.initials(x.name) %></span>
@@ -39,19 +44,20 @@
     </div></details>
   </article>
 <% } %>
-  <form class="tile" id="add-staff" method="post" action="/admin/users/new" autocomplete="off" style="border-style:dashed">
-    <div class="shead" style="margin:0"><span class="sicon green"><%- u.icon('user') %></span><div><h3>Add a staff member</h3><p>Give them the password in person and ask them to change it.</p></div></div>
+</div>
+  <form class="card" id="add-staff" role="tabpanel" aria-labelledby="ut-add" hidden method="post" action="/admin/users/new" autocomplete="off">
+    <p class="small muted">Give them the password in person and ask them to change it at their first sign-in.</p>
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="fgrid">
     <div class="field" style="margin:0"><label for="nn">Name</label><input id="nn" name="name" type="text" required></div>
     <div class="field" style="margin:0"><label for="ne">Email</label><input id="ne" name="email" type="email" required></div>
     <div class="field" style="margin:0"><label for="nr">Role</label><select id="nr" name="role"><% for (const [k, r] of Object.entries(roles)) { %><option value="<%= k %>"<%= k === 'admissions' ? ' selected' : '' %>><%= r.label %></option><% } %></select></div>
     <div class="field" style="margin:0"><label for="np">Starting password</label><input id="np" name="password" type="password" autocomplete="new-password" minlength="10" required><div class="hint">At least 10 characters.</div></div>
-    <div class="foot"><button class="btn" type="submit">Add staff member</button></div>
+    </div>
+    <button class="btn mt" type="submit">Add staff member</button>
   </form>
-</div>
 
-<div class="split mt" style="margin-top:28px">
-  <section class="card">
+  <section class="card" role="tabpanel" id="up-roles" aria-labelledby="ut-roles" hidden>
     <div class="shead"><span class="sicon"><%- u.icon('key') %></span><div><h2>What each role can do</h2><p>Give people the smallest role that covers their work.</p></div></div>
     <div class="rolegrid">
       <% for (const [k, r] of Object.entries(roles)) { %>
@@ -60,7 +66,7 @@
       <% } %>
     </div>
   </section>
-  <section class="card">
+  <section class="card scrollpanel" role="tabpanel" id="up-recent" aria-labelledby="ut-recent" hidden>
     <div class="shead"><span class="sicon red"><%- u.icon('shield') %></span><h2>Recent activity</h2><a class="right-end small" href="/admin/users/log">See all</a></div>
     <% if (!recent.length) { %><p class="muted">Nothing logged yet.</p><% } else { %>
     <ul class="timeline">
@@ -70,5 +76,4 @@
     </ul>
     <% } %>
   </section>
-</div>
 <%- include('partials/bottom') %>

@@ -4,7 +4,7 @@ const db = require('../../db');
 const { clean, toInt, templateVars } = require('../../util');
 
 const placeholders = [
-  ['first_name', 'First name'], ['name', 'Full name'], ['course', 'Course'], ['intake', 'Intake'], ['ref', 'Application number'], ['phone_applicant', 'Their phone'],
+  ['first_name', 'First name'], ['name', 'Full name'], ['course', 'Course'], ['intake', 'Intake'], ['ref', 'Application number'], ['admission_no', 'Admission number'], ['phone_applicant', 'Their phone'],
   ['registration_fee', 'Registration fee'], ['full_fee', 'Course fee'], ['payment_details', 'How to pay'], ['paybill', 'Paybill'],
   ['account', 'Account to type'], ['phone', 'School phone'], ['school', 'School name'], ['short_name', 'Short name'], ['address', 'Address'],
 ];

@@ -2,7 +2,11 @@
 <div class="pagehead"><div><h1>Courses and fees</h1><p>What you set here shows on the website's fees table, the application form and the student portal within a minute.</p></div></div>
 
 <% const hasMpesa = !!(s.paybill || s.till), hasBank = !!s.bank_account; %>
-<section class="card paycard" id="payment" aria-labelledby="h-pay">
+<div class="tabs" role="tablist" data-tabs>
+  <button type="button" role="tab" id="tab-courses" aria-controls="courses" aria-selected="true">Courses and fees<span class="n"><%= courses.length %></span></button>
+  <button type="button" role="tab" id="tab-pay" aria-controls="payment">Where learners pay <span class="badge <%= hasMpesa || hasBank ? 'b-yes' : 'b-no' %>" style="margin-left:4px"><%= hasMpesa || hasBank ? 'set' : 'not set' %></span></button>
+</div>
+<section class="card paycard" id="payment" aria-labelledby="h-pay" role="tabpanel" hidden>
   <div class="row between paycard-head">
     <div>
       <h2 id="h-pay" class="mt0">Where learners pay</h2>
@@ -18,8 +22,13 @@
   <div class="split">
     <form method="post" action="/admin/fees/payment" class="payform" data-pay-form>
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="tabs" role="tablist" data-tabs>
+        <button type="button" role="tab" id="pt-mpesa" aria-controls="pp-mpesa" aria-selected="true">M-Pesa</button>
+        <button type="button" role="tab" id="pt-bank" aria-controls="pp-bank">Bank account</button>
+        <button type="button" role="tab" id="pt-web" aria-controls="pp-web">Fee rules and website</button>
+      </div>
 
-      <fieldset class="paybox">
+      <fieldset class="paybox" role="tabpanel" id="pp-mpesa" aria-labelledby="pt-mpesa">
         <legend><span class="paybox-icon mpesa" aria-hidden="true">M</span>M-Pesa</legend>
         <div class="grid g2">
           <div class="field"><label for="paybill">Paybill (business) number</label><input id="paybill" name="paybill" type="text" inputmode="numeric" maxlength="10" autocomplete="off" value="<%= s.paybill %>" placeholder="e.g. 123456"><div class="hint">The 5 to 7 digit number learners enter under Pay Bill.</div></div>
@@ -37,7 +46,7 @@
         </div>
       </fieldset>
 
-      <fieldset class="paybox">
+      <fieldset class="paybox" role="tabpanel" id="pp-bank" aria-labelledby="pt-bank" hidden>
         <legend><span class="paybox-icon bank" aria-hidden="true">B</span>Bank account</legend>
         <div class="grid g2">
           <div class="field"><label for="bank_name">Bank</label><input id="bank_name" name="bank_name" type="text" value="<%= s.bank_name %>" placeholder="e.g. Equity Bank"></div>
@@ -48,10 +57,10 @@
         <p class="hint mt0">Leave the account number empty to hide the bank option.</p>
       </fieldset>
 
-      <fieldset class="paybox">
+      <fieldset class="paybox" role="tabpanel" id="pp-web" aria-labelledby="pt-web" hidden>
         <legend><span class="paybox-icon web" aria-hidden="true">W</span>On the website</legend>
         <label class="check"><input type="checkbox" name="show_fees_public" value="1"<%= s.show_fees_public === '1' ? ' checked' : '' %>> <span>Show fee amounts on the public website<br><span class="hint">Untick to show "Ask us" instead of amounts.</span></span></label>
-        <div class="field"><label for="fee_rules">Fee rules</label><textarea id="fee_rules" name="fee_rules" rows="6"><%= s.fee_rules %></textarea><div class="hint">One rule per line. They show as a list under the fees.</div></div>
+        <div class="field"><label for="fee_rules">Fee rules</label><textarea id="fee_rules" name="fee_rules" rows="5"><%= s.fee_rules %></textarea><div class="hint">One rule per line. They show as a list under the fees.</div></div>
         <div class="field" style="max-width:160px"><label for="currency">Currency</label><input id="currency" name="currency" type="text" value="<%= s.currency %>" maxlength="8"></div>
       </fieldset>
 
@@ -94,16 +103,16 @@
   </div>
 </section>
 
-<h2 class="mt" style="margin-top:28px">Courses</h2>
-<p class="muted small">Courses show on the website in the order of the "Order" number. Leave a fee empty if it does not apply. Extra fees: one per line, written as <span class="code" style="font-size:13px;padding:1px 6px">Description | amount</span>.</p>
-<div class="stack">
+<section id="courses" role="tabpanel" aria-labelledby="tab-courses">
+<p class="muted small">Click a course to change it. Courses show on the website in the order of the "Order" number. Leave a fee empty if it does not apply. Extra fees: one per line, written as <span class="code" style="font-size:12px;padding:1px 6px">Description | amount</span>.</p>
+<div class="stack" style="--gap:8px">
 <% for (const c of courses) { %>
 <details class="more" id="course-<%= c.id %>">
   <summary><%= c.sort_order %>. <%= c.name %> <span class="muted" style="font-weight:500">· <%= c.full_fee != null ? u.money(c.full_fee, s.currency) : 'fee not set' %><%= c.is_open ? '' : ' · closed' %></span></summary>
   <div>
     <form method="post" action="/admin/fees/courses/<%= c.id %>">
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
-      <div class="grid g3">
+      <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
         <div class="field"><label for="n<%= c.id %>">Name</label><input id="n<%= c.id %>" name="name" type="text" value="<%= c.name %>" required></div>
         <div class="field"><label for="o<%= c.id %>">Order</label><input id="o<%= c.id %>" name="sort_order" type="number" min="0" value="<%= c.sort_order %>"></div>
         <div class="field"><label for="d<%= c.id %>">Duration</label><input id="d<%= c.id %>" name="duration" type="text" value="<%= c.duration %>"></div>
@@ -113,11 +122,10 @@
         <div class="field"><label for="m<%= c.id %>">Monthly instalment</label><input id="m<%= c.id %>" name="monthly_fee" type="text" inputmode="numeric" value="<%= c.monthly_fee ?? '' %>"></div>
         <div class="field"><label for="e<%= c.id %>">Exam or certificate fee</label><input id="e<%= c.id %>" name="exam_fee" type="text" inputmode="numeric" value="<%= c.exam_fee ?? '' %>"></div>
         <div class="field"><label for="p<%= c.id %>">Website page</label><input id="p<%= c.id %>" name="page" type="text" value="<%= c.page %>" placeholder="course-name.html"></div>
+        <div class="field span2"><label for="nt<%= c.id %>">Note shown with the fee</label><input id="nt<%= c.id %>" name="fee_note" type="text" value="<%= c.fee_note %>"></div>
+        <div class="field wide"><label for="x<%= c.id %>">Extra fees or rate card</label><textarea id="x<%= c.id %>" name="extra_fees" rows="2" style="min-height:58px"><%= c.extra_fees %></textarea></div>
       </div>
-      <div class="field"><label for="nt<%= c.id %>">Note shown with the fee</label><input id="nt<%= c.id %>" name="fee_note" type="text" value="<%= c.fee_note %>"></div>
-      <div class="field"><label for="x<%= c.id %>">Extra fees or rate card</label><textarea id="x<%= c.id %>" name="extra_fees" rows="3" style="min-height:80px"><%= c.extra_fees %></textarea></div>
-      <label class="check"><input type="checkbox" name="is_open" value="1"<%= c.is_open ? ' checked' : '' %>> Taking applications</label>
-      <div class="row"><button class="btn" type="submit">Save <%= c.name.split(':')[0] %></button>
+      <div class="row"><label class="check" style="margin:0 8px 0 0"><input type="checkbox" name="is_open" value="1"<%= c.is_open ? ' checked' : '' %>> Taking applications</label><button class="btn" type="submit">Save <%= c.name.split(':')[0] %></button>
         <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Remove <%= c.name %>? Applications for it are kept.">Remove course</button></div>
     </form>
   </div>
@@ -128,7 +136,7 @@
   <div>
     <form method="post" action="/admin/fees/courses/new">
       <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="is_open" value="1">
-      <div class="grid g3">
+      <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
         <div class="field"><label for="nn">Name</label><input id="nn" name="name" type="text" required></div>
         <div class="field"><label for="nd">Duration</label><input id="nd" name="duration" type="text" value="12 weeks, 80% practical"></div>
         <div class="field"><label for="nc">Classes</label><input id="nc" name="classes" type="text"></div>
@@ -141,4 +149,5 @@
   </div>
 </details>
 </div>
+</section>
 <%- include('partials/bottom') %>

@@ -33,18 +33,18 @@
       <li>Check the amount and the name match, then choose below.</li>
     </ol>
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
-    <div class="field mt"><label for="amount">Amount on the statement (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" value="<%= p.amount %>"><div class="hint">Change it if the statement shows a different amount.</div></div>
-    <div class="field"><label for="application_id">Link to application</label><select id="application_id" name="application_id"><option value="">Not linked</option>
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">
+    <div class="field"><label for="amount">Amount on the statement (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" value="<%= p.amount %>"><div class="hint">Change it if the statement differs.</div></div>
+    <div class="field"><label for="note">Note (optional)</label><input id="note" name="note" type="text" value="<%= p.note %>" placeholder="e.g. paid by a parent"></div>
+    <div class="field wide"><label for="application_id">Link to application</label><select id="application_id" name="application_id"><option value="">Not linked</option>
       <% const ids = new Set(); if (app) { ids.add(app.id); %><option value="<%= app.id %>" selected><%= app.name %> · <%= app.course %> (<%= app.ref %>)</option><% } %>
       <% for (const m of matches) { if (ids.has(m.id)) continue; %><option value="<%= m.id %>"><%= m.name %> · <%= m.course %> (<%= m.ref %>)</option><% } %></select>
       <div class="hint">Suggestions match the phone number or name. Linking adds it to the applicant's fees.</div></div>
-    <div class="field"><label for="note">Note (optional)</label><input id="note" name="note" type="text" value="<%= p.note %>" placeholder="e.g. paid by a parent"></div>
-    <div class="stack">
-      <button class="btn green block" type="submit" name="status" value="verified">Verified: it is on the statement</button>
-      <div class="row">
+    </div>
+    <div class="row">
+      <button class="btn green" type="submit" name="status" value="verified">Verified: it is on the statement</button>
         <button class="btn danger" type="submit" name="status" value="rejected" data-confirm="Mark as not found on the statement?">Not found</button>
         <button class="btn secondary" type="submit" name="status" value="pending">Still to check</button>
-      </div>
     </div>
   </form>
   <% } %>

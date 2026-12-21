@@ -5,14 +5,14 @@
 <% if (!s.paybill && !s.bank_account && can('fees')) { %><div class="flash flash-warn">No Paybill or bank account is set, so the website cannot tell learners where to pay. <a href="/admin/fees#payment">Add payment details</a>.</div><% } %>
 <% if (!user.totp_enabled) { %><div class="flash flash-warn">Protect your account with two-step sign-in. <a href="/admin/account/two-step">Set it up in two minutes</a>.</div><% } %>
 
-<div class="grid g4">
+<div class="stats">
   <a class="card stat" href="/admin/applications?status=new"><span class="label">New applications</span><span class="value"><%= stats.newApps %></span><span class="sub"><%= stats.appsToday %> today · <%= stats.appsMonth %> this month</span></a>
   <a class="card stat" href="/admin/messages?status=new"><span class="label">Unread messages</span><span class="value"><%= stats.newMessages %></span><span class="sub">Enquiries and student requests</span></a>
   <a class="card stat" href="/admin/payments?status=pending"><span class="label">Payments to check</span><span class="value"><%= stats.pendingPayments %></span><span class="sub"><%= u.money(stats.pendingAmount, s.currency) %> waiting</span></a>
   <div class="card stat"><span class="label">Collected this month</span><span class="value num"><%= u.money(stats.collectedMonth, s.currency) %></span><span class="sub"><%= stats.admittedMonth %> admitted this month</span></div>
 </div>
 
-<div class="split mt">
+<div class="cols3 dash">
   <section class="card" aria-labelledby="h-recent">
     <div class="row between"><h2 id="h-recent" class="mt0">Latest applications</h2><a href="/admin/applications" class="small">See all</a></div>
     <% if (!recentApps.length) { %><p class="muted">No applications yet. They appear here as soon as someone applies on the website.</p><% } else { %>
@@ -25,7 +25,6 @@
     </tbody></table>
     <% } %>
   </section>
-  <div class="stack">
     <section class="card" aria-labelledby="h-courses">
       <h2 id="h-courses" class="mt0">Applications by course</h2>
       <p class="small muted">Last 90 days</p>
@@ -45,6 +44,5 @@
       <% } %>
     </section>
     <% } %>
-  </div>
 </div>
 <%- include('partials/bottom') %>
