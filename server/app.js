@@ -31,7 +31,7 @@ function createApp() {
 
   // Rate limits for every address: generous for normal browsing, tighter for the admin and portal
   app.use(security.rateLimit({ windowMs: 60 * 1000, max: 300, message: 'Too many requests. Please wait a minute.' }));
-  app.use(['/admin', '/portal'], security.rateLimit({ windowMs: 60 * 1000, max: 120, message: 'Too many requests. Please wait a minute.' }));
+  app.use(['/admin', '/portal'], security.rateLimit({ windowMs: 60 * 1000, max: 300, message: 'Too many requests. Please wait a minute.' })); // an office shares one internet address, so this allows several staff at once
   app.use('/api', security.rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Too many requests. Please wait a minute.' }));
 
   // For uptime checks: says "ok" only when the database answers too

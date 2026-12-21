@@ -7,12 +7,15 @@ const mail = require('../mail');
 const settings = require('../settings');
 const students = require('../students');
 const util = require('../util');
+const documents = require('../documents');
 
 const { clean } = util;
 const router = express.Router();
 
 router.use(express.urlencoded({ extended: false, limit: '50kb' }));
 router.use(auth.studentSessions.middleware);
+// file uploads are read before the form check below, and only for signed-in students
+router.use(documents.parseUpload(req => !!req.session.userId));
 router.use(async (req, res, next) => {
   const s = req.session.userId ? (await db.one('SELECT * FROM students WHERE id = ?', req.session.userId)) : null;
   req.student = students.canSignIn(s) ? s : null;
@@ -128,6 +131,65 @@ router.get('/', async (req, res) => {
   const intake = st.intake ? (await db.one('SELECT * FROM intakes WHERE name = ?', st.intake)) : null;
   const requests = await db.all('SELECT id, subject, status, created_at FROM messages WHERE student_id = ? ORDER BY id DESC LIMIT 5', st.id);
   res.render('portal/home', { title: 'My portal', active: 'home', st, fees, course, intake, requests });
+});
+
+router.get('/letter', async (req, res) => {
+  const st = req.student;
+  const course = await db.one('SELECT * FROM courses WHERE name = ?', st.course);
+  const intake = st.intake ? await db.one('SELECT * FROM intakes WHERE name = ?', st.intake) : null;
+  res.render('portal/letter', { title: 'Admission letter', st, course, intake });
+});
+
+/* ---------- My documents ---------- */
+
+const myDocs = st => documents.list({ applicationId: st.application_id, studentId: st.id });
+
+router.get('/documents', async (req, res) => {
+  res.render('portal/documents', { title: 'My documents', active: 'documents', st: req.student, docs: await myDocs(req.student), kinds: documents.kinds, consentVersion: util.CONSENT_VERSION });
+});
+
+// The student agrees to the privacy notice before uploading anything
+router.post('/consent', async (req, res) => {
+  const st = req.student;
+  if (req.body.consent !== '1') { req.flash('Tick the box to agree first.', 'warn'); return res.redirect('/portal/documents'); }
+  await db.run('UPDATE students SET consent_at = now(), consent_version = ?, updated_at = now() WHERE id = ?', util.CONSENT_VERSION, st.id);
+  await db.run('INSERT INTO activity (entity, entity_id, kind, body) VALUES (?, ?, ?, ?)', 'student', st.id, 'note', 'Student agreed to the privacy notice in the portal (version ' + util.CONSENT_VERSION + ').');
+  req.flash('Thank you. You can now upload your documents.');
+  res.redirect('/portal/documents');
+});
+
+router.post('/documents', async (req, res) => {
+  const st = req.student;
+  if (!st.consent_at) { req.flash('Agree to the privacy notice before uploading.', 'warn'); return res.redirect('/portal/documents'); }
+  if (req.uploadError) { req.flash(req.uploadError, 'error'); return res.redirect('/portal/documents'); }
+  if (await auth.tooMany('supload:' + st.id, 20, 24 * 3600 * 1000)) { req.flash('You have uploaded many files today. Try again tomorrow or bring them to the office.', 'warn'); return res.redirect('/portal/documents'); }
+  const kind = ['id', 'certificate', 'photo', 'other'].includes(req.body.kind) ? req.body.kind : 'other';
+  const r = await documents.save(req.file, { studentId: st.id, kind, label: clean(req.body.label, 120), byStudent: true });
+  if (r.error) { req.flash(r.error, 'error'); return res.redirect('/portal/documents'); }
+  await auth.hit('supload:' + st.id);
+  await db.run('INSERT INTO activity (entity, entity_id, kind, body) VALUES (?, ?, ?, ?)', 'student', st.id, 'note', 'Student uploaded a document: ' + documents.kinds[kind] + '.');
+  req.flash('Uploaded. The office can now see it.');
+  res.redirect('/portal/documents');
+});
+
+async function ownDoc(req, res, next) {
+  const d = await db.one('SELECT * FROM documents WHERE id = ?', util.toInt(req.params.id));
+  const st = req.student;
+  const mine = d && (d.student_id === st.id || (st.application_id && d.application_id === st.application_id));
+  if (!mine) return res.status(404).render('portal/message', { title: 'Not found', heading: 'Document not found', text: 'That document does not exist.' });
+  req.doc = d;
+  next();
+}
+
+router.get('/documents/:id', ownDoc, (req, res) => documents.send(res, req.doc, req.query.download === '1'));
+
+// students can remove only what they uploaded themselves; the office keeps the rest
+router.post('/documents/:id/delete', ownDoc, async (req, res) => {
+  if (!req.doc.by_student) { req.flash('Only the office can remove this document. Send a request if it is wrong.', 'warn'); return res.redirect('/portal/documents'); }
+  await documents.remove(req.doc);
+  await db.run('INSERT INTO activity (entity, entity_id, kind, body) VALUES (?, ?, ?, ?)', 'student', req.student.id, 'note', 'Student removed a document: ' + documents.kinds[req.doc.kind] + '.');
+  req.flash('Document removed.');
+  res.redirect('/portal/documents');
 });
 
 router.get('/fees', async (req, res) => {

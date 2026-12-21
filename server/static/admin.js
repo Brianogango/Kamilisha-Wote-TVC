@@ -46,8 +46,9 @@
     b.addEventListener('click', function () {
       var el = document.getElementById(b.getAttribute('data-copy'));
       if (!el) return;
-      el.select();
-      (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(function () {
+      var text = el.value !== undefined ? el.value : el.textContent;
+      if (el.select) el.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
         b.textContent = 'Copied';
       }, function () { document.execCommand('copy'); b.textContent = 'Copied'; });
       setTimeout(function () { b.textContent = 'Copy'; }, 2000);

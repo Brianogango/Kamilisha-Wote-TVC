@@ -1,6 +1,11 @@
 <%- include('top') %>
 <% if (s.announcement) { %><div class="notice" role="note"><%= s.announcement %><% if (s.announcement_link) { %> <a href="<%= /^(https?:\/\/|\/)/.test(s.announcement_link) ? s.announcement_link : '/' + s.announcement_link %>">More</a><% } %></div><% } %>
-<div class="pagehead"><div><h1>Hello, <%= u.firstName(st.name) %></h1><p><%= st.admission_no %> · <%= st.course %></p></div></div>
+<div class="pagehead"><div><h1>Hello, <%= u.firstName(st.name) %></h1><p><%= st.course %></p></div></div>
+<section class="hero-adm" aria-label="Your admission number">
+  <div><div class="lbl">Your admission number</div><div class="no" id="my-adm"><%= st.admission_no %></div>
+    <div class="lbl">Use it when you pay fees, sign in here, or contact the office.</div></div>
+  <div class="row"><button class="btn secondary small" type="button" data-copy="my-adm">Copy</button><a class="btn small" href="/portal/letter" style="background:var(--gold);color:var(--ink)">Admission letter</a></div>
+</section>
 <div class="grid g2">
   <section class="card dark" aria-labelledby="h-bal">
     <div class="muted small" id="h-bal">Fee balance</div>

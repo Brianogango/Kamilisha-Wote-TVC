@@ -32,6 +32,7 @@ const defaults = {
   admission_prefix: 'KW',
   require_2fa: '0',
   portal_open: '1',
+  auto_admission_message: '1',
   fee_rules: [
     'A registration fee of KES 1,000 secures your place and is not refundable.',
     'Every course runs for 12 weeks and is 80% practical.',

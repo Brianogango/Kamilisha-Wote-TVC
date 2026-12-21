@@ -102,7 +102,12 @@ a{color:#6B3A1E}a:hover{color:#24170E}
       <fieldset class="kw-step" data-step="4" hidden>
         <legend>Check and send</legend>
         <div id="kw-review" style="background:#FFF8EC;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;font:400 15px Inter,sans-serif"></div>
-        <label style="display:flex;gap:12px;align-items:flex-start;font:400 15px/1.5 Inter,sans-serif"><input id="agree" type="checkbox" style="width:22px;height:22px;margin:0;flex:none;accent-color:#6B3A1E"> I agree to be contacted by phone and WhatsApp about my application.</label>
+        <div id="kw-consent" style="border:1.5px solid #E0C9A6;border-radius:16px;padding:16px 18px;background:#fff;display:flex;flex-direction:column;gap:14px">
+          <div style="font:700 16px Poppins,sans-serif;color:#24170E">Your consent</div>
+          <label style="display:flex;gap:12px;align-items:flex-start;font:400 15px/1.5 Inter,sans-serif"><input id="consent" type="checkbox" style="width:22px;height:22px;margin:0;flex:none;accent-color:#6B3A1E"> <span>I agree that Kamilisha Wote may keep and use my details, and the documents I give (such as my ID, certificates and photo), to process my application and, if I join, to run my studies. I have read the <a href="privacy.html" target="_blank" rel="noopener" style="color:#6B3A1E;font-weight:600">privacy notice</a>.</span></label>
+          <label style="display:flex;gap:12px;align-items:flex-start;font:400 15px/1.5 Inter,sans-serif"><input id="agree" type="checkbox" style="width:22px;height:22px;margin:0;flex:none;accent-color:#6B3A1E"> <span>I agree to be contacted by phone and WhatsApp about my application.</span></label>
+          <p id="kw-consent-err" hidden role="alert" style="margin:0;font:600 14px Inter,sans-serif;color:#B3261E">Please tick both boxes to send your application. You can withdraw your consent later by contacting us.</p>
+        </div>
         <p style="margin:0;font:400 14px/1.55 Inter,sans-serif;color:#6B5640">Finishing sends your application to our admissions team by email. You can also send a copy on WhatsApp.</p>
       </fieldset>
       <div class="kw-step" data-step="5" hidden style="text-align:center;padding:24px 8px">
@@ -134,7 +139,7 @@ a{color:#6B3A1E}a:hover{color:#24170E}
       <div><div style="font:700 15px Poppins,sans-serif;color:#FFFFFF;margin-bottom:8px">Explore</div><a href="courses.html" style="color:#D9C6A8;text-decoration:none">Courses</a><br><a href="admissions.html" style="color:#D9C6A8;text-decoration:none">Admissions and fees</a><br><a href="careers.html" style="color:#D9C6A8;text-decoration:none">Careers</a><br><a href="about.html" style="color:#D9C6A8;text-decoration:none">About us</a></div>
       <div><div style="font:700 15px Poppins,sans-serif;color:#FFFFFF;margin-bottom:8px">Students</div><a href="students.html" style="color:#D9C6A8;text-decoration:none">Student hub</a><br><a href="pay-fees.html" style="color:#D9C6A8;text-decoration:none">Pay fees</a><br><a href="intakes.html" style="color:#D9C6A8;text-decoration:none">Intakes and calendar</a><br><a href="downloads.html" style="color:#D9C6A8;text-decoration:none">Downloads</a><br><a href="news.html" style="color:#D9C6A8;text-decoration:none">News and events</a><br><a href="gallery.html" style="color:#D9C6A8;text-decoration:none">Gallery</a></div>
       <div><div style="font:700 15px Poppins,sans-serif;color:#FFFFFF;margin-bottom:8px">Visit us</div>Varsity Ville Estate, Eastern Bypass<br>Opposite the new Naivas Supermarket</div>
-      <div><div style="font:700 15px Poppins,sans-serif;color:#FFFFFF;margin-bottom:8px">Talk to us</div>0708 219 112, call or WhatsApp<br>kamilishawote@gmail.com</div>
+      <div><div style="font:700 15px Poppins,sans-serif;color:#FFFFFF;margin-bottom:8px">Talk to us</div>0708 219 112, call or WhatsApp<br>kamilishawote@gmail.com<br><a href="privacy.html" style="color:#D9C6A8;text-decoration:none">Privacy notice</a></div>
     </div>
   </footer></div>
 <a class="kw-wa" href="https://wa.me/254708219112" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.6-4.6A8.5 8.5 0 1 1 8 19.6z"></path><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.6-2-1-1 .8a4 4 0 0 1-1.7-1.7l.8-1-1-2z"></path></svg></a>
@@ -169,15 +174,17 @@ a{color:#6B3A1E}a:hover{color:#24170E}
     if (step === 2 && (!val('name') || !val('phone'))) { document.getElementById('kw-err').hidden = false; return; }
     document.getElementById('kw-err').hidden = true;
     if (step === 4) {
-      if (!document.getElementById('agree').checked) { document.getElementById('agree').focus(); document.getElementById('agree').parentNode.style.color = '#B3261E'; return; }
+      var cons = document.getElementById('consent'), agr = document.getElementById('agree');
+      if (!cons.checked || !agr.checked) { document.getElementById('kw-consent-err').hidden = false; document.getElementById('kw-consent').style.borderColor = '#B3261E'; (cons.checked ? agr : cons).focus(); return; }
+      document.getElementById('kw-consent-err').hidden = true;
       var c = document.getElementById('course');
       var msg = 'New application to Kamilisha Wote\nCourse: ' + c.options[c.selectedIndex].text + '\nIntake: ' + val('intake') + '\nClasses: ' + picked('time') + '\nName: ' + val('name') + '\nPhone: ' + val('phone') + (val('email') ? '\nEmail: ' + val('email') : '') + (val('idno') ? '\nID: ' + val('idno') : '') + '\nEducation: ' + val('edu') + (val('needs') ? '\nAccessibility needs: ' + val('needs') : '') + '\nPayment: ' + picked('pay');
       document.getElementById('kw-send').href = 'https://wa.me/254708219112?text=' + encodeURIComponent(msg);
       var mail = document.getElementById('kw-mail');
       var hp = document.getElementById('kw-hp');
       window.kwSend('application',
-        { course: c.options[c.selectedIndex].text, intake: val('intake'), classTime: picked('time'), name: val('name'), phone: val('phone'), email: val('email'), idNumber: val('idno'), education: val('edu'), needs: val('needs'), paymentPlan: picked('pay'), website: hp ? hp.value : '' },
-        'New application: ' + c.options[c.selectedIndex].text + ' - ' + val('name'), { Course: c.options[c.selectedIndex].text, Intake: val('intake'), Classes: picked('time'), Name: val('name'), Phone: val('phone'), Email: val('email'), 'ID number': val('idno'), Education: val('edu'), 'Accessibility needs': val('needs'), Payment: picked('pay') })
+        { course: c.options[c.selectedIndex].text, intake: val('intake'), classTime: picked('time'), name: val('name'), phone: val('phone'), email: val('email'), idNumber: val('idno'), education: val('edu'), needs: val('needs'), paymentPlan: picked('pay'), consent: true, contactConsent: true, website: hp ? hp.value : '' },
+        'New application: ' + c.options[c.selectedIndex].text + ' - ' + val('name'), { Course: c.options[c.selectedIndex].text, Intake: val('intake'), Classes: picked('time'), Name: val('name'), Phone: val('phone'), Email: val('email'), 'ID number': val('idno'), Education: val('edu'), 'Accessibility needs': val('needs'), Payment: picked('pay'), Consent: 'Agreed to the privacy notice (version 2026-12) and to be contacted' })
         .then(function (j) { mail.textContent = 'Your application has reached our admissions team' + (j && j.ref ? ' (number ' + j.ref + ')' : '') + '. We will call or WhatsApp you.'; mail.style.color = '#1F6B3A'; })
         .catch(function (e) { mail.textContent = (e && e.userMessage ? e.userMessage + ' ' : 'We could not send it just now. ') + 'Please send it on WhatsApp below, or call us.'; mail.style.color = '#B3261E'; });
     }

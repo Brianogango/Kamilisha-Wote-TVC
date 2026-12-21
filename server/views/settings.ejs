@@ -45,6 +45,7 @@
           <%- sw('notify_payments', 'Payments to check') %>
         </fieldset>
         <%- sw('auto_reply', 'Email applicants an "Application received" message', 'Uses the reply template of that name.') %>
+        <%- sw('auto_admission_message', 'Email new students their admission number', 'Sent when you enrol someone with an email, using the "Admission confirmed" template.') %>
         <div class="grid g2" style="gap:0 16px">
           <div class="field"><label for="mail_from_name">Sender name</label><input id="mail_from_name" name="mail_from_name" type="text" value="<%= s.mail_from_name %>"></div>
           <div class="field"><label for="mail_reply_to">Replies go to</label><input id="mail_reply_to" name="mail_reply_to" type="email" value="<%= s.mail_reply_to %>"></div>

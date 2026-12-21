@@ -32,6 +32,9 @@
     <%- include('partials/reply', { base: '/admin/applications/' + a.id, rec: a, callable: true }) %>
     <% } %>
 
+    <%- include('partials/documents', { docs, kinds, editable: can('applications.edit'), uploadAction: '/admin/applications/' + a.id + '/documents', consentAction: '/admin/applications/' + a.id + '/consent',
+      consent: { at: a.consent_at, version: a.consent_version, method: a.consent_method, by: a.consent_by_name } }) %>
+
     <%- include('partials/history', { base: '/admin/applications/' + a.id, editable: can('applications.edit') }) %>
   </div>
 
@@ -52,10 +55,12 @@
     <section class="card" aria-labelledby="h-student">
       <h2 id="h-student">Student account</h2>
       <% const enrolled = locals.studentRec; if (enrolled) { %>
-        <p>Enrolled as <a href="/admin/students/<%= enrolled.id %>"><b><%= enrolled.admission_no %></b></a>.</p>
-        <a class="btn secondary" href="/admin/students/<%= enrolled.id %>">Open student</a>
+        <p class="small muted" style="margin-bottom:4px">Admission number</p>
+        <div class="admno"><span><%= enrolled.admission_no %></span></div>
+        <p class="small"><%- enrolled.admission_sent_at ? '<span class="badge b-yes">Shared with the student</span>' : '<span class="badge b-pending">Not shared yet</span>' %></p>
+        <a class="btn secondary" href="/admin/students/<%= enrolled.id %>#admission"><%= enrolled.admission_sent_at ? 'Open student' : 'Share the number' %></a>
       <% } else { %>
-        <p class="small muted">After admission and the registration fee, enrol the applicant to give them an admission number and a portal invite.</p>
+        <p class="small muted">After admission and the registration fee, enrol the applicant. That gives them an admission number<%= s.auto_admission_message === '1' && a.email ? ', which is emailed to them straight away' : '' %>.</p>
         <p class="small">Registration fee: <%- regPaid ? '<span class="badge b-verified">Verified</span>' : '<span class="badge b-pending">Not verified yet</span>' %></p>
         <% if (can('students.edit')) { %>
         <form method="post" action="/admin/students/enrol" data-confirm="Enrol <%= a.name %> as a student?">

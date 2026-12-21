@@ -10,6 +10,10 @@ const messageKinds = { enquiry: 'Enquiry', request: 'Student request' };
 const paymentPurposes = ['Registration fee', 'Monthly instalment', 'Full course fee', 'Exam or certificate fee', 'Other'];
 const paymentMethods = ['M-Pesa', 'Cash', 'Bank'];
 
+/** Version of the privacy notice (privacy.html) people agree to. Change it when the notice changes. */
+const CONSENT_VERSION = '2026-12';
+const consentMethods = { website: 'Ticked the box on the website', paper: 'Signed the paper form', 'in-person': 'Agreed in person at the office', phone: 'Agreed on a phone call', whatsapp: 'Agreed on WhatsApp', portal: 'Ticked the box in the student portal' };
+
 const TZ = 'Africa/Nairobi';
 const fmtDate = new Intl.DateTimeFormat('en-KE', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDateTime = new Intl.DateTimeFormat('en-KE', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -57,6 +61,8 @@ function waLink(phone, text) {
   return 'https://wa.me/' + phoneIntl(phone) + (text ? '?text=' + encodeURIComponent(text) : '');
 }
 
+const fileSize = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+
 const firstName = n => String(n || '').trim().split(/\s+/)[0] || '';
 const ICONS = {
   money: 'M3 7h18v10H3zM3 11h18M7 15h3', user: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -64,6 +70,7 @@ const ICONS = {
   check: 'M5 12l5 5 9-10', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', phone: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6', badge: 'M4 5h16v14H4zM8 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 16c1-2 5-2 6 0M15 10h3M15 14h3',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
 };
 const AUDIT = {
@@ -73,7 +80,8 @@ const AUDIT = {
   'user.created': 'Added a staff member', 'user.saved': 'Changed a staff account', 'user.2fa-reset': 'Reset two-step sign-in',
   'application.deleted': 'Deleted an application', 'message.deleted': 'Deleted a message', 'payment.recorded': 'Recorded a payment',
   'payment.verified': 'Verified a payment', 'payment.rejected': 'Marked a payment not found', 'payment.pending': 'Set a payment back to check',
-  'student.invite': 'Sent a portal invite', 'student.fee-changed': "Changed a student's fee",
+  'student.invite': 'Sent a portal invite', 'student.fee-changed': "Changed a student's fee", 'student.admission-sent': 'Sent an admission number',
+  'document.uploaded': 'Uploaded a document', 'document.viewed': 'Opened a document', 'document.deleted': 'Deleted a document',
 };
 const auditLabel = a => AUDIT[a] || a;
 
@@ -95,7 +103,7 @@ function templateVars(s, record = {}, course = null) {
     school: s.school_name, short_name: s.short_name, phone: s.phone, address: s.address,
     paybill: s.paybill || '(Paybill number)', account: s.account_format,
     name: record.name, first_name: firstName(record.name), course: record.course, intake: record.intake,
-    ref: record.ref, phone_applicant: record.phone,
+    ref: record.ref, phone_applicant: record.phone, admission_no: record.admission_no,
   };
   const how = [];
   if (s.paybill) how.push(`M-Pesa Paybill ${s.paybill}, account: ${/admission/i.test(s.account_format) && record.admission_no ? record.admission_no : /name/i.test(s.account_format) && record.name ? record.name : s.account_format}`);
@@ -147,4 +155,4 @@ function qs(query, changes) {
   return s ? '?' + s : '?';
 }
 
-module.exports = { statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };
+module.exports = { CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };
