@@ -195,32 +195,57 @@ router.post('/documents/:id/delete', ownDoc, async (req, res) => {
 // students already paid the registration fee with their application, so they only pay course fees here
 const studentPurposes = util.paymentPurposes.filter(p => p !== util.REGISTRATION);
 
-router.get('/fees', async (req, res) => {
+/** Everything the fees page shows. */
+async function feesPage(req, res, error = null, status = 200) {
   const st = req.student;
-  res.render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: studentPurposes, error: null });
+  const mpesa = require('../mpesa');
+  const prompts = await db.all("SELECT id, amount, status, result_desc, receipt, created_at FROM mpesa_requests WHERE student_id = ? AND created_at > now() - interval '1 day' ORDER BY id DESC LIMIT 3", st.id);
+  res.status(status).render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: studentPurposes, error, mpesaReady: mpesa.ready(), prompts, form: req.body || {} });
+}
+
+router.get('/fees', (req, res) => feesPage(req, res));
+
+// Sends an M-Pesa prompt to the student's phone. Only works once the Daraja keys are in .env.
+router.post('/fees/mpesa', async (req, res) => {
+  const st = req.student;
+  const mpesa = require('../mpesa');
+  const amount = util.toInt(req.body.amount);
+  const phone = clean(req.body.phone, 40) || st.phone;
+  if (await auth.tooMany('stk:' + st.id, 5, 60 * 60 * 1000)) return feesPage(req, res, 'Too many payment prompts in an hour. Please pay with the Paybill details.', 429);
+  if (!amount || amount < 1 || amount > 250000) return feesPage(req, res, 'Enter the amount to pay, in shillings.', 400);
+  await auth.hit('stk:' + st.id);
+  const plan = (await students.feeSummary(st)).plan;
+  const r = await mpesa.stkPush({ student: st, phone, amount, purpose: plan && plan.plan === 'full' ? 'Full course fee' : 'Monthly instalment' });
+  if (r.error) return feesPage(req, res, r.error, 400);
+  req.flash('Check your phone and enter your M-Pesa PIN. The payment shows here as soon as M-Pesa confirms it.');
+  res.redirect('/portal/fees#pay');
 });
 
 router.post('/fees/confirm', async (req, res) => {
   const st = req.student;
-  const amount = util.toInt(req.body.amount);
-  const reference = clean(req.body.reference, 30).toUpperCase().replace(/\s+/g, '');
-  const back = async error => res.status(400).render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: studentPurposes, error });
+  // the student can paste the whole M-Pesa SMS; the code and amount are read from it when not typed
+  const message = clean(req.body.message, 600);
+  const parsed = require('../mpesa').parseMessage(message);
+  const amount = util.toInt(req.body.amount) || parsed.amount;
+  const reference = (clean(req.body.reference, 30).toUpperCase().replace(/\s+/g, '')) || parsed.reference || '';
+  const back = error => feesPage(req, res, error, 400);
   if (await auth.tooMany('spay:' + st.id, 10, 60 * 60 * 1000)) return back('Too many confirmations in an hour. Please call the office.');
-  if (!amount) return back('Give the amount you paid.');
+  if (!amount) return back(message ? 'We could not read the amount from that message. Type the amount you paid.' : 'Give the amount you paid.');
   if (!/^[A-Z0-9]{8,12}$/.test(reference)) return back('Check the M-Pesa code. It is 10 letters and numbers, like SLK4ABC123.');
   if (await db.one("SELECT 1 FROM payments WHERE upper(reference) = ? AND status <> 'rejected'", reference)) return back('That M-Pesa code is already recorded.');
   await auth.hit('spay:' + st.id);
   const purpose = studentPurposes.includes(req.body.purpose) ? req.body.purpose : 'Monthly instalment';
   let id;
   try {
-    id = await db.insert(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, application_id, student_id, source, ip)
-      VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', ?, ?, 'portal', ?)`, st.name, st.phone, st.course, purpose, amount, reference, st.application_id, st.id, req.ip);
+    id = await db.insert(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, application_id, student_id, source, ip, note)
+      VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', ?, ?, 'portal', ?, ?)`, st.name, st.phone, st.course, purpose, amount, reference, st.application_id, st.id, req.ip,
+    message ? "Student's M-Pesa message: " + message : null);
   } catch (e) {
     if (db.isDuplicate(e)) return back('That M-Pesa code is already recorded.');
     throw e;
   }
   mail.notifyStaff('payments', `Payment to check: ${reference} from ${st.name} (${st.admission_no})`,
-    `A student confirmed a payment in the portal.\n\nStudent: ${st.name} (${st.admission_no})\nFor: ${purpose}\nAmount: ${util.money(amount)}\nM-Pesa code: ${reference}\n\nCheck it against the M-Pesa statement: ${students.portalUrl('', req).replace(/\/portal$/, '')}/admin/payments/${id}`);
+    `A student confirmed a payment in the portal.\n\nStudent: ${st.name} (${st.admission_no})\nFor: ${purpose}\nAmount: ${util.money(amount)}\nM-Pesa code: ${reference}\n${message ? 'Their M-Pesa message: ' + message + '\n' : ''}\nCheck it against the M-Pesa statement: ${students.portalUrl('', req).replace(/\/portal$/, '')}/admin/payments/${id}`);
   req.flash('Thank you. The office will check the payment and it will show as verified here.');
   res.redirect('/portal/fees');
 });

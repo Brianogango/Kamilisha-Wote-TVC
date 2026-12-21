@@ -34,6 +34,52 @@ function payments(student) {
     reduces the balance. Its own payment is reported separately. */
 const isRegistration = p => p.purpose === REGISTRATION;
 
+/* ---------- What a student owes and when ---------- */
+const DEFAULT_INSTALMENTS = 3; // 12-week courses: three monthly instalments when the course has no monthly fee set
+
+const todayNairobi = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+/** Adds whole months to a YYYY-MM-DD date, keeping to the last day of shorter months. */
+function addMonths(ymd, n) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+/** The monthly amount when none was agreed: the course fee split into three, rounded up to the next 100. */
+const defaultMonthly = total => Math.max(100, Math.ceil(total / DEFAULT_INSTALMENTS / 100) * 100);
+
+/**
+ * The fee plan for a student, from the fee, plan and start date saved on their own record.
+ * Course fee changes after enrolment never reach here. Returns null when no fee is set.
+ *   dueNow: what should have been paid by today and is not yet
+ *   next:   the next instalment that is not fully paid ({ number, of, date, amount })
+ */
+function feePlan(student, paid, today = todayNairobi()) {
+  const total = student.total_fee;
+  if (total == null) return null;
+  const start = student.fees_start || String(student.created_at || today).slice(0, 10);
+  const balance = Math.max(0, total - paid);
+  if (student.payment_plan === 'full' || total === 0) {
+    return { plan: 'full', total, balance, items: [], dueNow: start <= today ? balance : 0, next: balance ? { number: 1, of: 1, date: start, amount: balance } : null };
+  }
+  const monthly = student.monthly_fee || defaultMonthly(total);
+  const count = Math.ceil(total / monthly);
+  let cum = 0;
+  const items = [];
+  for (let i = 0; i < count; i++) {
+    const amount = Math.min(monthly, total - i * monthly);
+    cum += amount;
+    const date = addMonths(start, i);
+    const covered = Math.max(0, Math.min(amount, paid - (cum - amount)));
+    items.push({ number: i + 1, date, amount, covered, owed: amount - covered, status: covered >= amount ? 'paid' : date < today ? 'overdue' : date === today ? 'due' : covered ? 'part' : 'upcoming' });
+  }
+  const dueNow = Math.max(0, items.filter(x => x.date <= today).reduce((n, x) => n + x.amount, 0) - paid);
+  const open = items.find(x => x.owed > 0);
+  return { plan: 'monthly', total, balance, monthly, items, dueNow, next: open ? { number: open.number, of: count, date: open.date, amount: open.owed } : null };
+}
+
 async function feeSummary(student) {
   const list = await payments(student);
   const course = list.filter(p => !isRegistration(p));
@@ -43,7 +89,7 @@ async function feeSummary(student) {
   const reg = list.filter(isRegistration);
   const registration = { paid: sum(reg, 'verified'), pending: sum(reg, 'pending'), verified: reg.some(p => p.status === 'verified') };
   const total = student.total_fee;
-  return { list, paid, pending, total, balance: total == null ? null : total - paid, registration };
+  return { list, paid, pending, total, balance: total == null ? null : total - paid, registration, plan: feePlan(student, paid) };
 }
 
 /** True when a verified payment marked "Registration fee" is on file. Course fee payments never count,
@@ -57,8 +103,13 @@ async function enrolFromApplication(app, userId) {
   const existing = await db.one('SELECT * FROM students WHERE application_id = ?', app.id);
   if (existing) return existing;
   // the total is the course fee only: the registration fee was paid with the application and is not part of it
-  const course = await db.one('SELECT full_fee FROM courses WHERE name = ?', app.course);
+  const course = await db.one('SELECT full_fee, monthly_fee FROM courses WHERE name = ?', app.course);
   const total = course && course.full_fee != null ? course.full_fee : null;
+  // the plan, the monthly amount and the start date are copied now, so later fee changes leave this student alone
+  const plan = /full/i.test(app.payment_plan || '') ? 'full' : 'monthly';
+  const monthly = course && course.monthly_fee > 0 ? course.monthly_fee : total ? defaultMonthly(total) : null;
+  const intakeRow = app.intake ? await db.one('SELECT starts_on FROM intakes WHERE name = ?', app.intake) : null;
+  const start = (intakeRow && intakeRow.starts_on) || todayNairobi();
   const id = await db.tx(async q => {
     // one enrolment at a time, so two staff clicking at once cannot get the same admission number
     await q.query('SELECT pg_advisory_xact_lock(74520262)');
@@ -68,9 +119,11 @@ async function enrolFromApplication(app, userId) {
     // a second email on another student would break the unique rule, so only keep it when it is free
     const email = app.email && !(await q.one('SELECT 1 FROM students WHERE lower(email) = lower(?)', app.email)) ? app.email : null;
     // the consent given on the application carries over to the student record
-    const sid = await q.insert(`INSERT INTO students (admission_no, application_id, name, phone, email, id_number, course, intake, class_time, total_fee, status, consent_at, consent_version)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
-    no, app.id, app.name, app.phone, email, app.id_number || null, app.course, app.intake || null, app.class_time || null, total, app.consent_at || null, app.consent_version || null);
+    const sid = await q.insert(`INSERT INTO students (admission_no, application_id, name, phone, email, id_number, course, intake, class_time, total_fee, status, consent_at, consent_version,
+      payment_plan, monthly_fee, fees_start)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
+    no, app.id, app.name, app.phone, email, app.id_number || null, app.course, app.intake || null, app.class_time || null, total, app.consent_at || null, app.consent_version || null,
+    plan, monthly, start);
     await q.run('UPDATE documents SET student_id = ? WHERE application_id = ?', sid, app.id);
     await q.run("UPDATE applications SET status = 'enrolled', updated_at = now() WHERE id = ?", app.id);
     await q.run('UPDATE payments SET student_id = ? WHERE application_id = ?', sid, app.id);
@@ -133,4 +186,4 @@ async function findByInvite(token) {
   return s;
 }
 
-module.exports = { statuses, canSignIn, nextAdmissionNo, admissionMessage, emailAdmission, markAdmissionSent, payments, feeSummary, registrationPaid, isRegistration, enrolFromApplication, makeInvite, findByInvite, portalUrl, INVITE_DAYS };
+module.exports = { statuses, canSignIn, nextAdmissionNo, admissionMessage, emailAdmission, markAdmissionSent, payments, feeSummary, feePlan, addMonths, defaultMonthly, registrationPaid, isRegistration, enrolFromApplication, makeInvite, findByInvite, portalUrl, INVITE_DAYS };

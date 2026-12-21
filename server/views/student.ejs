@@ -25,6 +25,7 @@
         <div><div class="muted small" id="h-bal">Balance</div><div class="balance" style="font-size:20px;white-space:nowrap;color:var(--gold)"><%= fees.balance == null ? '—' : u.money(Math.max(fees.balance, 0), s.currency) %></div></div>
       </div>
       <% if (fees.total) { %><div class="progress" aria-hidden="true"><span style="width:<%= Math.min(100, Math.round(fees.paid / fees.total * 100)) %>%"></span></div><% } %>
+      <% if (fees.plan && fees.plan.next) { const pl = fees.plan; %><p class="small mt" style="margin-bottom:0;color:#fff"><b><%= pl.dueNow ? u.money(pl.dueNow, s.currency) + ' due now' : 'Next: ' + u.money(pl.next.amount, s.currency) + ' on ' + u.date(pl.next.date, false) %></b> · <%= pl.plan === 'full' ? 'pays in full' : 'instalment ' + pl.next.number + ' of ' + pl.next.of + ', ' + u.money(pl.monthly, s.currency) + ' a month' %></p><% } %>
       <% if (fees.pending) { %><p class="small mt" style="margin-bottom:0;color:#E9D7BC"><%= u.money(fees.pending, s.currency) %> waiting to be checked.</p><% } %>
       <p class="small mt" style="margin-bottom:0;color:#E9D7BC">Registration fee (separate, not refundable): <%= fees.registration.verified ? u.money(fees.registration.paid, s.currency) + ' verified' : fees.registration.pending ? 'waiting to be checked' : 'not on record' %></p>
     </section>
@@ -50,7 +51,10 @@
       <div class="field"><label for="course">Course</label><select id="course" name="course"><% let found = false; for (const c of courses) { if (c.name === st.course) found = true; %><option<%= c.name === st.course ? ' selected' : '' %>><%= c.name %></option><% } if (!found) { %><option selected><%= st.course %></option><% } %></select></div>
       <div class="field"><label for="intake">Intake</label><input id="intake" name="intake" type="text" value="<%= st.intake %>" list="intake-list"><datalist id="intake-list"><% for (const i of intakes) { %><option value="<%= i.name %>"><% } %></datalist></div>
       <div class="field"><label for="class_time">Classes</label><input id="class_time" name="class_time" type="text" value="<%= st.class_time %>"></div>
-      <% if (can('payments.edit')) { %><div class="field"><label for="total_fee">Course fee (<%= s.currency %>)</label><input id="total_fee" name="total_fee" type="text" inputmode="numeric" value="<%= st.total_fee ?? '' %>"></div><% } %>
+      <% if (can('payments.edit')) { %><div class="field"><label for="total_fee">Course fee (<%= s.currency %>)</label><input id="total_fee" name="total_fee" type="text" inputmode="numeric" value="<%= st.total_fee ?? '' %>"></div>
+      <div class="field"><label for="payment_plan">Payment plan</label><select id="payment_plan" name="payment_plan"><option value="monthly"<%= st.payment_plan !== 'full' ? ' selected' : '' %>>Monthly instalments</option><option value="full"<%= st.payment_plan === 'full' ? ' selected' : '' %>>Pay in full</option></select></div>
+      <div class="field"><label for="monthly_fee">Monthly instalment (<%= s.currency %>)</label><input id="monthly_fee" name="monthly_fee" type="text" inputmode="numeric" value="<%= st.monthly_fee ?? '' %>" placeholder="Fee split in 3"></div>
+      <div class="field"><label for="fees_start">First payment due</label><input id="fees_start" name="fees_start" type="date" value="<%= st.fees_start || '' %>"></div><% } %>
       </div>
       <button class="btn small" type="submit">Save</button>
     </form>

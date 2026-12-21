@@ -35,6 +35,9 @@
       </div>
       <% if (fees.total) { %><div class="ring" style="--p:<%= pct %>" role="img" aria-label="<%= pct %>% of the course fee paid"><span><%= pct %>%</span><small>paid</small></div><% } %>
     </div>
+    <% const pl = fees.plan; if (pl && pl.next) { %>
+    <a class="nextdue<%= pl.dueNow ? ' late' : '' %>" href="/portal/fees#pay"><%- u.icon('calendar') %><span><b><%= pl.dueNow ? u.money(pl.dueNow, s.currency) + (pl.plan === 'full' ? ' owed' : ' due now') : u.money(pl.next.amount, s.currency) + ' due ' + u.date(pl.next.date, false) %></b><small><%= pl.plan === 'full' ? 'Paying in full' : 'Instalment ' + pl.next.number + ' of ' + pl.next.of %> · Pay now</small></span></a>
+    <% } %>
     <% if (fees.total) { %>
     <dl class="pfee-dl">
       <div><dt>Course fee</dt><dd><%= u.money(fees.total, s.currency) %></dd></div>

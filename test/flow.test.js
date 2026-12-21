@@ -491,3 +491,104 @@ test('the registration fee comes with the application and stays separate from th
   const view = await staff.req('/admin/students/' + st.id);
   assert.match(view.text_, /Registration fee \(separate, not refundable\): KES 1,000 verified/);
 });
+
+test('fees are fixed at enrolment and the portal shows what is due next', async () => {
+  const students = require('../server/students');
+  // the plan maths: 30,000 in three monthly instalments from 1 November, 12,000 paid, on 21 December
+  const plan = students.feePlan({ total_fee: 30000, payment_plan: 'monthly', monthly_fee: 10000, fees_start: '2026-11-01' }, 12000, '2026-12-21');
+  assert.deepEqual(plan.next, { number: 2, of: 3, date: '2026-12-01', amount: 8000 });
+  assert.equal(plan.dueNow, 8000);
+  assert.deepEqual(plan.items.map(x => x.status), ['paid', 'overdue', 'upcoming']);
+  assert.equal(students.feePlan({ total_fee: 30000, payment_plan: 'full', fees_start: '2026-11-01' }, 5000, '2026-12-21').dueNow, 25000);
+  assert.equal(students.addMonths('2027-01-31', 1), '2027-02-28');
+  // with no monthly fee set, the course fee is split into three
+  assert.equal(students.feePlan({ total_fee: 25500, fees_start: '2027-01-10' }, 0, '2026-12-21').next.amount, 8500);
+
+  // a later change to the course fee does not reach the enrolled student
+  const st = await db.one("SELECT * FROM students WHERE name = 'Wanjiku Reg'");
+  assert.equal(st.total_fee, 30000);
+  assert.equal(st.payment_plan, 'monthly');
+  assert.equal(st.monthly_fee, 10000);
+  assert.ok(st.fees_start);
+  await db.run("UPDATE courses SET full_fee = 35000, monthly_fee = 12000 WHERE name = 'Art of Event Decor'");
+  const after = await db.one('SELECT total_fee, monthly_fee FROM students WHERE id = ?', st.id);
+  assert.deepEqual([after.total_fee, after.monthly_fee], [30000, 10000]);
+  await db.run("UPDATE courses SET full_fee = 30000, monthly_fee = 10000 WHERE name = 'Art of Event Decor'");
+
+  // staff can change one student's plan
+  await staff.post(`/admin/students/${st.id}/update`, { name: st.name, phone: st.phone, email: '', course: st.course, status: 'active', total_fee: '30000', payment_plan: 'monthly', monthly_fee: '10000', fees_start: '2026-11-01' }, '/admin/students/' + st.id);
+  assert.equal((await db.one('SELECT fees_start FROM students WHERE id = ?', st.id)).fees_start, '2026-11-01');
+
+  // the student sees the next payment, the instalments and a place to pay
+  await db.run('UPDATE students SET password_hash = ? WHERE id = ?', auth.hashPassword('wanjiku portal password'), st.id);
+  const stu = new Browser();
+  await stu.post('/portal/login', { login: st.admission_no, password: 'wanjiku portal password' }, '/portal/login');
+  const home = await stu.req('/portal');
+  assert.match(home.text_, /due now/);
+  const fees = await stu.req('/portal/fees');
+  assert.match(fees.text_, /Instalment 3/);
+  assert.match(fees.text_, /Pay now/);
+  assert.match(fees.text_, /Paste the M-Pesa message/);
+  assert.match(fees.text_, /later changes to course fees do not change them/i);
+
+  // pasting the M-Pesa message is enough: the code and amount are read from it
+  const sms = 'TLC7QWE123 Confirmed. Ksh10,000.00 sent to KAMILISHA WOTE for account KW20260002 on 21/12/26 at 10:15 AM. New M-PESA balance is Ksh2,300.00.';
+  await stu.post('/portal/fees/confirm', { message: sms, purpose: 'Monthly instalment' }, '/portal/fees');
+  const pasted = await db.one("SELECT * FROM payments WHERE reference = 'TLC7QWE123'");
+  assert.equal(pasted.amount, 10000);
+  assert.equal(pasted.student_id, st.id);
+  assert.equal(pasted.status, 'pending');
+  assert.match(pasted.note, /Confirmed\. Ksh10,000/);
+
+  // without the M-Pesa keys there is no prompt, only the Paybill steps
+  const mpesa = require('../server/mpesa');
+  assert.equal(mpesa.ready(), false);
+  const off = await stu.post('/portal/fees/mpesa', { amount: '5000', phone: '0711222333' }, '/portal/fees');
+  assert.equal(off.status, 400);
+
+  // with keys, the prompt goes to Safaricom (a fake here) and the answer records the payment
+  const config = require('../server/config');
+  const saved = { mpesa: { ...config.mpesa }, publicUrl: config.publicUrl };
+  Object.assign(config.mpesa, { shortcode: '174379', consumerKey: 'k', consumerSecret: 's', passkey: 'p', callbackToken: 'cbtoken1234567890cbtoken12345678' });
+  config.publicUrl = 'https://kw.example';
+  const sent = [];
+  const realFetch = mpesa.api.fetch;
+  mpesa.api.fetch = async (url, opts = {}) => {
+    sent.push({ url, opts });
+    if (/oauth/.test(url)) return new Response(JSON.stringify({ access_token: 'tok', expires_in: '3599' }), { status: 200 });
+    return new Response(JSON.stringify({ ResponseCode: '0', CheckoutRequestID: 'ws_CO_TEST_1', MerchantRequestID: 'm1' }), { status: 200 });
+  };
+  try {
+    assert.equal(mpesa.ready(), true);
+    const r = await stu.post('/portal/fees/mpesa', { amount: '5000', phone: '0711 222 333' }, '/portal/fees');
+    assert.equal(r.status, 302);
+    const push = JSON.parse(sent.find(x => /stkpush/.test(x.url)).opts.body);
+    assert.equal(push.PhoneNumber, '254711222333');
+    assert.equal(push.Amount, 5000);
+    assert.equal(push.CallBackURL, 'https://kw.example/api/mpesa/callback/cbtoken1234567890cbtoken12345678');
+    assert.equal(push.AccountReference, st.admission_no.replace(/\//g, ''));
+    assert.match((await stu.req('/portal/fees')).text_, /Enter your M-Pesa PIN/);
+    const cb = (receipt, amount, code = 0) => ({ Body: { stkCallback: { MerchantRequestID: 'm1', CheckoutRequestID: 'ws_CO_TEST_1', ResultCode: code, ResultDesc: code ? 'Request cancelled by user' : 'The service request is processed successfully.',
+      CallbackMetadata: { Item: [{ Name: 'Amount', Value: amount }, { Name: 'MpesaReceiptNumber', Value: receipt }, { Name: 'PhoneNumber', Value: 254711222333 }] } } } });
+    // a wrong address is ignored
+    assert.equal((await new Browser().req('/api/mpesa/callback/wrong', { json: cb('TLD1STK001', 5000) })).status, 404);
+    assert.ok(!(await db.one("SELECT 1 FROM payments WHERE reference = 'TLD1STK001'")));
+    // the right answer becomes a verified payment for this student
+    const ok = await new Browser().req('/api/mpesa/callback/cbtoken1234567890cbtoken12345678', { json: cb('TLD1STK001', 5000) });
+    assert.equal(JSON.parse(ok.text_).ResultCode, 0);
+    const p = await db.one("SELECT * FROM payments WHERE reference = 'TLD1STK001'");
+    assert.equal(p.status, 'verified');
+    assert.equal(p.student_id, st.id);
+    assert.equal(p.source, 'mpesa');
+    // the same answer again changes nothing
+    await new Browser().req('/api/mpesa/callback/cbtoken1234567890cbtoken12345678', { json: cb('TLD1STK001', 5000) });
+    assert.equal(await db.val("SELECT COUNT(*) FROM payments WHERE reference = 'TLD1STK001'"), 1);
+    assert.match((await stu.req('/portal/fees')).text_, /Received: KES 5,000, M-Pesa TLD1STK001/);
+    const fs2 = await students.feeSummary(await db.one('SELECT * FROM students WHERE id = ?', st.id));
+    assert.equal(fs2.paid, 10000); // the 5,000 course payment from before and this one; the pasted one is still being checked
+  } finally {
+    mpesa.api.fetch = realFetch;
+    Object.assign(config.mpesa, saved.mpesa);
+    config.publicUrl = saved.publicUrl;
+  }
+});
