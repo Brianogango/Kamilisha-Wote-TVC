@@ -1,18 +1,21 @@
 'use strict';
 const crypto = require('crypto');
 
+/** A fixed lookup table with no inherited keys, so a form value like "constructor" or "__proto__" never counts as valid. */
+const dict = o => Object.freeze(Object.assign(Object.create(null), o));
+
 const statuses = {
-  applications: { new: 'New', contacted: 'Contacted', admitted: 'Admitted', enrolled: 'Enrolled', waitlist: 'Waiting list', declined: 'Declined', withdrawn: 'Withdrawn' },
-  messages: { new: 'New', open: 'In progress', replied: 'Replied', closed: 'Closed' },
-  payments: { pending: 'To check', verified: 'Verified', rejected: 'Not found' },
+  applications: dict({ new: 'New', contacted: 'Contacted', admitted: 'Admitted', enrolled: 'Enrolled', waitlist: 'Waiting list', declined: 'Declined', withdrawn: 'Withdrawn' }),
+  messages: dict({ new: 'New', open: 'In progress', replied: 'Replied', closed: 'Closed' }),
+  payments: dict({ pending: 'To check', verified: 'Verified', rejected: 'Not found' }),
 };
-const messageKinds = { enquiry: 'Enquiry', request: 'Student request' };
+const messageKinds = dict({ enquiry: 'Enquiry', request: 'Student request' });
 const paymentPurposes = ['Registration fee', 'Monthly instalment', 'Full course fee', 'Exam or certificate fee', 'Other'];
 const paymentMethods = ['M-Pesa', 'Cash', 'Bank'];
 
 /** Version of the privacy notice (privacy.html) people agree to. Change it when the notice changes. */
 const CONSENT_VERSION = '2026-12';
-const consentMethods = { website: 'Ticked the box on the website', paper: 'Signed the paper form', 'in-person': 'Agreed in person at the office', phone: 'Agreed on a phone call', whatsapp: 'Agreed on WhatsApp', portal: 'Ticked the box in the student portal' };
+const consentMethods = dict({ website: 'Ticked the box on the website', paper: 'Signed the paper form', 'in-person': 'Agreed in person at the office', phone: 'Agreed on a phone call', whatsapp: 'Agreed on WhatsApp', portal: 'Ticked the box in the student portal' });
 
 const TZ = 'Africa/Nairobi';
 const fmtDate = new Intl.DateTimeFormat('en-KE', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' });
@@ -155,4 +158,4 @@ function qs(query, changes) {
   return s ? '?' + s : '?';
 }
 
-module.exports = { CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };
+module.exports = { dict, CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };

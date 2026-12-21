@@ -10,7 +10,7 @@ const config = require('./config');
 const db = require('./db');
 
 const MAX = 5 * 1024 * 1024;
-const kinds = { id: 'ID or birth certificate', certificate: 'Certificate or result slip', photo: 'Passport photo', medical: 'Health or disability information', other: 'Other document' };
+const kinds = require('./util').dict({ id: 'ID or birth certificate', certificate: 'Certificate or result slip', photo: 'Passport photo', medical: 'Health or disability information', other: 'Other document' });
 const dir = () => path.join(config.dataDir, 'documents');
 
 /** Reads one file field called "file" into memory, so it can be checked before anything is saved. */

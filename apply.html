@@ -152,7 +152,7 @@ a{color:#6B3A1E}a:hover{color:#24170E}
   if (pre) { var sel = document.getElementById('course'); for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === pre) sel.selectedIndex = i; }
   var val = function (id) { return document.getElementById(id).value.trim(); };
   var picked = function (n) { var r = document.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; };
-  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function show() {
     steps.forEach(function (s) { s.hidden = +s.dataset.step !== step; });
     document.getElementById('kw-progress').hidden = step > 4;

@@ -118,7 +118,8 @@ router.post('/forms/:kind', async (req, res) => {
     const subject = kind === 'request' ? clean(b.request, 120) || 'Student request' : 'Website enquiry';
     const row = { kind, subject, name, phone, email, course: clean(b.course, 150), admission_no: clean(b.admissionNo || b.admission_no, 40), body, ip };
     // a request from a known student is linked to their record
-    const stu = row.admission_no ? await db.one('SELECT id FROM students WHERE upper(admission_no) = upper(?)', row.admission_no) : null;
+    // link to the student record only when the phone matches too, so nobody can post in another student's name
+    const stu = row.admission_no && phone ? await db.one("SELECT id FROM students WHERE upper(admission_no) = upper(?) AND right(regexp_replace(phone, '\\D', '', 'g'), 9) = right(regexp_replace(?, '\\D', '', 'g'), 9)", row.admission_no, phone) : null;
     const id = await db.insert(`INSERT INTO messages (kind, subject, name, phone, email, course, admission_no, student_id, body, ip)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, kind, subject, name, phone, email, row.course, row.admission_no, stu ? stu.id : null, body, ip);
     mail.notifyStaff('messages', `${subject} from ${name}`,
