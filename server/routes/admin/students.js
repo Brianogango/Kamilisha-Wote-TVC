@@ -37,7 +37,11 @@ module.exports = function (need) {
     const rows = await db.all(`SELECT s.*, ${paidSql} AS paid FROM students s ${sql} ORDER BY s.id DESC LIMIT ? OFFSET ?`, ...params, pg.per, pg.offset);
     const courses = (await db.all('SELECT name FROM courses ORDER BY sort_order, name')).map(c => c.name);
     const owed = await db.val(`SELECT COALESCE(SUM(GREATEST(s.total_fee - ${paidSql}, 0)),0) n FROM students s WHERE s.status = 'active' AND s.total_fee IS NOT NULL`);
-    res.render('students', { title: 'Students', active: 'students', rows, pg, q, courses, owed, statuses: students.statuses });
+    const tally = Object.fromEntries((await db.all('SELECT status, COUNT(*) n FROM students GROUP BY status')).map(r => [r.status, r.n]));
+    const portal = await db.one(`SELECT COUNT(*) FILTER (WHERE password_hash IS NOT NULL) AS active,
+      COUNT(*) FILTER (WHERE password_hash IS NULL AND invited_at IS NOT NULL) AS invited,
+      COUNT(*) FILTER (WHERE password_hash IS NULL AND invited_at IS NULL) AS none FROM students WHERE status = 'active'`);
+    res.render('students', { title: 'Students', active: 'students', rows, pg, q, courses, owed, tally, portal, statuses: students.statuses });
   });
 
   // Enrol an applicant: makes the student record and admission number

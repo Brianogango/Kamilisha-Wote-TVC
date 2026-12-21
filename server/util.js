@@ -58,6 +58,32 @@ function waLink(phone, text) {
 }
 
 const firstName = n => String(n || '').trim().split(/\s+/)[0] || '';
+const ICONS = {
+  money: 'M3 7h18v10H3zM3 11h18M7 15h3', user: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  key: 'M15 7a4 4 0 1 1-3.9 5H8v3H5v-3H3v-3h8.1A4 4 0 0 1 15 7z', chat: 'M4 5h16v11H8l-4 4z', clock: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  check: 'M5 12l5 5 9-10', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', phone: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
+  school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+};
+const AUDIT = {
+  login: 'Signed in', logout: 'Signed out', 'login.failed': 'Failed sign-in', 'login.blocked': 'Sign-in blocked', 'password.changed': 'Changed password',
+  '2fa.enabled': 'Turned on two-step', '2fa.disabled': 'Turned off two-step', export: 'Downloaded a CSV', 'settings.saved': 'Saved settings',
+  'fees.payment-details': 'Changed payment details', 'course.saved': 'Changed a course', 'course.added': 'Added a course', 'course.deleted': 'Removed a course',
+  'user.created': 'Added a staff member', 'user.saved': 'Changed a staff account', 'user.2fa-reset': 'Reset two-step sign-in',
+  'application.deleted': 'Deleted an application', 'message.deleted': 'Deleted a message', 'payment.recorded': 'Recorded a payment',
+  'payment.verified': 'Verified a payment', 'payment.rejected': 'Marked a payment not found', 'payment.pending': 'Set a payment back to check',
+  'student.invite': 'Sent a portal invite', 'student.fee-changed': "Changed a student's fee",
+};
+const auditLabel = a => AUDIT[a] || a;
+
+/** A small line icon for section headings (trusted, fixed paths only). */
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ICONS.list}"/></svg>`;
+
+/** "Faith Njeri" -> "FN", for the round name badges in the admin. */
+const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('') || '?';
+/** One of four soft colours, always the same for the same name. */
+const tint = n => 'c' + ([...String(n || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4 + 1);
 
 /** Fills {name}, {course} and the like. Unknown placeholders are left as they are. */
 function fillTemplate(text, vars) {
@@ -121,4 +147,4 @@ function qs(query, changes) {
   return s ? '?' + s : '?';
 }
 
-module.exports = { statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };
+module.exports = { statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };

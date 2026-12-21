@@ -1,34 +1,61 @@
 <%- include('partials/top') %>
 <div class="pagehead"><div><h1>Intakes</h1><p>Open intakes appear in the website's application form, earliest first.</p></div></div>
-<div class="tablewrap">
-<table class="cards">
-  <thead><tr><th>Intake</th><th>Starts</th><th>Applications close</th><th>Note</th><th>Applicants</th><th>Open</th><th><span style="position:absolute;left:-9999px">Save</span></th></tr></thead>
-  <tbody>
-  <% for (const i of intakes) { const f = 'f' + i.id; %>
-    <tr>
-      <td><form id="<%= f %>" method="post" action="/admin/intakes/<%= i.id %>"><input type="hidden" name="_csrf" value="<%= csrf() %>"></form>
-        <label for="n<%= i.id %>" style="position:absolute;left:-9999px">Name</label><input id="n<%= i.id %>" form="<%= f %>" name="name" type="text" value="<%= i.name %>"></td>
-      <td data-label="Starts"><input form="<%= f %>" name="starts_on" type="date" value="<%= i.starts_on %>" aria-label="Start date"></td>
-      <td data-label="Closes"><input form="<%= f %>" name="closes_on" type="date" value="<%= i.closes_on %>" aria-label="Applications close"></td>
-      <td data-label="Note"><input form="<%= f %>" name="note" type="text" value="<%= i.note %>" aria-label="Note"></td>
-      <td data-label="Applicants" class="num"><a href="/admin/applications?q=&intake=<%= encodeURIComponent(i.name) %>"><%= i.applicants %></a></td>
-      <td><label class="check" style="margin:0"><input form="<%= f %>" type="checkbox" name="is_open" value="1"<%= i.is_open ? ' checked' : '' %>><span class="small">Open</span></label></td>
-      <td class="nowrap"><button class="btn small" form="<%= f %>" type="submit">Save</button>
-        <button class="btn danger small" form="<%= f %>" type="submit" name="delete" value="1" data-confirm="Remove <%= i.name %>?">Remove</button></td>
-    </tr>
-  <% } %>
-  </tbody>
-</table>
+<%
+  const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date()) + 'T00:00:00+03:00');
+  const days = d => Math.round((new Date(d + 'T00:00:00+03:00') - today) / 86400000);
+  const phase = i => {
+    if (!i.is_open) return ['b-closed', 'Closed to applications'];
+    if (i.closes_on && days(i.closes_on) < 0) return ['b-rejected', 'Closing date has passed'];
+    if (i.starts_on && days(i.starts_on) < 0) return ['b-open', 'Classes running, still open'];
+    return ['b-yes', 'Taking applications'];
+  };
+  const openCount = intakes.filter(i => i.is_open).length;
+  const applicants = intakes.reduce((n, i) => n + Number(i.applicants || 0), 0);
+  const nextStart = intakes.filter(i => i.is_open && i.starts_on && days(i.starts_on) >= 0).sort((a, b) => a.starts_on.localeCompare(b.starts_on))[0];
+%>
+<div class="stats">
+  <div class="card stat tone-green"><span class="label">Open intakes</span><span class="value"><%= openCount %></span><span class="sub">Shown on the application form</span></div>
+  <div class="card stat tone-blue"><span class="label">Next start</span><span class="value" style="font-size:20px"><%= nextStart ? u.date(nextStart.starts_on, false) : 'Not set' %></span><span class="sub"><%= nextStart ? nextStart.name + ', in ' + days(nextStart.starts_on) + ' days' : 'Add a start date to an open intake' %></span></div>
+  <div class="card stat"><span class="label">Applicants</span><span class="value"><%= applicants %></span><span class="sub">Across all intakes</span></div>
 </div>
-<form class="card mt" method="post" action="/admin/intakes/new">
-  <h2>Add an intake</h2>
-  <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="is_open" value="1">
-  <div class="grid g4">
-    <div class="field"><label for="in">Name</label><input id="in" name="name" type="text" placeholder="e.g. January 2027" required></div>
-    <div class="field"><label for="is">Starts</label><input id="is" name="starts_on" type="date"></div>
-    <div class="field"><label for="ic">Applications close</label><input id="ic" name="closes_on" type="date"></div>
-    <div class="field"><label for="inote">Note</label><input id="inote" name="note" type="text"></div>
-  </div>
-  <button class="btn" type="submit">Add intake</button>
-</form>
+<% if (!openCount) { %><div class="flash flash-warn">No intake is open, so the application form has no intake to choose. Open one below or add a new one.</div><% } %>
+
+<div class="tiles">
+<% for (const i of intakes) { const f = 'f' + i.id; const ph = phase(i); %>
+  <article class="tile<%= i.is_open ? '' : ' off' %>">
+    <div class="shead" style="margin:0"><span class="sicon <%= i.is_open ? 'green' : '' %>"><%- u.icon('calendar') %></span><div><h3><%= i.name %></h3><span class="badge <%= ph[0] %>"><%= ph[1] %></span></div></div>
+    <div class="facts">
+      <span>Starts <b><%= i.starts_on ? u.date(i.starts_on, false) : 'not set' %></b><% if (i.starts_on && days(i.starts_on) >= 0) { %> (in <%= days(i.starts_on) %> days)<% } %></span>
+      <span>Closes <b><%= i.closes_on ? u.date(i.closes_on, false) : 'not set' %></b></span>
+    </div>
+    <% if (i.note) { %><p class="small" style="margin:0"><%= i.note %></p><% } %>
+    <div class="foot"><a class="btn secondary small" href="/admin/applications?intake=<%= encodeURIComponent(i.name) %>"><%= i.applicants %> applicant<%= Number(i.applicants) === 1 ? '' : 's' %></a></div>
+    <details class="more"><summary>Edit</summary><div>
+      <form id="<%= f %>" method="post" action="/admin/intakes/<%= i.id %>">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="field"><label for="n<%= i.id %>">Name</label><input id="n<%= i.id %>" name="name" type="text" value="<%= i.name %>"></div>
+        <div class="grid g2" style="gap:0 12px">
+          <div class="field"><label for="s<%= i.id %>">Classes start</label><input id="s<%= i.id %>" name="starts_on" type="date" value="<%= i.starts_on %>"></div>
+          <div class="field"><label for="c<%= i.id %>">Applications close</label><input id="c<%= i.id %>" name="closes_on" type="date" value="<%= i.closes_on %>"></div>
+        </div>
+        <div class="field"><label for="t<%= i.id %>">Note on the website</label><input id="t<%= i.id %>" name="note" type="text" value="<%= i.note %>" placeholder="e.g. Morning and evening classes"></div>
+        <label class="switch"><input type="checkbox" name="is_open" value="1"<%= i.is_open ? ' checked' : '' %>><span>Taking applications<span class="hint">Shown in the application form when on.</span></span></label>
+        <div class="row"><button class="btn small" type="submit">Save</button>
+          <button class="btn danger small" type="submit" name="delete" value="1" data-confirm="Remove <%= i.name %>? Applications keep the intake name.">Remove</button></div>
+      </form>
+    </div></details>
+  </article>
+<% } %>
+  <form class="tile" method="post" action="/admin/intakes/new" style="border-style:dashed">
+    <div class="shead" style="margin:0"><span class="sicon gold"><%- u.icon('calendar') %></span><div><h3>Add an intake</h3><p>For example "January 2027"</p></div></div>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="is_open" value="1">
+    <div class="field" style="margin:0"><label for="in">Name</label><input id="in" name="name" type="text" placeholder="e.g. January 2027" required></div>
+    <div class="grid g2" style="gap:0 12px">
+      <div class="field" style="margin:0"><label for="is">Classes start</label><input id="is" name="starts_on" type="date"></div>
+      <div class="field" style="margin:0"><label for="ic">Applications close</label><input id="ic" name="closes_on" type="date"></div>
+    </div>
+    <div class="field" style="margin:0"><label for="inote">Note on the website</label><input id="inote" name="note" type="text"></div>
+    <div class="foot"><button class="btn" type="submit">Add intake</button></div>
+  </form>
+</div>
 <%- include('partials/bottom') %>

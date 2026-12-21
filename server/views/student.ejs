@@ -1,13 +1,27 @@
 <%- include('partials/top') %>
+<div class="crumbs"><a href="/admin/students">Students</a> / <%= st.admission_no %></div>
 <div class="pagehead">
-  <div><div class="crumbs"><a href="/admin/students">Students</a> / <%= st.admission_no %></div>
-    <h1><%= st.name %> <%- '<span class="badge b-' + st.status + '" style="vertical-align:middle">' + statuses[st.status] + '</span>' %></h1>
-    <p><%= st.admission_no %> · <%= st.course %><%= st.intake ? ' · ' + st.intake : '' %><% if (app) { %> · <a href="/admin/applications/<%= app.id %>">application <%= app.ref %></a><% } %></p></div>
+  <div class="person"><span class="initials lg <%= u.tint(st.name) %>" aria-hidden="true"><%= u.initials(st.name) %></span>
+    <div><h1><%= st.name %> <%- '<span class="badge b-' + st.status + '" style="vertical-align:middle">' + statuses[st.status] + '</span>' %></h1>
+    <p><span class="code" style="font-size:13px;padding:2px 8px"><%= st.admission_no %></span> · <%= st.course %><%= st.intake ? ' · ' + st.intake : '' %><% if (app) { %> · <a href="/admin/applications/<%= app.id %>">application <%= app.ref %></a><% } %></p></div></div>
+  <div class="quick">
+    <% if (st.phone) { %><a class="btn secondary" href="tel:<%= st.phone.replace(/\s+/g, '') %>">Call</a><a class="btn secondary" href="<%= u.waLink(st.phone, 'Hello ' + u.firstName(st.name) + ', ') %>" target="_blank" rel="noopener">WhatsApp</a><% } %>
+    <% if (st.email) { %><a class="btn secondary" href="mailto:<%= st.email %>">Email</a><% } %>
+  </div>
 </div>
+<%
+  let next = null;
+  if (st.status !== 'active') next = null;
+  else if (!regPaid) next = ['gold', 'Registration fee not verified yet', 'Verify the payment under Payments, or record it below. The portal invite unlocks once it is verified.'];
+  else if (!st.password_hash && !inviteValid) next = ['gold', 'Next step: send the portal invite', 'The registration fee is verified. Send the invite so ' + u.firstName(st.name) + ' can see their fees and payments.'];
+  else if (fees.balance > 0 && fees.total) next = ['', 'Balance of ' + u.money(fees.balance, s.currency), 'Paid ' + Math.round(fees.paid / fees.total * 100) + '% so far.'];
+  else if (fees.total && fees.balance <= 0) next = ['green', 'Fees fully paid', 'The certificate can be released when the course ends.'];
+%>
+<% if (next) { %><div class="callout <%= next[0] %>" style="margin-bottom:16px"><b><%= next[1] %></b><div class="small"><%= next[2] %></div></div><% } %>
 <div class="split">
   <div class="stack">
     <section class="card dark" aria-labelledby="h-bal">
-      <div class="grid g3">
+      <div class="feegrid">
         <div><div class="muted small">Total fee</div><div class="balance" style="font-size:24px"><%= fees.total == null ? 'Not set' : u.money(fees.total, s.currency) %></div></div>
         <div><div class="muted small">Paid (verified)</div><div class="balance" style="font-size:24px"><%= u.money(fees.paid, s.currency) %></div></div>
         <div><div class="muted small" id="h-bal">Balance</div><div class="balance" style="font-size:24px;color:var(--gold)"><%= fees.balance == null ? '—' : u.money(Math.max(fees.balance, 0), s.currency) %></div></div>
@@ -17,7 +31,7 @@
     </section>
 
     <section class="card" aria-labelledby="h-pay">
-      <div class="row between"><h2 id="h-pay" class="mt0">Payments</h2></div>
+      <div class="shead"><span class="sicon blue"><%- u.icon('money') %></span><h2 id="h-pay">Payments</h2><span class="right-end small muted"><%= fees.list.length %> recorded</span></div>
       <% if (!fees.list.length) { %><p class="muted">No payments yet.</p><% } else { %>
       <div class="tablewrap" style="box-shadow:none"><table class="cards"><thead><tr><th>Date</th><th>For</th><th>Method</th><th class="right">Amount</th><th>Status</th></tr></thead><tbody>
         <% for (const p of fees.list) { %><tr><td class="nowrap"><a href="/admin/payments/<%= p.id %>"><%= u.date(p.created_at, false) %></a></td><td data-label="For"><%= p.purpose %></td><td data-label="Method"><%= p.method %> <span class="small muted"><%= p.reference || '' %></span></td><td data-label="Amount" class="right num nowrap"><%= u.money(p.amount, s.currency) %></td><td><%- '<span class="badge b-' + p.status + '">' + u.statuses.payments[p.status] + '</span>' %></td></tr><% } %>
@@ -38,7 +52,7 @@
     </section>
 
     <% if (requests.length) { %>
-    <section class="card"><h2>Requests from the portal</h2>
+    <section class="card"><div class="shead"><span class="sicon gold"><%- u.icon('chat') %></span><h2>Requests from the portal</h2></div>
       <ul class="small" style="padding-left:18px"><% for (const r of requests) { %><li><a href="/admin/messages/<%= r.id %>"><%= r.subject %></a> · <%= u.date(r.created_at, false) %> · <%- '<span class="badge b-' + r.status + '">' + u.statuses.messages[r.status] + '</span>' %></li><% } %></ul>
     </section>
     <% } %>
@@ -48,7 +62,7 @@
 
   <div class="stack">
     <section class="card" id="account" aria-labelledby="h-acc">
-      <h2 id="h-acc">Portal account</h2>
+      <div class="shead"><span class="sicon"><%- u.icon('key') %></span><h2 id="h-acc">Portal account</h2></div>
       <p><%- st.password_hash ? '<span class="badge b-yes">Active</span> Last signed in: ' + (st.last_login_at ? u.date(st.last_login_at) : 'not yet') : st.invited_at ? '<span class="badge b-pending">Invited</span> ' + u.date(st.invited_at) + (inviteValid ? '' : ' (link expired)') : '<span class="badge">Not invited yet</span>' %></p>
       <p class="small">Registration fee: <%- regPaid ? '<span class="badge b-verified">Verified</span>' : '<span class="badge b-pending">Not verified yet</span>' %></p>
       <% if (inviteLink) { %>
@@ -77,7 +91,7 @@
 
     <% if (can('students.edit')) { %>
     <form class="card" method="post" action="/admin/students/<%= st.id %>/update" aria-labelledby="h-edit">
-      <h2 id="h-edit">Details</h2>
+      <div class="shead"><span class="sicon green"><%- u.icon('user') %></span><h2 id="h-edit">Details</h2></div>
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
       <div class="field"><label for="status">Status</label><select id="status" name="status"><% for (const [k, l] of Object.entries(statuses)) { %><option value="<%= k %>"<%= st.status === k ? ' selected' : '' %>><%= l %></option><% } %></select><div class="hint">Suspended and left students cannot sign in.</div></div>
       <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" value="<%= st.name %>" required></div>

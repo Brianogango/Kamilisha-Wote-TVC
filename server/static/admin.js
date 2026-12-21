@@ -95,4 +95,49 @@
     payForm.addEventListener('input', update);
     update();
   }
+
+  // Reply templates: placeholders go where you are typing, and each template shows a filled-in preview
+  var varsBox = document.querySelector('[data-tpl-vars]');
+  if (varsBox) {
+    var vars = {};
+    try { vars = JSON.parse(varsBox.getAttribute('data-tpl-vars')) || {}; } catch (e) { vars = {}; }
+    var fill = function (t) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null && vars[k] !== '' ? String(vars[k]) : m; }); };
+    var lastField = null;
+    document.querySelectorAll('[data-tpl]').forEach(function (form) {
+      var subj = form.querySelector('[data-tpl-subject]'), body = form.querySelector('[data-tpl-body]');
+      var outS = form.querySelector('[data-tpl-out-subject]'), outB = form.querySelector('[data-tpl-out-body]');
+      var draw = function () { outS.textContent = fill(subj.value) || '(no subject)'; outB.textContent = fill(body.value); };
+      [subj, body].forEach(function (el) { el.addEventListener('focus', function () { lastField = el; }); });
+      form.addEventListener('input', draw);
+      draw();
+    });
+    document.querySelectorAll('[data-ph]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var el = lastField || document.querySelector('[data-tpl-body]');
+        if (!el) return;
+        var text = b.getAttribute('data-ph'), st = el.selectionStart == null ? el.value.length : el.selectionStart, en = el.selectionEnd == null ? st : el.selectionEnd;
+        el.value = el.value.slice(0, st) + text + el.value.slice(en);
+        el.focus();
+        el.setSelectionRange(st + text.length, st + text.length);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+  }
+
+  // Settings: live preview of the notice bar
+  var notice = document.getElementById('announcement');
+  var noticeOut = document.querySelector('[data-notice-preview]');
+  if (notice && noticeOut) {
+    var drawNotice = function () {
+      var t = notice.value.trim();
+      noticeOut.hidden = !t;
+      noticeOut.querySelector('span').textContent = t;
+      var link = document.getElementById('announcement_link');
+      noticeOut.querySelector('a').hidden = !(link && link.value.trim());
+    };
+    notice.addEventListener('input', drawNotice);
+    var nl = document.getElementById('announcement_link');
+    if (nl) nl.addEventListener('input', drawNotice);
+    drawNotice();
+  }
 })();

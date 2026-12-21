@@ -1,33 +1,74 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Staff and security</h1><p>Who can sign in to the admin, and what each person can do.</p></div><a class="btn secondary" href="/admin/users/log">Security log</a></div>
-<div class="card tight small" style="margin-bottom:16px"><% for (const [k, r] of Object.entries(roles)) { %><div><b><%= r.label %>:</b> <%= r.about %></div><% } %></div>
-<div class="stack">
-<% for (const x of users) { %>
-<details class="more"><summary><%= x.name %> <span class="muted" style="font-weight:500">· <%= x.email %> · <%= roles[x.role] ? roles[x.role].label : x.role %><%= x.active ? '' : ' · switched off' %><%= x.totp_enabled ? ' · two-step on' : '' %></span></summary><div>
-  <p class="small muted">Last signed in: <%= x.last_login_at ? u.date(x.last_login_at) : 'never' %></p>
-  <form method="post" action="/admin/users/<%= x.id %>" autocomplete="off">
-    <input type="hidden" name="_csrf" value="<%= csrf() %>">
-    <div class="grid g3">
-      <div class="field"><label for="un<%= x.id %>">Name</label><input id="un<%= x.id %>" name="name" type="text" value="<%= x.name %>"></div>
-      <div class="field"><label for="ur<%= x.id %>">Role</label><select id="ur<%= x.id %>" name="role"><% for (const [k, r] of Object.entries(roles)) { %><option value="<%= k %>"<%= x.role === k ? ' selected' : '' %>><%= r.label %></option><% } %></select></div>
-      <div class="field"><label for="up<%= x.id %>">New password (optional)</label><input id="up<%= x.id %>" name="password" type="password" autocomplete="new-password" minlength="10"></div>
-    </div>
-    <label class="check"><input type="checkbox" name="active" value="1"<%= x.active ? ' checked' : '' %>> Can sign in</label>
-    <div class="row"><button class="btn" type="submit">Save</button>
-      <% if (x.totp_enabled) { %><button class="btn danger small" type="submit" name="reset_2fa" value="1" data-confirm="Reset two-step sign-in for <%= x.name %>? Use this if they lost their phone.">Reset two-step sign-in</button><% } %></div>
-  </form>
-</div></details>
-<% } %>
+<div class="pagehead"><div><h1>Staff and security</h1><p>Who can sign in to the admin, what each person can do, and recent sign-in activity.</p></div>
+  <div class="quick"><a class="btn secondary" href="/admin/users/log">Security log</a><a class="btn" href="#add-staff">Add staff member</a></div></div>
+<%
+  const activeUsers = users.filter(x => x.active);
+  const with2fa = activeUsers.filter(x => x.totp_enabled).length;
+  const permWords = { applications: 'See applications', 'applications.edit': 'Reply to and update applications', 'applications.delete': 'Delete applications and messages', students: 'See students', 'students.edit': 'Enrol students and send portal invites', messages: 'Read and answer messages', payments: 'See payments', 'payments.edit': 'Verify payments and change what students owe', fees: 'Set courses, fees and payment details', intakes: 'Manage intakes', templates: 'Edit reply templates', settings: 'Change settings', users: 'Manage staff accounts' };
+  const roleTone = { admin: 'b-rejected', admissions: 'b-open', bursar: 'b-yes' };
+%>
+<div class="stats">
+  <div class="card stat tone-blue"><span class="label">Active staff</span><span class="value"><%= activeUsers.length %></span><span class="sub"><%= users.length - activeUsers.length %> switched off</span></div>
+  <div class="card stat <%= with2fa === activeUsers.length ? 'tone-green' : 'tone-gold' %>"><span class="label">Two-step sign-in on</span><span class="value"><%= with2fa %> of <%= activeUsers.length %></span><span class="sub"><%= require2fa ? 'Required for everyone' : 'Not required yet' %></span></div>
+  <a class="card stat <%= failed ? 'tone-red' : 'tone-green' %>" href="/admin/users/log?type=failed"><span class="label">Failed sign-ins, last 24 h</span><span class="value"><%= failed %></span><span class="sub"><%= failed ? 'See who and from where' : 'Nothing unusual' %></span></a>
 </div>
-<form class="card mt" method="post" action="/admin/users/new" autocomplete="off">
-  <h2>Add a staff member</h2>
-  <input type="hidden" name="_csrf" value="<%= csrf() %>">
-  <div class="grid g4">
-    <div class="field"><label for="nn">Name</label><input id="nn" name="name" type="text" required></div>
-    <div class="field"><label for="ne">Email</label><input id="ne" name="email" type="email" required></div>
-    <div class="field"><label for="nr">Role</label><select id="nr" name="role"><% for (const [k, r] of Object.entries(roles)) { %><option value="<%= k %>"<%= k === 'admissions' ? ' selected' : '' %>><%= r.label %></option><% } %></select></div>
-    <div class="field"><label for="np">Starting password</label><input id="np" name="password" type="password" autocomplete="new-password" minlength="10" required><div class="hint">At least 10 characters.</div></div>
-  </div>
-  <button class="btn" type="submit">Add staff member</button>
-</form>
+<% if (!require2fa && with2fa < activeUsers.length) { %><div class="callout gold" style="margin-bottom:16px"><b>Tip:</b> require two-step sign-in for everyone in <a href="/admin/settings#security">Settings → Security</a>. A stolen password alone is then not enough to get in.</div><% } %>
+
+<h2>Staff</h2>
+<div class="tiles">
+<% for (const x of users) { %>
+  <article class="tile<%= x.active ? '' : ' off' %>">
+    <div class="person"><span class="initials lg <%= u.tint(x.name) %>" aria-hidden="true"><%= u.initials(x.name) %></span>
+      <div><h3><%= x.name %><%= x.id === user.id ? ' (you)' : '' %></h3><div class="small muted" style="overflow-wrap:anywhere"><%= x.email %></div></div></div>
+    <div class="row" style="gap:6px">
+      <span class="badge <%= roleTone[x.role] || '' %>"><%= roles[x.role] ? roles[x.role].label : x.role %></span>
+      <%- x.totp_enabled ? '<span class="badge b-yes">Two-step on</span>' : '<span class="badge b-pending">Two-step off</span>' %>
+      <% if (!x.active) { %><span class="badge b-no">Switched off</span><% } %>
+    </div>
+    <div class="facts"><span>Last sign-in <b><%= x.last_login_at ? u.ago(x.last_login_at) : 'never' %></b></span><span>Added <b><%= u.date(x.created_at, false) %></b></span></div>
+    <details class="more"><summary>Edit</summary><div>
+      <form method="post" action="/admin/users/<%= x.id %>" autocomplete="off">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="field"><label for="un<%= x.id %>">Name</label><input id="un<%= x.id %>" name="name" type="text" value="<%= x.name %>"></div>
+        <div class="field"><label for="ur<%= x.id %>">Role</label><select id="ur<%= x.id %>" name="role"><% for (const [k, r] of Object.entries(roles)) { %><option value="<%= k %>"<%= x.role === k ? ' selected' : '' %>><%= r.label %></option><% } %></select></div>
+        <div class="field"><label for="up<%= x.id %>">New password (optional)</label><input id="up<%= x.id %>" name="password" type="password" autocomplete="new-password" minlength="10"><div class="hint">Setting one signs them out everywhere.</div></div>
+        <label class="switch"><input type="checkbox" name="active" value="1"<%= x.active ? ' checked' : '' %>><span>Can sign in</span></label>
+        <div class="row"><button class="btn small" type="submit">Save</button>
+          <% if (x.totp_enabled) { %><button class="btn danger small" type="submit" name="reset_2fa" value="1" data-confirm="Reset two-step sign-in for <%= x.name %>? Use this if they lost their phone.">Reset two-step</button><% } %></div>
+      </form>
+    </div></details>
+  </article>
+<% } %>
+  <form class="tile" id="add-staff" method="post" action="/admin/users/new" autocomplete="off" style="border-style:dashed">
+    <div class="shead" style="margin:0"><span class="sicon green"><%- u.icon('user') %></span><div><h3>Add a staff member</h3><p>Give them the password in person and ask them to change it.</p></div></div>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="field" style="margin:0"><label for="nn">Name</label><input id="nn" name="name" type="text" required></div>
+    <div class="field" style="margin:0"><label for="ne">Email</label><input id="ne" name="email" type="email" required></div>
+    <div class="field" style="margin:0"><label for="nr">Role</label><select id="nr" name="role"><% for (const [k, r] of Object.entries(roles)) { %><option value="<%= k %>"<%= k === 'admissions' ? ' selected' : '' %>><%= r.label %></option><% } %></select></div>
+    <div class="field" style="margin:0"><label for="np">Starting password</label><input id="np" name="password" type="password" autocomplete="new-password" minlength="10" required><div class="hint">At least 10 characters.</div></div>
+    <div class="foot"><button class="btn" type="submit">Add staff member</button></div>
+  </form>
+</div>
+
+<div class="split mt" style="margin-top:28px">
+  <section class="card">
+    <div class="shead"><span class="sicon"><%- u.icon('key') %></span><div><h2>What each role can do</h2><p>Give people the smallest role that covers their work.</p></div></div>
+    <div class="rolegrid">
+      <% for (const [k, r] of Object.entries(roles)) { %>
+      <div class="rolecard"><span class="badge <%= roleTone[k] || '' %>"><%= r.label %></span>
+        <ul><% for (const p of perms[k] || []) { %><li><%= permWords[p] || p %></li><% } %></ul></div>
+      <% } %>
+    </div>
+  </section>
+  <section class="card">
+    <div class="shead"><span class="sicon red"><%- u.icon('shield') %></span><h2>Recent activity</h2><a class="right-end small" href="/admin/users/log">See all</a></div>
+    <% if (!recent.length) { %><p class="muted">Nothing logged yet.</p><% } else { %>
+    <ul class="timeline">
+      <% for (const r of recent) { const bad = /failed|blocked/.test(r.action); %>
+      <li class="<%= bad ? '' : /^login|logout/.test(r.action) ? 'reply' : 'payment' %>"><div><b><%= r.who || 'Unknown' %></b> · <span class="<%= bad ? 'badge b-rejected' : '' %>"><%= u.auditLabel(r.action) %></span></div><div class="meta"><%= u.ago(r.created_at) %><%= r.detail ? ' · ' + r.detail : '' %></div></li>
+      <% } %>
+    </ul>
+    <% } %>
+  </section>
+</div>
 <%- include('partials/bottom') %>

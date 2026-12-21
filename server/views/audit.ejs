@@ -1,10 +1,19 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><div class="crumbs"><a href="/admin/users">Staff and security</a></div><h1>Security log</h1><p>Sign-ins, failed sign-ins and important changes, newest first.</p></div></div>
+<div class="crumbs"><a href="/admin/users">Staff and security</a> / Security log</div>
+<div class="pagehead"><div><h1>Security log</h1><p>Sign-ins, failed sign-ins and important changes, newest first.</p></div></div>
+<nav class="tabs" aria-label="Filter">
+  <a href="?" aria-current="<%= !type %>">All <b><%= counts.all %></b></a>
+  <a href="?type=signin" aria-current="<%= type === 'signin' %>">Sign-ins <b><%= counts.signin %></b></a>
+  <a href="?type=failed" aria-current="<%= type === 'failed' %>">Failed tries <b><%= counts.failed %></b></a>
+  <a href="?type=changes" aria-current="<%= type === 'changes' %>">Changes <b><%= counts.changes %></b></a>
+</nav>
 <div class="tablewrap">
-<% if (!rows.length) { %><div class="empty">Nothing logged yet.</div><% } else { %>
+<% if (!rows.length) { %><div class="empty">Nothing logged here.</div><% } else { %>
 <table class="cards"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th><th>IP address</th></tr></thead><tbody>
-<% for (const r of rows) { %><tr><td class="nowrap small"><%= u.date(r.created_at) %></td><td data-label="Who"><%= r.who || '—' %></td>
-  <td data-label="What"><%- /failed|blocked/.test(r.action) ? '<span class="badge b-rejected">' + r.action.replace(/</g, '') + '</span>' : '<span class="badge">' + r.action.replace(/</g, '') + '</span>' %></td>
+<% for (const r of rows) { const bad = /failed|blocked/.test(r.action), signin = /^login$|^logout$/.test(r.action); %><tr>
+  <td class="nowrap small" title="<%= u.date(r.created_at) %>"><%= u.ago(r.created_at) %></td>
+  <td data-label="Who"><%= r.who || '—' %></td>
+  <td data-label="What" class="nowrap"><span class="logicon <%= bad ? 'bad' : signin ? 'ok' : 'change' %>" aria-hidden="true"></span><%- bad ? '<span class="badge b-rejected">' + u.auditLabel(r.action).replace(/</g, '') + '</span>' : '<span class="badge">' + u.auditLabel(r.action).replace(/</g, '') + '</span>' %></td>
   <td data-label="Details" class="small"><%= r.detail %></td><td data-label="IP" class="small nowrap"><%= r.ip %></td></tr><% } %>
 </tbody></table>
 <% } %>

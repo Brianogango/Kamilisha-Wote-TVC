@@ -1,26 +1,38 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Students</h1><p>Enrolled learners, their fees and portal accounts. Outstanding from active students: <b class="num"><%= u.money(owed, s.currency) %></b></p></div>
+<div class="pagehead"><div><h1>Students</h1><p>Enrolled learners, what they owe and whether they use the student portal.</p></div>
   <a class="btn secondary" href="<%= u.qs(query, { export: 'csv', page: '' }) %>">Download CSV</a></div>
+
+<div class="stats">
+  <a class="card stat tone-green" href="?status=active"><span class="label">Active students</span><span class="value"><%= tally.active || 0 %></span><span class="sub"><%= tally.completed || 0 %> completed</span></a>
+  <div class="card stat tone-gold"><span class="label">Outstanding fees</span><span class="value num"><%= u.money(owed, s.currency) %></span><span class="sub">From active students</span></div>
+  <a class="card stat tone-blue" href="?status=active&account=yes"><span class="label">Using the portal</span><span class="value"><%= portal.active %></span><span class="sub"><%= portal.invited %> invited, not signed up yet</span></a>
+  <a class="card stat<%= portal.none ? ' tone-red' : '' %>" href="?status=active&account=none"><span class="label">Not invited yet</span><span class="value"><%= portal.none %></span><span class="sub">Send them the portal link</span></a>
+</div>
+
+<nav class="tabs" aria-label="Filter by status">
+  <a href="<%= u.qs(query, { status: '', page: '' }) %>" aria-current="<%= !q.status %>">All <b><%= Object.values(tally).reduce((a, b) => a + b, 0) %></b></a>
+  <% for (const [k, l] of Object.entries(statuses)) { %><a href="<%= u.qs(query, { status: k, page: '' }) %>" aria-current="<%= q.status === k %>"><%= l %> <b><%= tally[k] || 0 %></b></a><% } %>
+</nav>
 <form class="filters" method="get" role="search">
+  <% if (q.status) { %><input type="hidden" name="status" value="<%= q.status %>"><% } %>
   <div class="field wide"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q.q %>" placeholder="Name, phone, email or admission number"></div>
-  <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All</option><% for (const [k, l] of Object.entries(statuses)) { %><option value="<%= k %>"<%= q.status === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
   <div class="field"><label for="course">Course</label><select id="course" name="course"><option value="">All courses</option><% for (const c of courses) { %><option<%= q.course === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
   <div class="field"><label for="account">Portal account</label><select id="account" name="account"><option value="">Any</option><option value="yes"<%= q.account === 'yes' ? ' selected' : '' %>>Set up</option><option value="none"<%= q.account === 'none' ? ' selected' : '' %>>Not yet</option></select></div>
   <button class="btn secondary" type="submit">Search</button>
+  <% if (q.q || q.course || q.account) { %><a class="small" href="<%= u.qs({ status: q.status }, {}) %>">Clear</a><% } %>
 </form>
 <div class="tablewrap">
-<% if (!rows.length) { %><div class="empty">No students yet. Enrol an admitted applicant from their application page.</div><% } else { %>
+<% if (!rows.length) { %><div class="empty"><b>No students here.</b><br>Students are added from an application: open an admitted applicant and choose "Enrol as student".</div><% } else { %>
 <table class="cards">
-  <thead><tr><th>Student</th><th>Course</th><th class="right">Fee</th><th class="right">Paid</th><th class="right">Balance</th><th>Portal</th><th>Status</th></tr></thead>
+  <thead><tr><th>Student</th><th>Course</th><th>Fees</th><th class="right">Balance</th><th>Portal</th><th>Status</th></tr></thead>
   <tbody>
-  <% for (const r of rows) { const bal = r.total_fee == null ? null : r.total_fee - r.paid; %>
+  <% for (const r of rows) { const bal = r.total_fee == null ? null : r.total_fee - r.paid; const pct = r.total_fee ? Math.min(100, Math.round(r.paid / r.total_fee * 100)) : 0; %>
     <tr>
-      <td><a class="rowlink" href="/admin/students/<%= r.id %>"><%= r.name %></a><div class="small muted"><%= r.admission_no %></div></td>
+      <td><div class="person"><span class="initials <%= u.tint(r.name) %>" aria-hidden="true"><%= u.initials(r.name) %></span><div><a class="rowlink" href="/admin/students/<%= r.id %>"><%= r.name %></a><div class="small muted"><%= r.admission_no %><%= r.phone ? ' · ' + r.phone : '' %></div></div></div></td>
       <td data-label="Course"><%= r.course %><% if (r.intake) { %><div class="small muted"><%= r.intake %></div><% } %></td>
-      <td data-label="Fee" class="right num nowrap"><%= r.total_fee == null ? '—' : u.money(r.total_fee, s.currency) %></td>
-      <td data-label="Paid" class="right num nowrap"><%= u.money(r.paid, s.currency) %></td>
+      <td data-label="Fees" class="small" style="min-width:150px"><% if (r.total_fee == null) { %><span class="muted">Fee not set</span><% } else { %><span class="num"><%= u.money(r.paid, s.currency) %></span> <span class="muted">of <%= u.money(r.total_fee, s.currency) %></span><div class="meter<%= pct < 50 ? ' low' : '' %>" aria-hidden="true"><span style="width:<%= pct %>%"></span></div><% } %></td>
       <td data-label="Balance" class="right num nowrap"><%- bal == null ? '—' : bal > 0 ? '<b>' + u.money(bal, s.currency) + '</b>' : '<span class="badge b-verified">Paid up</span>' %></td>
-      <td data-label="Portal"><%- r.password_hash ? '<span class="badge b-yes">Active</span>' : r.invited_at ? '<span class="badge b-pending">Invited</span>' : '<span class="badge">Not invited</span>' %></td>
+      <td data-label="Portal"><%- r.password_hash ? '<span class="badge b-yes">Signed up</span>' : r.invited_at ? '<span class="badge b-pending">Invited</span>' : '<span class="badge">Not invited</span>' %></td>
       <td><%- '<span class="badge b-' + r.status + '">' + statuses[r.status] + '</span>' %></td>
     </tr>
   <% } %>

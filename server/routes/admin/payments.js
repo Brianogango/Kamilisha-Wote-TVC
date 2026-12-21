@@ -37,7 +37,11 @@ module.exports = function (need) {
     const pg = util.paginate(total, req.query.page);
     const rows = await db.all(`SELECT p.*, a.ref AS app_ref, u.name AS verifier, (SELECT admission_no FROM students WHERE id = p.student_id) AS admission_no ${base} ORDER BY p.id DESC LIMIT ? OFFSET ?`, ...f.params, pg.per, pg.offset);
     const courses = (await db.all('SELECT name FROM courses ORDER BY sort_order, name')).map(c => c.name);
-    res.render('payments', { title: 'Payments', active: 'payments', rows, pg, q, sum, courses, purposes: util.paymentPurposes, methods: util.paymentMethods });
+    const tally = Object.fromEntries((await db.all('SELECT status, COUNT(*) n, COALESCE(SUM(amount),0) amount FROM payments GROUP BY status')).map(r => [r.status, r]));
+    const month = util.nairobiStart('month');
+    const monthSum = await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'verified' AND COALESCE(verified_at, created_at) >= ?", month);
+    const monthCount = await db.val("SELECT COUNT(*) FROM payments WHERE status = 'verified' AND COALESCE(verified_at, created_at) >= ?", month);
+    res.render('payments', { title: 'Payments', active: 'payments', rows, pg, q, sum, courses, tally, monthSum, monthCount, purposes: util.paymentPurposes, methods: util.paymentMethods });
   });
 
   // Record a payment by hand, for example cash at the office or an M-Pesa payment seen on the statement

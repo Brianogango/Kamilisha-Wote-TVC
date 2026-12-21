@@ -1,37 +1,50 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><div class="crumbs"><a href="/admin/payments">Payments</a></div>
-  <h1><%= u.money(p.amount, s.currency) %> from <%= p.name %> <%- '<span class="badge b-' + p.status + '" style="vertical-align:middle">' + u.statuses.payments[p.status] + '</span>' %></h1>
+<div class="crumbs"><a href="/admin/payments">Payments</a> / <%= p.reference || '#' + p.id %></div>
+<div class="pagehead"><div><h1>Payment from <%= p.name %> <%- '<span class="badge b-' + p.status + '" style="vertical-align:middle">' + u.statuses.payments[p.status] + '</span>' %></h1>
   <p><%= p.purpose %> · <%= p.method %> · <%= u.date(p.created_at) %> · sent from the <%= p.source %></p></div></div>
 <div class="split">
-  <section class="card">
-    <dl class="dl">
-      <dt>M-Pesa code</dt><dd><span class="code"><%= p.reference || '—' %></span></dd>
-      <dt>Amount</dt><dd class="num"><%= u.money(p.amount, s.currency) %></dd>
-      <dt>Name</dt><dd><%= p.name %></dd>
-      <dt>Phone</dt><dd><%= p.phone || '—' %></dd>
-      <dt>Course</dt><dd><%= p.course || '—' %></dd>
-      <dt>For</dt><dd><%= p.purpose %></dd>
-      <dt>Student</dt><dd><% if (student) { %><a href="/admin/students/<%= student.id %>"><%= student.name %> (<%= student.admission_no %>)</a><% } else { %>—<% } %></dd>
-      <dt>Application</dt><dd><% if (app) { %><a href="/admin/applications/<%= app.id %>"><%= app.name %> (<%= app.ref %>)</a><% } else { %>Not linked<% } %></dd>
-      <% if (verifier) { %><dt>Checked by</dt><dd><%= verifier.name %>, <%= u.date(p.verified_at) %></dd><% } %>
-      <% if (p.note) { %><dt>Note</dt><dd><%= p.note %></dd><% } %>
-    </dl>
-  </section>
+  <div class="stack">
+    <section class="card dark">
+      <div class="row between" style="align-items:flex-end">
+        <div><div class="muted small">Amount</div><div class="bigamount" style="color:var(--gold)"><%= u.money(p.amount, s.currency) %></div></div>
+        <div style="text-align:right"><div class="muted small"><%= p.method === 'M-Pesa' ? 'M-Pesa code' : 'Reference' %></div><div class="code" style="background:rgba(255,255,255,.1);color:#fff;font-size:20px"><%= p.reference || '—' %></div></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="shead"><span class="sicon blue"><%- u.icon('user') %></span><h2>Who paid</h2></div>
+      <dl class="dl">
+        <dt>Name</dt><dd><%= p.name %></dd>
+        <dt>Phone</dt><dd><%= p.phone || '—' %></dd>
+        <dt>Course</dt><dd><%= p.course || '—' %></dd>
+        <dt>For</dt><dd><%= p.purpose %></dd>
+        <dt>Student</dt><dd><% if (student) { %><a href="/admin/students/<%= student.id %>"><%= student.name %> (<%= student.admission_no %>)</a><% } else { %><span class="muted">Not a student yet</span><% } %></dd>
+        <dt>Application</dt><dd><% if (app) { %><a href="/admin/applications/<%= app.id %>"><%= app.name %> (<%= app.ref %>)</a><% } else { %><span class="muted">Not linked</span><% } %></dd>
+        <% if (p.note) { %><dt>Note</dt><dd><%= p.note %></dd><% } %>
+      </dl>
+    </section>
+    <% if (verifier) { %><div class="callout <%= p.status === 'verified' ? 'green' : 'red' %>"><b><%= p.status === 'verified' ? 'Verified' : 'Marked not found' %></b> by <%= verifier.name %>, <%= u.date(p.verified_at) %>.</div><% } %>
+  </div>
   <% if (can('payments.edit')) { %>
   <form class="card" method="post" action="/admin/payments/<%= p.id %>/status">
-    <h2>Check this payment</h2>
-    <p class="small muted">Find the code <b><%= p.reference || '' %></b> on the M-Pesa statement and check the amount.</p>
+    <div class="shead"><span class="sicon green"><%- u.icon('check') %></span><div><h2>Check this payment</h2><p>Takes about a minute.</p></div></div>
+    <ol class="steps small">
+      <li>Open the <%= p.method === 'Bank' ? 'bank' : 'M-Pesa' %> statement.</li>
+      <li>Find the code <b><%= p.reference || '(no code given)' %></b>.</li>
+      <li>Check the amount and the name match, then choose below.</li>
+    </ol>
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
-    <div class="field"><label for="amount">Amount on the statement (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" value="<%= p.amount %>"></div>
+    <div class="field mt"><label for="amount">Amount on the statement (<%= s.currency %>)</label><input id="amount" name="amount" type="text" inputmode="numeric" value="<%= p.amount %>"><div class="hint">Change it if the statement shows a different amount.</div></div>
     <div class="field"><label for="application_id">Link to application</label><select id="application_id" name="application_id"><option value="">Not linked</option>
       <% const ids = new Set(); if (app) { ids.add(app.id); %><option value="<%= app.id %>" selected><%= app.name %> · <%= app.course %> (<%= app.ref %>)</option><% } %>
       <% for (const m of matches) { if (ids.has(m.id)) continue; %><option value="<%= m.id %>"><%= m.name %> · <%= m.course %> (<%= m.ref %>)</option><% } %></select>
-      <div class="hint">Suggestions match the phone number or name.</div></div>
-    <div class="field"><label for="note">Note</label><input id="note" name="note" type="text" value="<%= p.note %>"></div>
-    <div class="row">
-      <button class="btn green" type="submit" name="status" value="verified">Verified</button>
-      <button class="btn danger" type="submit" name="status" value="rejected">Not found</button>
-      <button class="btn secondary" type="submit" name="status" value="pending">Still to check</button>
+      <div class="hint">Suggestions match the phone number or name. Linking adds it to the applicant's fees.</div></div>
+    <div class="field"><label for="note">Note (optional)</label><input id="note" name="note" type="text" value="<%= p.note %>" placeholder="e.g. paid by a parent"></div>
+    <div class="stack">
+      <button class="btn green block" type="submit" name="status" value="verified">Verified: it is on the statement</button>
+      <div class="row">
+        <button class="btn danger" type="submit" name="status" value="rejected" data-confirm="Mark as not found on the statement?">Not found</button>
+        <button class="btn secondary" type="submit" name="status" value="pending">Still to check</button>
+      </div>
     </div>
   </form>
   <% } %>
