@@ -1,25 +1,97 @@
 <%- include('partials/top') %>
 <div class="pagehead"><div><h1>Courses and fees</h1><p>What you set here shows on the website's fees table, the application form and the student portal within a minute.</p></div></div>
 
-<section class="card" id="payment" aria-labelledby="h-pay">
-  <h2 id="h-pay">Where learners pay</h2>
-  <form method="post" action="/admin/fees/payment">
-    <input type="hidden" name="_csrf" value="<%= csrf() %>">
-    <div class="grid g3">
-      <div class="field"><label for="paybill">M-Pesa Paybill number</label><input id="paybill" name="paybill" type="text" inputmode="numeric" value="<%= s.paybill %>" placeholder="e.g. 123456"></div>
-      <div class="field"><label for="account_format">Paybill account number</label><input id="account_format" name="account_format" type="text" value="<%= s.account_format %>"><div class="hint">What learners type as the account, e.g. "Your full name" or "Your admission number".</div></div>
-      <div class="field"><label for="till">Till number (optional)</label><input id="till" name="till" type="text" inputmode="numeric" value="<%= s.till %>"></div>
-      <div class="field"><label for="bank_name">Bank</label><input id="bank_name" name="bank_name" type="text" value="<%= s.bank_name %>" placeholder="e.g. Equity Bank"></div>
-      <div class="field"><label for="bank_branch">Branch</label><input id="bank_branch" name="bank_branch" type="text" value="<%= s.bank_branch %>"></div>
-      <div class="field"><label for="bank_account_name">Account name</label><input id="bank_account_name" name="bank_account_name" type="text" value="<%= s.bank_account_name %>"></div>
-      <div class="field"><label for="bank_account">Account number</label><input id="bank_account" name="bank_account" type="text" value="<%= s.bank_account %>"></div>
-      <div class="field"><label for="currency">Currency</label><input id="currency" name="currency" type="text" value="<%= s.currency %>" maxlength="8"></div>
+<% const hasMpesa = !!(s.paybill || s.till), hasBank = !!s.bank_account; %>
+<section class="card paycard" id="payment" aria-labelledby="h-pay">
+  <div class="row between paycard-head">
+    <div>
+      <h2 id="h-pay" class="mt0">Where learners pay</h2>
+      <p class="muted small mt0">These details show on the Pay fees page, the fee structure, admission emails and the student portal.</p>
     </div>
-    <div class="field"><label for="fee_rules">Fee rules shown on the website (one per line)</label><textarea id="fee_rules" name="fee_rules" rows="5"><%= s.fee_rules %></textarea></div>
-    <label class="check"><input type="checkbox" name="show_fees_public" value="1"<%= s.show_fees_public === '1' ? ' checked' : '' %>> Show fee amounts on the public website</label>
-    <button class="btn" type="submit">Save payment details</button>
-  </form>
-  <p class="small muted mt">Automatic M-Pesa confirmation (STK Push): <%= mpesaReady ? 'keys are on the server (' + mpesaEnv + ').' : 'not connected. The Daraja keys go in the server .env file, never here.' %></p>
+    <div class="row" aria-label="Status">
+      <span class="badge <%= hasMpesa ? 'b-yes' : 'b-no' %>">M-Pesa <%= hasMpesa ? 'ready' : 'not set' %></span>
+      <span class="badge <%= hasBank ? 'b-yes' : 'b-no' %>">Bank <%= hasBank ? 'ready' : 'not set' %></span>
+    </div>
+  </div>
+  <% if (!hasMpesa && !hasBank) { %><div class="flash flash-warn">Learners can't see where to pay yet. Add the institute's Paybill or bank account below.</div><% } %>
+
+  <div class="split">
+    <form method="post" action="/admin/fees/payment" class="payform" data-pay-form>
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+
+      <fieldset class="paybox">
+        <legend><span class="paybox-icon mpesa" aria-hidden="true">M</span>M-Pesa</legend>
+        <div class="grid g2">
+          <div class="field"><label for="paybill">Paybill (business) number</label><input id="paybill" name="paybill" type="text" inputmode="numeric" maxlength="10" autocomplete="off" value="<%= s.paybill %>" placeholder="e.g. 123456"><div class="hint">The 5 to 7 digit number learners enter under Pay Bill.</div></div>
+          <div class="field"><label for="till">Till number <span class="muted">(optional)</span></label><input id="till" name="till" type="text" inputmode="numeric" maxlength="10" autocomplete="off" value="<%= s.till %>" placeholder="e.g. 5123456"><div class="hint">For Buy Goods payments at the office.</div></div>
+        </div>
+        <div class="field mt0">
+          <label for="account_format">What learners type as the account number</label>
+          <div class="chips" role="group" aria-label="Quick choices">
+            <button type="button" class="chip" data-fill="account_format" data-value="Your full name">Full name</button>
+            <button type="button" class="chip" data-fill="account_format" data-value="Your admission number">Admission number</button>
+            <button type="button" class="chip" data-fill="account_format" data-value="Your phone number">Phone number</button>
+          </div>
+          <input id="account_format" name="account_format" type="text" value="<%= s.account_format %>">
+          <div class="hint">Use what makes payments easy to match in the M-Pesa statement. Admission number works best for enrolled students.</div>
+        </div>
+      </fieldset>
+
+      <fieldset class="paybox">
+        <legend><span class="paybox-icon bank" aria-hidden="true">B</span>Bank account</legend>
+        <div class="grid g2">
+          <div class="field"><label for="bank_name">Bank</label><input id="bank_name" name="bank_name" type="text" value="<%= s.bank_name %>" placeholder="e.g. Equity Bank"></div>
+          <div class="field"><label for="bank_branch">Branch</label><input id="bank_branch" name="bank_branch" type="text" value="<%= s.bank_branch %>" placeholder="e.g. Kayole"></div>
+          <div class="field"><label for="bank_account_name">Account name</label><input id="bank_account_name" name="bank_account_name" type="text" value="<%= s.bank_account_name %>" placeholder="e.g. Kamilisha Wote VTI"></div>
+          <div class="field"><label for="bank_account">Account number</label><input id="bank_account" name="bank_account" type="text" autocomplete="off" value="<%= s.bank_account %>"></div>
+        </div>
+        <p class="hint mt0">Leave the account number empty to hide the bank option.</p>
+      </fieldset>
+
+      <fieldset class="paybox">
+        <legend><span class="paybox-icon web" aria-hidden="true">W</span>On the website</legend>
+        <label class="check"><input type="checkbox" name="show_fees_public" value="1"<%= s.show_fees_public === '1' ? ' checked' : '' %>> <span>Show fee amounts on the public website<br><span class="hint">Untick to show "Ask us" instead of amounts.</span></span></label>
+        <div class="field"><label for="fee_rules">Fee rules</label><textarea id="fee_rules" name="fee_rules" rows="6"><%= s.fee_rules %></textarea><div class="hint">One rule per line. They show as a list under the fees.</div></div>
+        <div class="field" style="max-width:160px"><label for="currency">Currency</label><input id="currency" name="currency" type="text" value="<%= s.currency %>" maxlength="8"></div>
+      </fieldset>
+
+      <div class="savebar">
+        <button class="btn" type="submit">Save payment details</button>
+        <span class="small muted">The website updates within a minute.</span>
+      </div>
+      <p class="small muted">Automatic M-Pesa confirmation (STK Push): <%= mpesaReady ? 'keys are on the server (' + mpesaEnv + ').' : 'not connected. The Daraja keys go in the server .env file, never here.' %></p>
+    </form>
+
+    <aside class="paypreview" aria-labelledby="h-preview">
+      <h3 id="h-preview">What learners see</h3>
+      <p class="small muted">Updates as you type.</p>
+      <div class="pv-block" data-pv="mpesa">
+        <div class="pv-title">Pay with M-Pesa</div>
+        <ol class="pv-steps">
+          <li>Open M-Pesa, then <b>Lipa na M-Pesa</b></li>
+          <li>Choose <b>Pay Bill</b></li>
+          <li>Business number: <b class="pv-val" data-pv-text="paybill"><%= s.paybill %></b></li>
+          <li>Account number: <b class="pv-val" data-pv-text="account_format"><%= s.account_format %></b></li>
+          <li>Enter the amount and your PIN</li>
+        </ol>
+        <p class="pv-line" data-pv="till">Or Buy Goods, Till <b data-pv-text="till"><%= s.till %></b></p>
+      </div>
+      <p class="pv-empty" data-pv="mpesa-empty">Add a Paybill number to show the M-Pesa steps.</p>
+      <div class="pv-block" data-pv="bank">
+        <div class="pv-title">Pay at the bank</div>
+        <dl class="pv-dl">
+          <dt>Bank</dt><dd><span data-pv-text="bank_name"><%= s.bank_name %></span><span data-pv="branch">, <span data-pv-text="bank_branch"><%= s.bank_branch %></span></span></dd>
+          <dt>Account name</dt><dd data-pv-text="bank_account_name"><%= s.bank_account_name %></dd>
+          <dt>Account number</dt><dd class="num" data-pv-text="bank_account"><%= s.bank_account %></dd>
+        </dl>
+      </div>
+      <p class="pv-empty" data-pv="bank-empty">Add an account number to show the bank option.</p>
+      <div class="pv-rules">
+        <div class="pv-title">Fee rules</div>
+        <ul data-pv-list="fee_rules"><% for (const r of String(s.fee_rules || '').split('\n').map(x => x.trim()).filter(Boolean)) { %><li><%= r %></li><% } %></ul>
+      </div>
+    </aside>
+  </div>
 </section>
 
 <h2 class="mt" style="margin-top:28px">Courses</h2>
