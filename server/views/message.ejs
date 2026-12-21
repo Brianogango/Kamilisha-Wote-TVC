@@ -9,25 +9,13 @@
     <% if (m.student_id) { %><a class="btn secondary" href="/admin/students/<%= m.student_id %>">Student record</a><% } %>
   </div>
 </div>
-<div class="split">
+<div class="cols3">
   <div class="stack">
     <section class="card">
       <div class="shead"><span class="sicon gold"><%- u.icon('chat') %></span><h2><%= m.kind === 'request' ? 'What the student asked' : 'Their message' %></h2></div>
-      <div class="msgbubble"><%= m.body || '(no message)' %></div>
+      <div class="msgbubble" style="max-height:calc(100vh - 420px);overflow:auto"><%= m.body || '(no message)' %></div>
       <% if (apps.length) { %><p class="small mt">Applications from this phone: <% apps.forEach((a, i) => { %><%= i ? ', ' : '' %><a href="/admin/applications/<%= a.id %>"><%= a.course %> (<%= a.ref %>)</a><% }) %></p><% } %>
     </section>
-    <%- include('partials/reply', { base: '/admin/messages/' + m.id, rec: m, callable: false }) %>
-    <%- include('partials/history', { base: '/admin/messages/' + m.id, editable: true }) %>
-  </div>
-  <div class="stack">
-    <form class="card" method="post" action="/admin/messages/<%= m.id %>/status">
-      <div class="shead"><span class="sicon"><%- u.icon('check') %></span><h2>Status</h2></div>
-      <input type="hidden" name="_csrf" value="<%= csrf() %>">
-      <div class="seg" role="group" aria-label="Set status">
-        <% for (const [k, l] of Object.entries(u.statuses.messages)) { %><button type="submit" name="status" value="<%= k %>" aria-pressed="<%= m.status === k %>"><%= l %></button><% } %>
-      </div>
-      <p class="small muted mt" style="margin-bottom:0">Sending an email or WhatsApp reply marks it Replied for you.</p>
-    </form>
     <section class="card">
       <div class="shead"><span class="sicon blue"><%- u.icon('user') %></span><h2>Contact</h2></div>
       <dl class="dl">
@@ -38,6 +26,24 @@
         <% if (m.admission_no) { %><dt>Admission no.</dt><dd><% if (m.student_id) { %><a href="/admin/students/<%= m.student_id %>"><%= m.admission_no %></a><% } else { %><%= m.admission_no %> <span class="small muted">(not matched)</span><% } %></dd><% } %>
       </dl>
     </section>
+  </div>
+  <section class="card tabcard" aria-label="Reply and history">
+    <div class="tabs" role="tablist" data-tabs>
+      <button type="button" role="tab" id="t-reply" aria-controls="p-reply" aria-selected="true">Reply</button>
+      <button type="button" role="tab" id="t-hist" aria-controls="p-hist">History<span class="n"><%= activity.length %></span></button>
+    </div>
+    <div role="tabpanel" id="p-reply" aria-labelledby="t-reply" class="scrollpanel"><%- include('partials/reply', { base: '/admin/messages/' + m.id, rec: m, callable: false }) %></div>
+    <div role="tabpanel" id="p-hist" aria-labelledby="t-hist" class="scrollpanel" hidden><%- include('partials/history', { base: '/admin/messages/' + m.id, editable: true }) %></div>
+  </section>
+  <div class="stack">
+    <form class="card" method="post" action="/admin/messages/<%= m.id %>/status">
+      <div class="shead"><span class="sicon"><%- u.icon('check') %></span><h2>Status</h2></div>
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="seg" role="group" aria-label="Set status">
+        <% for (const [k, l] of Object.entries(u.statuses.messages)) { %><button type="submit" name="status" value="<%= k %>" aria-pressed="<%= m.status === k %>"><%= l %></button><% } %>
+      </div>
+      <p class="small muted mt" style="margin-bottom:0">Sending an email or WhatsApp reply marks it Replied for you.</p>
+    </form>
     <% if (can('applications.delete')) { %>
     <form method="post" action="/admin/messages/<%= m.id %>/delete" data-confirm="Delete this message? This cannot be undone.">
       <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="btn danger small" type="submit">Delete message</button>

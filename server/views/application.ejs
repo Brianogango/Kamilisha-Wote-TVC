@@ -1,15 +1,12 @@
 <%- include('partials/top') %>
 <div class="pagehead">
-  <div><div class="crumbs"><a href="/admin/applications">Applications</a> / <%= a.ref %></div>
+  <div><div class="crumbs"><a href="/admin/applications">Applications</a> / <%= a.ref %>
+    <% if (neighbours.newer) { %> · <a href="/admin/applications/<%= neighbours.newer.id %>">← Newer</a><% } %><% if (neighbours.older) { %> · <a href="/admin/applications/<%= neighbours.older.id %>">Older →</a><% } %></div>
     <h1><%= a.name %> <%- '<span class="badge b-' + a.status + '" style="vertical-align:middle">' + (u.statuses.applications[a.status] || a.status) + '</span>' %></h1>
     <p><%= a.course %> · applied <%= u.date(a.created_at) %><%= a.source !== 'website' ? ' · added by staff (' + a.source + ')' : '' %></p></div>
-  <div class="row">
-    <% if (neighbours.newer) { %><a class="btn secondary small" href="/admin/applications/<%= neighbours.newer.id %>">← Newer</a><% } %>
-    <% if (neighbours.older) { %><a class="btn secondary small" href="/admin/applications/<%= neighbours.older.id %>">Older →</a><% } %>
-  </div>
 </div>
 
-<div class="split">
+<div class="cols3">
   <div class="stack">
     <section class="card" aria-labelledby="h-details">
       <h2 id="h-details">Details</h2>
@@ -18,40 +15,50 @@
         <dt>Email</dt><dd><%= a.email ? a.email : '—' %></dd>
         <dt>ID number</dt><dd><%= a.id_number || '—' %></dd>
         <dt>Course</dt><dd><%= a.course %></dd>
-        <dt>Intake</dt><dd><%= a.intake || '—' %></dd>
-        <dt>Classes</dt><dd><%= a.class_time || '—' %></dd>
+        <% if (!can('applications.edit')) { %><dt>Intake</dt><dd><%= a.intake || '—' %></dd>
+        <dt>Classes</dt><dd><%= a.class_time || '—' %></dd><% } %>
         <dt>Education</dt><dd><%= a.education || '—' %></dd>
         <dt>Payment plan</dt><dd><%= a.payment_plan || '—' %></dd>
         <% if (a.needs) { %><dt>Accessibility needs</dt><dd><%= a.needs %></dd><% } %>
         <dt>Number</dt><dd><span class="code" style="font-size:14px;padding:2px 8px"><%= a.ref %></span></dd>
       </dl>
       <% if (others.length) { %><p class="small mt">Same phone also applied for: <% others.forEach((o, i) => { %><%= i ? ', ' : '' %><a href="/admin/applications/<%= o.id %>"><%= o.course %> (<%= o.ref %>)</a><% }) %></p><% } %>
-    </section>
 
     <% if (can('applications.edit')) { %>
-    <%- include('partials/reply', { base: '/admin/applications/' + a.id, rec: a, callable: true }) %>
-    <% } %>
-
-    <%- include('partials/documents', { docs, kinds, editable: can('applications.edit'), uploadAction: '/admin/applications/' + a.id + '/documents', consentAction: '/admin/applications/' + a.id + '/consent',
-      consent: { at: a.consent_at, version: a.consent_version, method: a.consent_method, by: a.consent_by_name } }) %>
-
-    <%- include('partials/history', { base: '/admin/applications/' + a.id, editable: can('applications.edit') }) %>
-  </div>
-
-  <div class="stack">
-    <% if (can('applications.edit')) { %>
-    <form class="card" method="post" action="/admin/applications/<%= a.id %>/update" aria-labelledby="h-status">
-      <h2 id="h-status">Status</h2>
+    <form class="subform" method="post" action="/admin/applications/<%= a.id %>/update" aria-labelledby="h-status">
+      <h3 id="h-status">Status and class</h3>
+      <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
       <div class="field"><label for="status">Status</label><select id="status" name="status"><% for (const [k, l] of Object.entries(u.statuses.applications)) { %><option value="<%= k %>"<%= a.status === k ? ' selected' : '' %>><%= l %></option><% } %></select></div>
       <div class="field"><label for="assigned">Handled by</label><select id="assigned" name="assigned_to"><option value="">Nobody yet</option><% for (const st of staff) { %><option value="<%= st.id %>"<%= a.assigned_to === st.id ? ' selected' : '' %>><%= st.name %></option><% } %></select></div>
       <div class="field"><label for="intake">Intake</label><input id="intake" name="intake" type="text" value="<%= a.intake %>" list="intake-list"></div>
       <div class="field"><label for="class_time">Classes</label><input id="class_time" name="class_time" type="text" value="<%= a.class_time %>"></div>
       <datalist id="intake-list"><% for (const i of intakes) { %><option value="<%= i.name %>"><% } %></datalist>
-      <button class="btn" type="submit">Save</button>
+      </div>
+      <button class="btn small" type="submit">Save</button>
     </form>
     <% } %>
+    </section>
 
+  </div>
+
+  <section class="card tabcard" aria-label="Reply, documents and history">
+    <div class="tabs" role="tablist" data-tabs>
+      <% if (can('applications.edit')) { %><button type="button" role="tab" id="t-reply" aria-controls="p-reply" aria-selected="true">Reply</button><% } %>
+      <button type="button" role="tab" id="t-docs" aria-controls="p-docs">Documents<span class="n"><%= docs.length %></span></button>
+      <button type="button" role="tab" id="t-hist" aria-controls="p-hist">History<span class="n"><%= activity.length %></span></button>
+    </div>
+    <% if (can('applications.edit')) { %>
+    <div role="tabpanel" id="p-reply" aria-labelledby="t-reply" class="scrollpanel"><%- include('partials/reply', { base: '/admin/applications/' + a.id, rec: a, callable: true }) %></div>
+    <% } %>
+    <div role="tabpanel" id="p-docs" aria-labelledby="t-docs" class="scrollpanel" hidden>
+    <%- include('partials/documents', { docs, kinds, editable: can('applications.edit'), uploadAction: '/admin/applications/' + a.id + '/documents', consentAction: '/admin/applications/' + a.id + '/consent',
+      consent: { at: a.consent_at, version: a.consent_version, method: a.consent_method, by: a.consent_by_name } }) %>
+    </div>
+    <div role="tabpanel" id="p-hist" aria-labelledby="t-hist" class="scrollpanel" hidden><%- include('partials/history', { base: '/admin/applications/' + a.id, editable: can('applications.edit') }) %></div>
+  </section>
+
+  <div class="stack">
     <section class="card" aria-labelledby="h-student">
       <h2 id="h-student">Student account</h2>
       <% const enrolled = locals.studentRec; if (enrolled) { %>

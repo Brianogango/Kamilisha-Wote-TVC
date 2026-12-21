@@ -379,3 +379,168 @@ details.more>div{padding:0 16px 16px}
 .flash-info{background:var(--blue-soft);color:var(--blue);border-color:#C3D5EE}
 .admno.big span{font:400 13px/1.4 var(--font);letter-spacing:0;color:var(--muted);background:none;border:0;padding:0}
 .letter .dl{margin-bottom:18px}
+
+/* ---------- Compact desktop layout ----------
+   On laptops and desktops (fine pointer, wide screen) the admin packs more onto one screen:
+   shorter fields, tighter spacing, forms in three or four columns. Phones and tablets keep the larger touch sizes. */
+@media (min-width:861px){
+  .topbar{height:52px}
+  .shell{min-height:calc(100vh - 52px)}
+  .sidenav{top:52px;height:calc(100vh - 52px);width:212px;padding:10px 8px}
+  .sidenav a{min-height:36px;padding:7px 10px;font-size:14px}
+  .sidenav hr{margin:6px 4px}
+  .usermenu summary{min-height:38px}
+  .main{padding:14px 22px 20px;max-width:1680px}
+  h1{font-size:22px}
+  h2{font-size:17px}
+  .pagehead{margin-bottom:12px}
+  .pagehead p{margin-top:2px;font-size:14px}
+  .crumbs{margin-bottom:2px}
+  .card{padding:14px 16px;border-radius:16px}
+  .stack>*+*{margin-top:12px}
+  .grid{gap:12px}
+  .split{gap:14px}
+  label{font-size:13px;margin-bottom:3px}
+  .field{margin-bottom:10px}
+  .field .hint{font-size:12px;margin-top:2px}
+  input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],input[type=date],input[type=search],input[type=url],select,textarea{min-height:36px;padding:6px 10px;border-radius:10px;font-size:14px}
+  textarea{min-height:84px}
+  .btn{min-height:36px;padding:0 15px;font-size:13.5px}
+  .btn.small{min-height:30px;padding:0 11px}
+  .check{margin-bottom:6px;font-size:14px}
+  .check input{width:18px;height:18px}
+  th,td{padding:8px 12px}
+  .stat .value{font-size:24px}
+  .shead{margin-bottom:10px}
+  .callout{padding:10px 14px}
+  .flash{padding:9px 14px;margin-bottom:10px}
+  p{margin-bottom:.6em}
+}
+
+/* Form grids: as many columns as fit, so a short form needs no scrolling */
+.fgrid{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.fgrid .wide{grid-column:1/-1}
+.fgrid .span2{grid-column:span 2}
+@media (max-width:520px){.fgrid .span2{grid-column:1/-1}}
+
+/* Three columns for record pages on wide screens */
+.cols3{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:1100px){.cols3{grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(260px,.9fr)}}
+@media (min-width:861px) and (max-width:1099px){.cols3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* Tabs: one panel at a time instead of a long page */
+.tabs[role=tablist]{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:-4px 0 12px}
+.tabs button{border:0;background:none;padding:8px 12px;font:600 14px var(--font);color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1px;border-radius:8px 8px 0 0;min-height:38px}
+.tabs button:hover{color:var(--ink);background:var(--cream)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--brown)}
+.tabs button .n{font-size:12px;color:var(--muted);margin-left:4px}
+[role=tabpanel][hidden]{display:none}
+
+/* Panels that scroll inside themselves, so the page stays one screen */
+@media (min-width:861px){
+  .scrollpanel{max-height:calc(100vh - 230px);overflow:auto;overscroll-behavior:contain}
+}
+.consentrow{display:grid;gap:4px 16px;grid-template-columns:1fr}
+@media (min-width:861px){.consentrow{grid-template-columns:minmax(0,2fr) minmax(220px,1fr);align-items:end}.consentbox{padding:8px 14px 8px;margin-bottom:12px}}
+/* Sections shown inside a tab lose their own card frame and title; the tab names them */
+.tabcard [role=tabpanel]>.card,.tabcard [role=tabpanel]>section.card,.tabcard [role=tabpanel]>form.card{border:0;box-shadow:none;padding:0;border-radius:0;background:none}
+.tabcard [role=tabpanel]>.card>h2:first-child,.tabcard [role=tabpanel]>.card>.shead:first-child{display:none}
+.tabcard .scrollpanel{padding-right:4px}
+/* Compact two-column detail lists */
+@media (min-width:861px){.dl{gap:5px 14px;font-size:14px}.dl dt{font-size:12.5px}}
+.subform{border-top:1px solid var(--line-2);margin-top:12px;padding-top:10px}
+.subform h3{font-size:15px;margin-bottom:6px}
+@media (min-width:861px){
+  .scrollpanel{max-height:calc(100vh - 250px)}
+  .main{padding-bottom:12px}
+  .pagehead h1{line-height:1.2}
+  .pagehead p{font-size:13.5px}
+  .card .mt{margin-top:10px}
+}
+.tabcard textarea{min-height:90px}
+@media (min-width:1100px){.cols3.wide-mid{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(250px,.85fr)}}
+#admission .btn,#account .btn{min-height:32px;padding:0 12px;font-size:13px}
+#admission .row,#account .row{gap:6px}
+.split2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:961px){.split2{grid-template-columns:minmax(0,2.2fr) minmax(270px,1fr)}}
+.admno .row span,.admno>.row{background:none;border:0;padding:0;font:inherit}
+.feegrid{gap:8px 18px}
+@media (min-width:861px){
+  .admno span{font-size:19px;padding:4px 10px}
+  .admno{margin:2px 0 6px}
+  #admission p,#account p{margin-bottom:8px}
+  details.more>summary{padding-top:8px;padding-bottom:8px}
+}
+@media (min-width:861px){details.more>summary{min-height:36px}}
+/* Templates: a list on the left, one template open at a time */
+.tplgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:961px){.tplgrid{grid-template-columns:230px minmax(0,1fr)}}
+.vtabs{padding:8px}
+.tabs.vertical[role=tablist]{flex-direction:column;border:0;margin:0;gap:2px}
+.tabs.vertical button{text-align:left;border:0;border-left:3px solid transparent;border-radius:8px;margin:0;display:flex;justify-content:space-between;gap:6px}
+.tabs.vertical button[aria-selected=true]{background:var(--gold-soft);border-left-color:var(--brown)}
+@media (min-width:861px){
+  .tpl-body{height:calc(100vh - 420px);min-height:160px}
+  .tplgrid .preview-mail .bdy{max-height:calc(100vh - 400px)}
+}
+.tplgrid .ph{font-size:11px;padding:0 5px}
+@media (min-width:861px){.withnav{grid-template-columns:210px minmax(0,1fr);gap:14px}.withnav>.vtabs{position:sticky;top:66px}}
+.swgrid{display:grid;gap:8px 24px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:8px}
+@media (max-width:860px){.withnav>.vtabs{position:static}}
+#courses>.stack>*+*{margin-top:8px}
+@media (min-width:861px){
+  .paybox{padding:2px 14px 4px;margin-bottom:10px}
+  .paybox legend{display:none}
+  .paypreview{padding:12px 14px;max-height:calc(100vh - 200px);overflow:auto;top:66px}
+  .paycard-head{margin-bottom:6px}
+}
+@media (min-width:861px){.paycard .paycard-head{display:none}.paypreview{max-height:calc(100vh - 250px)}}
+@media (min-width:861px){
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .tile{padding:12px 14px;gap:8px}
+  .stats{margin-bottom:12px;gap:10px}
+  .stats .card{padding:10px 14px}
+  .stats .value{font-size:22px}
+  .initials.lg{width:44px;height:44px;font-size:16px}
+}
+/* List pages: the table scrolls inside the page, with its header row kept in view, so filters and page links stay on screen */
+@media (min-width:861px){
+  .main:has(> .tablewrap){display:flex;flex-direction:column;height:calc(100vh - 52px)}
+  .main:has(> .tablewrap)>*{flex:none}
+  .main>.tablewrap{flex:0 1 auto;min-height:160px;overflow:auto}
+  .main>.tablewrap thead th{position:sticky;top:0;z-index:1}
+}
+@media (min-width:861px){
+  .stats .card{padding:8px 12px}
+  .stats .value{font-size:20px}
+  .stats .label,.stats .sub{font-size:12px}
+  .tabs a{min-height:32px;padding:4px 12px;font-size:13px}
+  .tabs{margin-bottom:10px}
+  .filters{margin-bottom:8px}
+}
+input[type=date]{min-width:0}
+@media (min-width:1100px){.cols3.dash{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}}
+@media (min-width:861px){.dash table.cards td{padding:6px 8px}.dash .bars li{margin-bottom:6px}}
+@media (min-width:861px){.tpl-body{height:calc(100vh - 360px)}.tplgrid .preview-mail .bdy{max-height:calc(100vh - 330px)}}
+@media (min-width:861px){.tpl-body{height:calc(100vh - 470px)}.tplgrid .preview-mail .bdy{max-height:calc(100vh - 440px)}}
+@media (min-width:1100px){.cols3.even{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:861px){
+  .portal-main{max-width:1240px;padding:16px 20px 20px}
+  .portal-top .inner{max-width:1240px;min-height:52px}
+  .hero-adm{padding:12px 18px;margin-bottom:12px}
+  .hero-adm .no{font-size:24px}
+  .balance{font-size:28px}
+}
+@media screen and (min-width:861px){
+  .letter{padding:20px 32px}
+  .letter h1{margin:0 0 10px;font-size:21px}
+  .letter p{margin-bottom:.5em}
+  .letterhead{padding-bottom:10px;margin-bottom:6px}
+  .letterhead img{width:52px;height:52px}
+  .admno.big{margin:8px 0}
+  .admno.big b{font-size:24px}
+  .letter .dl{margin-bottom:10px}
+  .signline{margin-top:22px}
+}
+@media screen and (min-width:861px){.letter .dl{grid-template-columns:auto 1fr auto 1fr}.letter>.right{margin:0}}
+@media (max-width:860px){.tabs[role=tablist]:not(.vertical){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs[role=tablist] button{white-space:nowrap}}

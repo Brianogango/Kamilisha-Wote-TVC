@@ -141,4 +141,37 @@
     if (nl) nl.addEventListener('input', drawNotice);
     drawNotice();
   }
+
+  // Tabs: <div data-tabs> with role=tab buttons (aria-controls = panel id). Opens the tab holding the
+  // element named in the address (#reply, #history) so links and redirects land on the right panel.
+  document.querySelectorAll('[data-tabs]').forEach(function (box) {
+    var tabs = Array.prototype.slice.call(box.querySelectorAll('[role=tab]'));
+    var panelOf = function (t) { return document.getElementById(t.getAttribute('aria-controls')); };
+    var show = function (tab, focus) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        panelOf(t).hidden = !on;
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t); });
+      t.addEventListener('keydown', function (e) {
+        var j = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : null;
+        if (j === null) return;
+        e.preventDefault();
+        show(tabs[(j + tabs.length) % tabs.length], true);
+      });
+    });
+    var fromHash = function () {
+      var want = null;
+      var target = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+      if (target) tabs.forEach(function (t) { var p = panelOf(t); if (p === target || p.contains(target)) want = t; });
+      return want;
+    };
+    show(fromHash() || tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0]);
+    window.addEventListener('hashchange', function () { var t = fromHash(); if (t) show(t); });
+  });
 })();

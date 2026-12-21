@@ -34,7 +34,7 @@
       <form id="<%= f %>" method="post" action="/admin/intakes/<%= i.id %>">
         <input type="hidden" name="_csrf" value="<%= csrf() %>">
         <div class="field"><label for="n<%= i.id %>">Name</label><input id="n<%= i.id %>" name="name" type="text" value="<%= i.name %>"></div>
-        <div class="grid g2" style="gap:0 12px">
+        <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:0 10px">
           <div class="field"><label for="s<%= i.id %>">Classes start</label><input id="s<%= i.id %>" name="starts_on" type="date" value="<%= i.starts_on %>"></div>
           <div class="field"><label for="c<%= i.id %>">Applications close</label><input id="c<%= i.id %>" name="closes_on" type="date" value="<%= i.closes_on %>"></div>
         </div>
@@ -50,7 +50,7 @@
     <div class="shead" style="margin:0"><span class="sicon gold"><%- u.icon('calendar') %></span><div><h3>Add an intake</h3><p>For example "January 2027"</p></div></div>
     <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="is_open" value="1">
     <div class="field" style="margin:0"><label for="in">Name</label><input id="in" name="name" type="text" placeholder="e.g. January 2027" required></div>
-    <div class="grid g2" style="gap:0 12px">
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:0 10px">
       <div class="field" style="margin:0"><label for="is">Classes start</label><input id="is" name="starts_on" type="date"></div>
       <div class="field" style="margin:0"><label for="ic">Applications close</label><input id="ic" name="closes_on" type="date"></div>
     </div>
