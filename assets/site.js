@@ -60,24 +60,26 @@ window.kwSend = function (kind, data, subject, fields) {
         bar.innerHTML = esc(site.announcement.text) + (site.announcement.link ? ' <a href="' + esc(site.announcement.link) + '" style="color:#24170E;text-decoration:underline">Find out more</a>' : '');
         document.body.insertBefore(bar, document.body.firstChild);
       }
-      // fee table on the admissions page
+      // fee cards on the admissions page
       var box = document.querySelector('[data-kw-fees]');
       if (box && site.showFees) {
-        var rows = box.querySelectorAll('.kw-fees-r');
-        var tpl = rows[0];
-        if (tpl) {
-          rows.forEach(function (r) { r.parentNode.removeChild(r); });
-          site.courses.forEach(function (c, i) {
-            var r = tpl.cloneNode(true), cells = r.children, f = c.fees || {};
-            cells[0].textContent = c.name;
-            cells[1].textContent = c.classes || '';
-            var main = f.full != null ? money(cur, f.full) : 'Ask us';
-            var extra = (f.extras || []).filter(function (x) { return x.amount; }).slice(0, 1).map(function (x) { return x.label + ': ' + money(cur, x.amount); });
-            cells[2].innerHTML = esc(main) + (extra.length ? '<br><small style="font-weight:400;color:#5A4430">' + esc(extra[0]) + '</small>' : '');
-            r.style.borderBottom = i === site.courses.length - 1 ? '0' : '1px solid #F0E4D2';
-            box.appendChild(r);
-          });
-        }
+        var num = function (n) { return Number(n).toLocaleString('en-KE'); };
+        box.innerHTML = site.courses.map(function (c) {
+          var f = c.fees || {}, extras = (f.extras || []).filter(function (x) { return x.label; });
+          var price = f.full != null
+            ? '<span class="kw-fc-cur">' + esc(cur) + '</span> <span class="kw-fc-amt">' + esc(num(f.full)) + '</span>'
+            : '<span class="kw-fc-ask">Ask us for the fee</span>';
+          var reg = f.registration != null ? '<p class="kw-fc-reg">+ ' + esc(cur) + ' ' + esc(num(f.registration)) + ' registration, paid once</p>' : '';
+          var ex = extras.length ? '<details class="kw-fc-extra"' + (extras.length <= 2 ? ' open' : '') + '><summary>' + (extras.length > 2 ? 'Rate card' : 'Also available') + '</summary><ul>' +
+            extras.map(function (x) { return '<li><span>' + esc(x.label) + '</span><b>' + (x.amount ? esc(cur) + ' ' + esc(num(x.amount)) : '') + '</b></li>'; }).join('') + '</ul></details>' : '';
+          return '<article class="kw-fc' + (c.open ? '' : ' kw-closed') + '">' +
+            (c.duration ? '<div class="kw-fc-tag">' + esc(c.duration.replace(', ', ' · ')) + '</div>' : '') +
+            '<h3 class="kw-fc-name">' + esc(c.name) + '</h3>' +
+            (c.classes ? '<p class="kw-fc-classes">' + esc(c.classes) + '</p>' : '') +
+            '<div class="kw-fc-price">' + price + '</div>' + reg + ex +
+            '<div class="kw-fc-actions"><a class="kw-fc-apply" href="apply.html?course=' + encodeURIComponent(c.slug) + '"' + (c.open ? '' : ' aria-disabled="true" tabindex="-1"') + '>' + (c.open ? 'Apply now' : 'Not taking applications') + '</a>' +
+            (c.page ? '<a class="kw-fc-more" href="' + esc(c.page) + '">Course details</a>' : '') + '</div></article>';
+        }).join('');
       }
       // fee table on the printable fee structure
       var t = document.querySelector('[data-kw-fees-table] tbody');
