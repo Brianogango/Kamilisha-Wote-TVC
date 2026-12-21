@@ -28,17 +28,18 @@ function passwordProblem(pw) {
 
 /* ---------- Roles ---------- */
 
-const roles = {
+const nullProto = o => Object.freeze(Object.assign(Object.create(null), o));
+const roles = nullProto({
   admin: { label: 'Administrator', about: 'Everything, including staff accounts and settings' },
   admissions: { label: 'Admissions', about: 'Applications, students, messages, intakes and reply templates' },
   bursar: { label: 'Bursar', about: 'Payments and fees, and can read applications and students' },
-};
+});
 
-const perms = {
+const perms = nullProto({
   admin: ['applications', 'applications.edit', 'applications.delete', 'students', 'students.edit', 'messages', 'payments', 'payments.edit', 'fees', 'intakes', 'templates', 'settings', 'users'],
   admissions: ['applications', 'applications.edit', 'students', 'students.edit', 'messages', 'payments', 'intakes', 'templates'],
   bursar: ['applications', 'students', 'payments', 'payments.edit', 'fees'],
-};
+});
 
 function can(user, perm) {
   return !!user && (perms[user.role] || []).includes(perm);
@@ -64,7 +65,7 @@ function parseCookies(header) {
 function sessions(kind, cookie, cookiePath) {
   const ttl = config.sessionHours * 3600 * 1000;
   const setCookie = (req, res, value, maxAgeSec) => {
-    res.append('Set-Cookie', `${cookie}=${value}; Path=${cookiePath}; HttpOnly; SameSite=Lax${req.secure ? '; Secure' : ''}; Max-Age=${maxAgeSec}`);
+    res.append('Set-Cookie', `${cookie}=${value}; Path=${cookiePath}; HttpOnly; SameSite=Lax${req.secure || config.production ? '; Secure' : ''}; Max-Age=${maxAgeSec}`);
   };
   const fresh = (userId, data) => {
     const token = crypto.randomBytes(32).toString('hex');

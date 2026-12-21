@@ -18,11 +18,11 @@ router.get('/', async (req, res) => {
 
 router.get('/log', async (req, res) => {
   // filters: sign-ins, failed tries, or changes made by staff
-  const types = {
+  const types = require('../../util').dict({
     signin: "action IN ('login', 'logout')",
     failed: "action IN ('login.failed', 'login.blocked')",
     changes: "action NOT LIKE 'login%' AND action <> 'logout'",
-  };
+  });
   const type = types[req.query.type] ? req.query.type : '';
   const where = type ? 'WHERE ' + types[type] : '';
   const total = await db.val(`SELECT COUNT(*) FROM audit ${where}`);

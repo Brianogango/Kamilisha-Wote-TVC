@@ -7,7 +7,7 @@ const auth = require('./auth');
 const mail = require('./mail');
 const util = require('./util');
 
-const statuses = { active: 'Active', completed: 'Completed', suspended: 'Suspended', left: 'Left' };
+const statuses = require('./util').dict({ active: 'Active', completed: 'Completed', suspended: 'Suspended', left: 'Left' });
 const canSignIn = s => s && (s.status === 'active' || s.status === 'completed');
 const INVITE_DAYS = 7;
 

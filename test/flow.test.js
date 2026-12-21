@@ -368,3 +368,82 @@ test('every admin and portal page opens without errors', async () => {
   }
   for (const p of ['/portal/login', '/portal/forgot']) assert.equal((await new Browser().req(p)).status, 200, p);
 });
+
+test('attacks are turned away: SQL injection, scripts, odd form values, forged forms and other people\'s records', async () => {
+  const api = new Browser();
+  // SQL injection through a public form is stored as plain text and the tables stay intact
+  const evil = "Robert'); DROP TABLE students; --";
+  const r = await api.req('/api/forms/application', { json: { course: 'Painting and Fine Arts', name: evil, phone: '0799 000 111', consent: true } });
+  assert.equal(JSON.parse(r.text_).ok, true);
+  assert.ok(await db.one('SELECT 1 FROM applications WHERE name = ?', evil));
+  assert.ok((await db.val('SELECT COUNT(*) FROM students')) >= 1);
+  // ...and through admin search boxes, which match nothing instead of everything
+  for (const p of ['/admin/applications', '/admin/students', '/admin/messages', '/admin/payments']) {
+    const s = await staff.req(p + '?q=' + encodeURIComponent("' OR '1'='1"));
+    assert.equal(s.status, 200, p);
+    assert.doesNotMatch(s.text_, /Amina Wanjiru/, p);
+  }
+  // values that are objects instead of text are refused
+  assert.equal((await api.req('/api/forms/application', { json: { course: 'X', name: { $gt: '' }, phone: '0799000111', consent: true } })).status, 400);
+
+  // a script typed into a form shows as text in the admin, never runs
+  const xss = '<script>alert(1)</script><img src=x onerror=alert(2)>';
+  await api.req('/api/forms/enquiry', { json: { name: xss, phone: '0799 000 222', message: xss } });
+  const msg = await db.one('SELECT id FROM messages WHERE name = ?', xss);
+  const page = await staff.req('/admin/messages/' + msg.id);
+  assert.ok(!page.text_.includes('<script>alert(1)'));
+  assert.ok(!page.text_.includes('<img src=x'));
+  assert.match(page.text_, /&lt;script&gt;alert\(1\)/);
+
+  // made-up choices like "constructor" are ignored instead of saved or crashing
+  for (const bad of ['constructor', '__proto__', 'toString']) {
+    const u = await staff.post(`/admin/applications/${appId}/update`, { status: bad, intake: '', class_time: '' }, '/admin/applications/' + appId);
+    assert.equal(u.status, 302, bad);
+  }
+  assert.ok(['admitted', 'enrolled'].includes((await db.one('SELECT status FROM applications WHERE id = ?', appId)).status));
+  const pay = await db.one('SELECT id, status FROM payments LIMIT 1');
+  assert.equal((await staff.post(`/admin/payments/${pay.id}/status`, { status: '__proto__' }, '/admin/payments/' + pay.id)).status, 302);
+  assert.equal((await db.one('SELECT status FROM payments WHERE id = ?', pay.id)).status, pay.status);
+  assert.equal((await staff.post('/admin/users/new', { name: 'X', email: 'proto@example.com', role: 'constructor', password: 'long enough password' }, '/admin/users')).status, 302);
+  assert.equal((await db.one("SELECT role FROM users WHERE email = 'proto@example.com'")).role, 'admissions');
+
+  // forms without the hidden token are refused, in the admin and the portal
+  assert.equal((await staff.req(`/admin/applications/${appId}/delete`, { form: { confirm: '1' } })).status, 403);
+  assert.ok(await db.one('SELECT 1 FROM applications WHERE id = ?', appId));
+  const stu = new Browser();
+  const s = await db.one('SELECT admission_no FROM students WHERE id = ?', studentId);
+  await stu.post('/portal/login', { login: s.admission_no, password: 'my portal password' }, '/portal/login');
+  assert.equal((await stu.req('/portal/requests', { form: { type: 'Other', body: 'no token' } })).status, 403);
+
+  // signed-out visitors and made-up cookies get nothing
+  for (const p of ['/admin/applications', '/admin/students/' + studentId, '/admin/documents/1', '/admin/users']) {
+    assert.equal((await new Browser().req(p)).status, 302, p);
+  }
+  const fake = new Browser(); fake.jar.kw_sid = 'a'.repeat(43); fake.jar.kw_stu = 'b'.repeat(43);
+  assert.equal((await fake.req('/admin')).status, 302);
+  assert.equal((await fake.req('/portal')).status, 302);
+
+  // a student session opens nothing in the admin, and a student sees only their own records
+  assert.equal((await stu.req('/admin/students/' + studentId)).status, 302);
+  assert.equal((await stu.req('/admin/documents/1')).status, 302);
+  const otherStudent = await db.insert("INSERT INTO students (admission_no, name, phone, course, status) VALUES ('KW/2026/0999', 'Other Person', '0700 999 999', 'Tailoring and Fashion Design', 'active')");
+  await db.run("INSERT INTO payments (name, phone, purpose, amount, reference, method, student_id) VALUES ('Other Person', '0700999999', 'Other', 777, 'OTHER77777', 'M-Pesa', ?)", otherStudent);
+  const fees = await stu.req('/portal/fees');
+  assert.doesNotMatch(fees.text_, /OTHER77777/);
+  assert.doesNotMatch((await stu.req('/portal/statement')).text_, /OTHER77777/);
+
+  // a request sent with someone's admission number but a different phone is not filed on their record
+  await api.req('/api/forms/request', { json: { name: 'Pretender', phone: '0711 111 111', admissionNo: 'KW/2026/0999', message: 'Change my phone' } });
+  assert.equal((await db.one("SELECT student_id FROM messages WHERE name = 'Pretender'")).student_id, null);
+  await api.req('/api/forms/request', { json: { name: 'Other Person', phone: '+254 700 999 999', admissionNo: 'kw/2026/0999', message: 'Statement please' } });
+  assert.equal((await db.one("SELECT student_id FROM messages WHERE name = 'Other Person'")).student_id, otherStudent);
+
+  // the bursar can look but cannot enrol, delete or change documents
+  const bursar = new Browser();
+  await bursar.post('/admin/login', { email: 'bursar@example.com', password: 'bursar password 1' }, '/admin/login');
+  if ((await bursar.req('/admin')).status === 200) {
+    assert.equal((await bursar.post('/admin/students/enrol', { application_id: String(appId) }, '/admin/payments')).status, 403);
+    const doc = await db.one('SELECT id FROM documents LIMIT 1');
+    if (doc) assert.equal((await bursar.post(`/admin/documents/${doc.id}/delete`, {}, '/admin/payments')).status, 403);
+  }
+});

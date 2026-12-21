@@ -45,7 +45,8 @@ window.kwSend = function (kind, data, subject, fields) {
 (function () {
   if (!/^https?:/.test(location.protocol) || !window.fetch) return;
   var money = function (cur, n) { return cur + ' ' + Number(n).toLocaleString('en-KE'); };
-  var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+  // escapes text for HTML, quotes included, so values are safe inside attributes too
+  var esc = function (t) { return (t == null ? '' : String(t)).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   fetch(window.KW_API + '/site', { headers: { Accept: 'application/json' } })
     .then(function (r) { return /json/.test(r.headers.get('content-type') || '') && r.ok ? r.json() : null; })
     .then(function (site) {
