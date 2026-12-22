@@ -183,7 +183,7 @@ details.more>div{padding:0 16px 16px}
 .bars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .bars li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
 .bars .track{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line-2);overflow:hidden}
-.bars .fill{height:100%;background:var(--brown);border-radius:99px}
+.bars .fill{display:block;height:100%;background:var(--brown);border-radius:99px}
 
 .pager{display:flex;gap:14px;align-items:center;justify-content:center;margin-top:14px}
 .pager a{text-decoration:none;font-weight:600;padding:8px 12px}
@@ -572,6 +572,9 @@ input[type=date]{min-width:0}
 .marksheet th small{display:block;font-weight:500;color:var(--muted);font-size:11px;text-transform:none;letter-spacing:0}
 .marksheet td input{width:70px;text-align:right;padding:6px 8px;min-height:36px}
 .marksheet td:first-child{position:sticky;left:0;background:#fff;z-index:1;min-width:180px}
+/* new assessment: one row on a computer, the name on its own line and the rest in pairs on a phone */
+.fgrid.addassess{grid-template-columns:minmax(200px,2fr) repeat(4,minmax(90px,1fr))}
+@media (max-width:860px){.fgrid.addassess{grid-template-columns:repeat(2,minmax(0,1fr))}.addassess .field:first-of-type,.addassess .field:last-child{grid-column:1 / -1}}
 
 /* Website content */
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
