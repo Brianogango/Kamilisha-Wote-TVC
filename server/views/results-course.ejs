@@ -21,7 +21,7 @@
   <% } %>
   </tbody></table></div>
   <% } %>
-  <form method="post" action="/admin/results/course/<%= c.id %>/assessments" class="fgrid" style="grid-template-columns:minmax(200px,2fr) repeat(4,minmax(90px,1fr))">
+  <form method="post" action="/admin/results/course/<%= c.id %>/assessments" class="fgrid addassess">
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
     <div class="field"><label for="na">New assessment</label><input id="na" name="name" type="text" placeholder="e.g. Practical project 1" required></div>
     <div class="field"><label for="nk">Type</label><select id="nk" name="kind"><option value="practical">Practical</option><option value="theory">Theory</option></select></div>
