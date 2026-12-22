@@ -5,7 +5,7 @@ const { clean, toInt, templateVars } = require('../../util');
 
 const placeholders = [
   ['first_name', 'First name'], ['name', 'Full name'], ['course', 'Course'], ['intake', 'Intake'], ['ref', 'Application number'], ['admission_no', 'Admission number'], ['phone_applicant', 'Their phone'],
-  ['registration_fee', 'Registration fee'], ['full_fee', 'Course fee'], ['amount_due', 'Amount due'], ['due_date', 'Due date'], ['payment_details', 'How to pay'], ['paybill', 'Paybill'],
+  ['registration_fee', 'Registration fee'], ['full_fee', 'Course fee'], ['amount_due', 'Amount due'], ['due_date', 'Due date'], ['request', 'Request'], ['outcome', 'What was done'], ['payment_details', 'How to pay'], ['paybill', 'Paybill'],
   ['account', 'Account to type'], ['phone', 'School phone'], ['school', 'School name'], ['short_name', 'Short name'], ['address', 'Address'],
 ];
 
@@ -16,7 +16,7 @@ router.get('/', async (req, res) => {
   // example values so staff can see what a filled-in template looks like
   const s = await require('../../settings').all();
   const course = await db.one('SELECT * FROM courses ORDER BY sort_order LIMIT 1');
-  const sample = templateVars(s, { name: 'Faith Njeri', course: course ? course.name : 'Painting and Fine Arts', intake: 'January 2027', ref: 'KW26-4F2A9C', phone: '0712 345 678', admission_no: 'KW/2026/0001', amount_due: 'KES 10,000', due_date: '1 Feb 2027', due_date_text: ' on 1 Feb 2027' }, course);
+  const sample = templateVars(s, { name: 'Faith Njeri', course: course ? course.name : 'Painting and Fine Arts', intake: 'January 2027', ref: 'KW26-4F2A9C', phone: '0712 345 678', admission_no: 'KW/2026/0001', amount_due: 'KES 10,000', due_date: '1 Feb 2027', due_date_text: ' on 1 Feb 2027', request: 'Change of class time', outcome: 'Class time changed from Day classes to Evening classes.' }, course);
   res.render('templates', { title: 'Reply templates', active: 'templates', templates, sample, placeholders });
 });
 

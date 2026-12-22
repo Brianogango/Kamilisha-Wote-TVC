@@ -91,6 +91,7 @@ const AUDIT = {
   'fees.reminders': 'Emailed fee reminders', 'results.marks-saved': 'Saved marks', 'results.assessment-deleted': 'Removed an assessment',
   'student.certificate': 'Issued a certificate', 'student.enrol-unpaid': 'Enrolled without a verified registration fee',
   'content.saved': 'Changed website content', 'content.deleted': 'Removed website content',
+  'student.changed': 'Changed a student (course, class time, plan, intake or status)', 'refund.recorded': 'Recorded a refund', 'request.declined': 'Declined a student request',
 };
 const auditLabel = a => AUDIT[a] || a;
 
@@ -114,6 +115,7 @@ function templateVars(s, record = {}, course = null) {
     name: record.name, first_name: firstName(record.name), course: record.course, intake: record.intake,
     ref: record.ref, phone_applicant: record.phone, admission_no: record.admission_no,
     amount_due: record.amount_due, due_date: record.due_date, due_date_text: record.due_date_text,
+    request: record.request, outcome: record.outcome,
   };
   const how = [];
   if (s.paybill) how.push(`M-Pesa Paybill ${s.paybill}, account: ${/admission/i.test(s.account_format) && record.admission_no ? record.admission_no : /name/i.test(s.account_format) && record.name ? record.name : s.account_format}`);

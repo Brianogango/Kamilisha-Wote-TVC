@@ -751,3 +751,105 @@ test('staff publish news, events, photos and trainers to the website', async () 
   assert.equal((await bursar.req('/admin/owed')).status, 200);
   for (const p of ['/admin/owed', '/admin/results', '/admin/content', '/admin/users/log']) assert.equal((await staff.req(p)).status, 200, p);
 });
+
+test('student requests are carried out or declined from the admin, and refunds come off what was paid', async () => {
+  await db.run('DELETE FROM hits');
+  const students = require('../server/students');
+  let st = await db.one("SELECT * FROM students WHERE name = 'Wanjiku Reg'");
+  const stu = new Browser();
+  await stu.post('/portal/login', { login: st.admission_no, password: 'wanjiku portal password' }, '/portal/login');
+  const ask = (form) => stu.post('/portal/requests', form, '/portal/requests');
+  const last = () => db.one("SELECT * FROM messages WHERE student_id = ? AND kind = 'request' ORDER BY id DESC LIMIT 1", st.id);
+
+  // the student asks for a new class time; the answers are kept with the request
+  await ask({ type: 'Change of class time', class_time: 'Evening classes', body: 'I got a day job.' });
+  const m1 = await last();
+  assert.equal(m1.subject, 'Change of class time');
+  assert.deepEqual(m1.details, { class_time: 'Evening classes' });
+  await ask({ type: 'Change of class time', class_time: 'Weekend classes' });
+  assert.equal((await last()).id, m1.id, 'one open request of a kind at a time');
+  await ask({ type: 'Switch course', course: 'Not a course' });
+  assert.equal((await last()).id, m1.id, 'unknown course refused');
+
+  // staff carry it out from the message and the student is told
+  const page = await staff.req('/admin/messages/' + m1.id);
+  assert.equal(page.status, 200);
+  assert.match(page.text_, /Carry it out/);
+  mail.outbox.length = 0;
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'class_time', class_time: 'Evening classes', request_id: m1.id, from: 'message', notify: '1' }, '/admin/messages/' + m1.id);
+  assert.equal((await db.one('SELECT class_time FROM students WHERE id = ?', st.id)).class_time, 'Evening classes');
+  const d1 = await db.one('SELECT * FROM messages WHERE id = ?', m1.id);
+  assert.equal(d1.decision, 'done');
+  assert.equal(d1.status, 'closed');
+  assert.match(d1.outcome, /to Evening classes/);
+  assert.ok(mail.outbox.some(x => x.to === 'wanjiku@example.com' && /Evening classes/.test(x.text)));
+  assert.match((await stu.req('/portal/requests')).text_, /to Evening classes/);
+  // doing it twice changes nothing
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'class_time', class_time: 'Day classes', request_id: m1.id, from: 'message' }, '/admin/messages/' + m1.id);
+  assert.equal((await db.one('SELECT class_time FROM students WHERE id = ?', st.id)).class_time, 'Evening classes');
+
+  // switching course: the new course fee applies and what was paid carries over
+  const before = await students.feeSummary(st);
+  await ask({ type: 'Switch course', course: 'Tailoring and Dressmaking' });
+  const m2 = await last();
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'course', course: 'Tailoring and Dressmaking', total_fee: '', request_id: m2.id }, '/admin/students/' + st.id);
+  st = await db.one('SELECT * FROM students WHERE id = ?', st.id);
+  const tailoring = await db.one("SELECT full_fee FROM courses WHERE name = 'Tailoring and Dressmaking'");
+  assert.equal(st.course, 'Tailoring and Dressmaking');
+  assert.equal(st.total_fee, tailoring.full_fee);
+  const after = await students.feeSummary(st);
+  assert.equal(after.paid, before.paid);
+  assert.equal(after.balance, tailoring.full_fee - before.paid);
+  assert.match((await db.one('SELECT outcome FROM messages WHERE id = ?', m2.id)).outcome, /carries over/);
+
+  // refunds: only course money already paid, never the registration fee, and each reference once
+  await ask({ type: 'Refund', amount: '2,000', refund_phone: '0711 222 333', body: 'Overpaid' });
+  const m3 = await last();
+  assert.deepEqual(m3.details, { amount: 2000, refund_phone: '0711 222 333' });
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: String(before.paid + 1), method: 'M-Pesa', reference: 'TRF1REF000', request_id: m3.id }, '/admin/students/' + st.id);
+  assert.equal(await db.val('SELECT COUNT(*) FROM refunds WHERE student_id = ?', st.id), 0);
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: '2000', method: 'M-Pesa', reference: '', request_id: m3.id }, '/admin/students/' + st.id);
+  assert.equal(await db.val('SELECT COUNT(*) FROM refunds WHERE student_id = ?', st.id), 0, 'M-Pesa refunds need the reference');
+  // the bursar can record refunds but not change a course or class time
+  const bursar = new Browser();
+  await bursar.post('/admin/login', { email: 'bursar@example.com', password: 'bursar password 1' }, '/admin/login');
+  assert.equal((await bursar.post(`/admin/students/${st.id}/change`, { action: 'class_time', class_time: 'Day classes' }, '/admin/students/' + st.id)).status, 403);
+  await bursar.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: '2000', method: 'M-Pesa', reference: 'trf1ref001', request_id: m3.id }, '/admin/students/' + st.id);
+  const refund = await db.one('SELECT * FROM refunds WHERE student_id = ?', st.id);
+  assert.equal(refund.amount, 2000);
+  assert.equal(refund.reference, 'TRF1REF001');
+  assert.equal(refund.request_id, m3.id);
+  assert.equal((await students.feeSummary(st)).paid, before.paid - 2000);
+  assert.equal((await db.one('SELECT decision FROM messages WHERE id = ?', m3.id)).decision, 'done');
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: '100', method: 'M-Pesa', reference: 'TRF1REF001' }, '/admin/students/' + st.id);
+  assert.equal(await db.val('SELECT COUNT(*) FROM refunds WHERE student_id = ?', st.id), 1, 'the same reference is not recorded twice');
+
+  // declining, with the reason the student sees
+  await ask({ type: 'Defer to a later intake', body: 'Travelling' });
+  const m4 = await last();
+  await staff.post(`/admin/students/${st.id}/requests/${m4.id}/decline`, { reason: 'Please call us first so we can find the right intake.' }, '/admin/students/' + st.id);
+  const d4 = await db.one('SELECT * FROM messages WHERE id = ?', m4.id);
+  assert.equal(d4.decision, 'declined');
+  const reqPage = await stu.req('/portal/requests');
+  assert.match(reqPage.text_, /Not approved/);
+  assert.match(reqPage.text_, /Please call us first/);
+
+  // another student's request cannot be closed through this student
+  const other = await db.insert("INSERT INTO messages (kind, subject, student_id, body) VALUES ('request', 'Other', ?, 'x')", studentId);
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'done', note: 'ok', request_id: other }, '/admin/students/' + st.id);
+  assert.equal((await db.one('SELECT decision FROM messages WHERE id = ?', other)).decision, null);
+
+  // the student page shows the requests and the changes tab
+  const sp = await staff.req('/admin/students/' + st.id);
+  assert.equal(sp.status, 200);
+  assert.match(sp.text_, /Switch course/);
+  assert.match(sp.text_, /TRF1REF001/);
+
+  // deferring keeps portal access; withdrawing ends it
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'defer', intake: '' }, '/admin/students/' + st.id);
+  assert.equal((await db.one('SELECT status FROM students WHERE id = ?', st.id)).status, 'deferred');
+  assert.equal((await stu.req('/portal')).status, 200);
+  await staff.post(`/admin/students/${st.id}/change`, { action: 'withdraw' }, '/admin/students/' + st.id);
+  assert.equal((await db.one('SELECT status FROM students WHERE id = ?', st.id)).status, 'left');
+  assert.equal((await stu.req('/portal')).status, 302);
+});

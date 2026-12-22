@@ -49,7 +49,17 @@ module.exports = function (need) {
       return { id: t.id, name: t.name, subject: util.fillTemplate(t.subject, vars), body: util.fillTemplate(t.body, vars) };
     });
     const apps = m.phone ? (await db.all("SELECT id, ref, course, status FROM applications WHERE regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') ORDER BY id DESC LIMIT 20", m.phone)) : [];
-    res.render('message', { title: m.subject || 'Message', active: 'messages', m, templates, apps, activity: await activityFor('message', m.id), mailReady: mail.mailReady() });
+    // a student request can be carried out from here
+    let act = null;
+    if (m.kind === 'request' && m.student_id && res.locals.can('students')) {
+      const st = await db.one('SELECT * FROM students WHERE id = ?', m.student_id);
+      if (st) {
+        if (m.decided_by) m.decided_by_name = (await db.one('SELECT name FROM users WHERE id = ?', m.decided_by) || {}).name;
+        act = { st, fees: await require('../../students').feeSummary(st), courses: await db.all('SELECT * FROM courses ORDER BY sort_order, name'),
+          intakes: await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC'), reqs: require('../../requests') };
+      }
+    }
+    res.render('message', { title: m.subject || 'Message', active: 'messages', m, templates, apps, act, activity: await activityFor('message', m.id), mailReady: mail.mailReady() });
   });
 
   router.post('/:id/status', load, async (req, res) => {

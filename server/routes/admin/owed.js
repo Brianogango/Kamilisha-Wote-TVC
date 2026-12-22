@@ -15,7 +15,8 @@ const REMIND_GAP_DAYS = 3; // the "email everyone" button skips students reminde
 /** Active students with a fee, each with their plan, sorted by what is due now. */
 async function owedList() {
   const rows = await db.all(`SELECT s.*, (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND p.purpose <> ?
-      AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id))) AS paid
+      AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id)))
+      - (SELECT COALESCE(SUM(r.amount),0) FROM refunds r WHERE r.student_id = s.id) AS paid
     FROM students s WHERE s.status = 'active' AND s.total_fee IS NOT NULL ORDER BY s.name`, util.REGISTRATION);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date());
   const soon = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10);

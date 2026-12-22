@@ -203,3 +203,28 @@
 document.addEventListener('change', function (e) {
   if (e.target.matches && e.target.matches('select[data-autosubmit]') && e.target.form) e.target.form.submit();
 });
+
+/* Switching course: the new course's fee is filled in when the course is picked. */
+document.addEventListener('change', function (e) {
+  var sel = e.target;
+  if (!sel.matches || !sel.matches('select[data-fee-target]')) return;
+  var box = document.getElementById(sel.getAttribute('data-fee-target'));
+  var opt = sel.options[sel.selectedIndex];
+  if (box && opt) box.value = opt.getAttribute('data-fee') || '';
+});
+
+/* Portal request form: show only the questions for the kind of request picked. */
+(function () {
+  var form = document.querySelector('form[data-reqform]');
+  if (!form) return;
+  var sel = form.querySelector('select[name=type]');
+  var show = function () {
+    form.querySelectorAll('[data-for]').forEach(function (el) {
+      var on = el.getAttribute('data-for').split('|').indexOf(sel.value) >= 0;
+      el.hidden = !on;
+      el.querySelectorAll('input,select,textarea').forEach(function (i) { i.disabled = !on; });
+    });
+  };
+  sel.addEventListener('change', show);
+  show();
+})();

@@ -603,3 +603,19 @@ input[type=date]{min-width:0}
 .plist small{color:var(--muted)}
 /* On a student's page the fee summary sits above the tabs, so the tab panels get a little less room */
 @media (min-width:861px){.below-fee .scrollpanel{max-height:max(250px,calc(100vh - 412px))}}
+
+/* Student requests and changes */
+.reqact .dl{margin:0 0 10px}
+.changeform .field{margin-bottom:10px}
+.reqalt{margin-top:10px;gap:8px;align-items:flex-start}
+details.mini{border:1px solid var(--line-2);border-radius:10px;padding:6px 10px;flex:1 1 220px}
+details.mini>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--brown)}
+details.mini[open]>summary{margin-bottom:8px}
+.reqlist>li{border-top:1px solid var(--line-2);padding:12px 0;list-style:none}
+.reqlist>li:first-child{border-top:0;padding-top:2px}
+.reqlist{margin:0;padding:0}
+.reqhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.changes>details{border-top:1px solid var(--line-2);padding:8px 0}
+.changes>details:first-child{border-top:0}
+.changes>details>summary{cursor:pointer;font-weight:600;padding:2px 0}
+.changes>details[open]>summary{margin-bottom:8px}
