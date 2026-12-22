@@ -105,8 +105,8 @@ a[style*="border-radius:999px"]:hover svg{transform:translateX(3px)}
 .kw-ghost{border-radius:0!important}
 .kw-ghost:hover{color:#F4B400!important}
 .kw-ghost:hover svg{transform:translateX(4px)}
-.kw-js .kw-wa{opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .35s ease,transform .35s ease}
-.kw-js .kw-wa.kw-show{opacity:1;transform:none;pointer-events:auto}
+.kw-js .kw-wa{visibility:hidden;opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .35s ease,transform .35s ease,visibility .35s}
+.kw-js .kw-wa.kw-show{visibility:visible;opacity:1;transform:none;pointer-events:auto}
 @media (max-width:640px){
   .kw-nav > a[href="apply.html"]{display:none!important}
   .kw-hero{background:#3A1F0E url(hero-m.jpg) center 84px / 100% auto no-repeat!important}
@@ -146,3 +146,25 @@ a[style*="border-radius:999px"]:hover svg{transform:translateX(3px)}
 .kw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .kw-fee-apply:hover{background:#4E2914!important}
 .kw-fee-apply:focus-visible{outline:3px solid #F4B400;outline-offset:2px}
+
+/* ---------- Skip link ---------- */
+.kw-skip{position:fixed;left:12px;top:-80px;z-index:60;background:#F4B400;color:#24170E;font:700 16px Poppins,sans-serif;padding:14px 20px;border-radius:12px;text-decoration:none}
+.kw-skip:focus{top:12px}
+main:focus{outline:none}
+
+/* ---------- Forms: messages and sending ---------- */
+.kw-ferr{margin:8px 0 0;font:600 14px/1.4 Inter,sans-serif;color:#B3261E}
+[aria-invalid="true"]{border-color:#B3261E!important}
+button.kw-busy{cursor:progress!important;opacity:.8;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+button.kw-busy::after{content:"";width:18px;height:18px;box-sizing:border-box;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:kwSpin .8s linear infinite}
+
+/* ---------- "Apply now" bar on phones ---------- */
+.kw-cta{display:none}
+@media (max-width:640px){
+  .kw-cta{display:flex;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#FFFFFF;box-shadow:0 -8px 24px rgba(36,23,14,.18);visibility:hidden;transform:translateY(100%);transition:transform .3s ease,visibility .3s}
+  .kw-cta.kw-show{visibility:visible;transform:none}
+  .kw-cta a{flex:1;min-height:50px;display:flex;align-items:center;justify-content:center;border-radius:999px;font:700 16px Poppins,sans-serif;text-decoration:none}
+  .kw-cta .kw-cta-go{flex:1.6;background:#F4B400;color:#24170E}
+  .kw-cta .kw-cta-wa{background:#1F6B3A;color:#FFFFFF}
+  .kw-has-cta .kw-wa{display:none}
+}

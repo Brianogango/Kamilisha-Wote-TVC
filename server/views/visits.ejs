@@ -1,0 +1,29 @@
+<%- include('partials/top') %>
+<div class="pagehead"><div><h1>Website visits</h1><p>Pages opened in the last 30 days. Totals only: no cookies, and nothing about who the visitor is.</p></div></div>
+<%
+const pageName = p => p === 'index' ? 'Home' : p.replace(/^course-/, 'Course: ').replace(/^print-/, 'Print: ').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+const bars = (rows, label) => { const max = Math.max(1, ...rows.map(r => r.n)); return rows.map(r => ({ label: label(r), n: r.n, w: Math.round(r.n / max * 100) })); };
+const blocks = [
+  ['h-pages', 'Most opened pages', 'Last 30 days', bars(pages, r => pageName(r.page))],
+  ['h-from', 'Where visitors come from', 'Last 30 days', bars(sources, r => r.source)],
+  ['h-days', 'Day by day', 'Last 14 days', stats.now ? bars(days, r => u.date(r.day, false)) : []],
+];
+%>
+<div class="stats">
+  <div class="card stat"><span class="label">Pages opened</span><span class="value"><%= stats.now.toLocaleString('en-KE') %></span><span class="sub"><%= stats.earlier.toLocaleString('en-KE') %> in the 30 days before</span></div>
+  <div class="card stat"><span class="label">Today</span><span class="value"><%= stats.today.toLocaleString('en-KE') %></span><span class="sub">So far</span></div>
+  <div class="card stat"><span class="label">Opened the application form</span><span class="value"><%= stats.applyViews.toLocaleString('en-KE') %></span><span class="sub">Last 30 days</span></div>
+  <div class="card stat"><span class="label">Applications received</span><span class="value"><%= stats.applied.toLocaleString('en-KE') %></span><span class="sub">Last 30 days, all sources</span></div>
+</div>
+<div class="cols3 even">
+<% for (const [id, name, when, rows] of blocks) { %>
+  <section class="card" aria-labelledby="<%= id %>">
+    <h2 id="<%= id %>" class="mt0"><%= name %></h2>
+    <p class="small muted"><%= when %></p>
+    <% if (!rows.length) { %><p class="muted">No visits counted yet.</p><% } else { %>
+    <ul class="bars"><% for (const r of rows) { %><li><span><%= r.label %></span><span class="num"><b><%= r.n.toLocaleString('en-KE') %></b></span><span class="track"><span class="fill" style="width:<%= r.w %>%"></span></span></li><% } %></ul>
+    <% } %>
+  </section>
+<% } %>
+</div>
+<%- include('partials/bottom') %>

@@ -47,6 +47,11 @@ function nairobiStart(unit) {
   return new Date(`${parts.year}-${parts.month}-${day}T00:00:00+03:00`).toISOString();
 }
 
+/** Today's date in Nairobi as YYYY-MM-DD, or the date some days ago. */
+function nairobiDay(daysAgo = 0) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() - daysAgo * 86400000));
+}
+
 function money(n, currency = 'KES') {
   if (n === null || n === undefined || n === '') return '';
   return currency + ' ' + Number(n).toLocaleString('en-KE');
@@ -170,4 +175,4 @@ function qs(query, changes) {
   return s ? '?' + s : '?';
 }
 
-module.exports = { receiptNo, dict, REGISTRATION, CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };
+module.exports = { receiptNo, dict, REGISTRATION, CONSENT_VERSION, consentMethods, statuses, messageKinds, paymentPurposes, paymentMethods, date, ago, nairobiDay, nairobiStart, money, phoneIntl, waLink, firstName, fileSize, initials, tint, icon, auditLabel, fillTemplate, templateVars, makeRef, clean, toInt, csv, paginate, qs };

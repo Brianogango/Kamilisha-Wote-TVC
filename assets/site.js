@@ -41,6 +41,73 @@ window.kwSend = function (kind, data, subject, fields) {
     }, fallback);
 };
 
+/* Form helpers.
+   kwCheck(box): checks every visible field in the box, writes a message under each one that needs fixing and
+   moves to the first. Fields: required, type="tel" or "email", data-check="mpesa" or "amount"; data-need is the
+   message for an empty required field.
+   kwBusy(button, on): shows "Sending..." and blocks a second tap while a form is on its way.
+   kwSubmit(form, ...): check, send, then open the thank-you page; on failure the form stays filled in. */
+(function () {
+  function problem(el) {
+    var v = el.value.trim(), kind = el.getAttribute('data-check') || el.type;
+    if (!v) return el.required ? el.getAttribute('data-need') || 'Please fill this in.' : '';
+    if (kind === 'tel' && (!/^[+\d][\d\s()-]*$/.test(v) || v.replace(/\D/g, '').length < 9)) return 'Please check the phone number, for example 0712 345 678.';
+    if (kind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Please check the email address, for example name@example.com.';
+    if (kind === 'mpesa' && !/^[A-Z0-9]{8,12}$/i.test(v.replace(/\s+/g, ''))) return 'Please check the M-Pesa code. It is 10 letters and numbers, like SLK4ABC123.';
+    if (kind === 'amount' && !(Number(v.replace(/kes|ksh|[,\s]/gi, '')) > 0)) return 'Please give the amount as a number, for example 2000.';
+    return '';
+  }
+  function mark(el, text) {
+    var id = el.id + '-err', p = document.getElementById(id);
+    var others = (el.getAttribute('aria-describedby') || '').split(' ').filter(function (x) { return x && x !== id; });
+    if (text) {
+      if (!p) { p = document.createElement('p'); p.id = id; p.className = 'kw-ferr'; el.parentNode.appendChild(p); }
+      p.textContent = text;
+      el.setAttribute('aria-invalid', 'true');
+      others.push(id);
+    } else {
+      if (p) p.remove();
+      el.removeAttribute('aria-invalid');
+    }
+    if (others.length) el.setAttribute('aria-describedby', others.join(' ')); else el.removeAttribute('aria-describedby');
+  }
+  window.kwCheck = function (box) {
+    var first = null;
+    box.querySelectorAll('input[id], textarea[id]').forEach(function (el) {
+      if (el.type === 'radio' || el.type === 'checkbox' || el.tabIndex < 0) return;
+      var text = problem(el);
+      mark(el, text);
+      if (text && !first) first = el;
+      if (!el.kwWatched) { el.kwWatched = true; el.addEventListener('input', function () { if (el.getAttribute('aria-invalid')) mark(el, problem(el)); }); }
+    });
+    if (first) first.focus();
+    return !first;
+  };
+  window.kwBusy = function (btn, on) {
+    if (on) { btn.kwLabel = btn.textContent; btn.textContent = 'Sending...'; } else if (btn.kwLabel) btn.textContent = btn.kwLabel;
+    btn.disabled = on;
+    btn.classList.toggle('kw-busy', on);
+  };
+  window.kwSubmit = function (form, kind, data, subject, fields, whatsapp) {
+    var btn = form.querySelector('[type="submit"]'), fail = form.querySelector('.kw-fail');
+    if (btn.disabled || !window.kwCheck(form)) return;
+    fail.hidden = true;
+    window.kwBusy(btn, true);
+    window.kwSend(kind, data, subject, fields).then(function () {
+      try { sessionStorage.setItem('kw-sent', whatsapp); } catch (e) { /* storage is off: the page just leaves out the WhatsApp copy */ }
+      form.reset();
+      window.kwBusy(btn, false);
+      location.href = 'thank-you.html?form=' + kind;
+    }).catch(function (e) {
+      window.kwBusy(btn, false);
+      fail.querySelector('b').textContent = e && e.userMessage ? e.userMessage : 'We could not send it just now.';
+      fail.querySelector('.kw-fail-wa').href = 'https://wa.me/254708219112?text=' + encodeURIComponent(whatsapp);
+      fail.hidden = false;
+      fail.scrollIntoView({ block: 'center' });
+    });
+  };
+})();
+
 /* Live details from the admin: fees, payment details, intakes, notices and course order. */
 (function () {
   if (!/^https?:/.test(location.protocol) || !window.fetch) return;
@@ -189,7 +256,7 @@ window.kwSend = function (kind, data, subject, fields) {
         trainers.style.gridTemplateColumns = 'repeat(auto-fill,minmax(230px,1fr))';
         trainers.innerHTML = c.trainers.map(function (t) {
           var pic = src(t.photo) ? '<img src="' + esc(src(t.photo)) + '" alt="' + esc(t.name) + '" loading="lazy" style="width:100%;height:240px;object-fit:cover;border-radius:22px;display:block">'
-            : '<div style="height:240px;border-radius:22px;background:#FDEBC0;display:flex;align-items:center;justify-content:center;font:800 56px Poppins,sans-serif;color:#B07A00">' + esc(t.name.split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase()) + '</div>';
+            : '<div style="height:240px;border-radius:22px;background:#FDEBC0;display:flex;align-items:center;justify-content:center;font:800 56px Poppins,sans-serif;color:#8A5E00">' + esc(t.name.split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase()) + '</div>';
           return '<div style="display:flex;flex-direction:column;gap:8px">' + pic + '<div style="font:700 18px Poppins,sans-serif;margin-top:2px">' + esc(t.name) + '</div>' +
             (t.title || t.courses ? '<div style="font:600 14px Inter,sans-serif;color:#7A5A3A">' + esc([t.title, t.courses].filter(Boolean).join(' · ')) + '</div>' : '') +
             (t.bio ? '<div style="font:400 15px/1.55 Inter,sans-serif;color:#5A4430">' + para(t.bio) + '</div>' : '') + '</div>';
@@ -258,9 +325,26 @@ window.kwSend = function (kind, data, subject, fields) {
   });
 })();
 
-/* WhatsApp button appears once the visitor scrolls past the first screen */
+/* Once the visitor scrolls past the first screen: the WhatsApp button, and on phones a bar with "Apply now".
+   The bar is only on pages about courses and joining, and steps aside when the footer is on screen. */
 (function () {
   var wa = document.querySelector('.kw-wa'); if (!wa) return;
-  function check() { wa.classList.toggle('kw-show', window.scrollY > window.innerHeight * 0.6); }
+  var page = location.pathname.split('/').pop().replace(/\.html$/, '') || 'index', bar = null;
+  if (/^(index|courses|course-.+|admissions|careers|about|intakes|news|gallery)$/.test(page)) {
+    var course = page.indexOf('course-') === 0 && document.querySelector('main a[href^="apply.html?course="]');
+    bar = document.createElement('div');
+    bar.className = 'kw-cta';
+    bar.innerHTML = '<a class="kw-cta-go">Apply now</a><a class="kw-cta-wa" target="_blank" rel="noopener">WhatsApp</a>';
+    bar.firstChild.href = course ? course.getAttribute('href') : 'apply.html';
+    bar.lastChild.href = wa.href;
+    document.body.appendChild(bar);
+    document.body.classList.add('kw-has-cta');
+  }
+  var footer = document.querySelector('footer');
+  function check() {
+    var past = window.scrollY > window.innerHeight * 0.6;
+    wa.classList.toggle('kw-show', past);
+    if (bar) bar.classList.toggle('kw-show', past && !(footer && footer.getBoundingClientRect().top < window.innerHeight));
+  }
   window.addEventListener('scroll', check, { passive: true }); check();
 })();
