@@ -68,9 +68,9 @@ install -d -o kamilisha -g kamilisha -m 700 "$DATA" "$DATA/documents" "$DATA/med
 say 'Getting the code'
 if [ -d "$APP/.git" ]; then
   if [ -f "$APP/.env" ] && [ -d "$APP/node_modules" ]; then as_app npm run backup; fi
-  as_app git pull --ff-only
+  as_app git pull -q --ff-only
 else
-  as_app git clone "$REPO" .
+  as_app git clone -q "$REPO" .
 fi
 as_app npm ci --omit=dev --no-fund --no-audit
 
@@ -121,6 +121,7 @@ say 'Setting up nginx'
 NAMES=$DOMAIN
 getent hosts "www.$DOMAIN" >/dev/null && NAMES="$DOMAIN www.$DOMAIN"
 sed "s/^    server_name .*/    server_name $NAMES;/" "$APP/deploy/nginx.conf" > /etc/nginx/sites-available/kamilisha
+[ -e /proc/net/if_inet6 ] || sed -i '/listen \[::\]/d' /etc/nginx/sites-available/kamilisha # server without IPv6
 ln -sf /etc/nginx/sites-available/kamilisha /etc/nginx/sites-enabled/kamilisha
 nginx -t
 systemctl enable -q nginx

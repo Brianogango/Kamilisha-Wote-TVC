@@ -3,13 +3,34 @@
 The website, the staff admin (`/admin`) and the student portal (`/portal`) run as one Node.js app.
 Any small Ubuntu VPS works (1 GB RAM is enough). These steps take about 30 minutes.
 
+## The quick way: one command
+
+Before you start:
+
+1. A **new, empty Ubuntu 24.04 VPS**.
+2. The domain's DNS **A records** (the bare name and `www`) pointing at the VPS address.
+3. A Gmail **app password** for kamilishawote@gmail.com (Google account > Security > App passwords). It can be added later.
+
+Sign in to the server (your provider's web console works, even from a phone) and run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/brianogango/kamilisha-wote-tvc/main/deploy/setup.sh -o setup.sh
+sudo bash setup.sh
+```
+
+It asks for the domain, a contact email, the app password and the first administrator's details, then does steps 1 to 7 below by itself.
+If the domain was not pointing at the server yet, run it again once it is: it keeps everything and adds HTTPS.
+Running it again later also updates the site, after taking a backup.
+
+The steps below do the same by hand.
+
 ## 1. Prepare the server (Ubuntu 24.04)
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y nginx certbot python3-certbot-nginx ufw git postgresql
-# Node.js 22 LTS
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+# Node.js 24 LTS
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt install -y nodejs
 # Firewall: only SSH and the web
 sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable
@@ -97,7 +118,7 @@ sudo crontab -u kamilisha -e
 ```
 
 Each backup is a full `pg_dump` of the database (`kamilisha-YYYY-MM-DD-HH-MM.dump`), taken while the site keeps running.
-Uploaded documents (ID copies, certificates, photos) are files, not database rows, so they are not in the dump. They live in `/var/lib/kamilisha/documents` (inside `DATA_DIR`). Back that folder up too, for example with a nightly `tar czf /var/backups/kamilisha/documents-$(date +\%F).tgz -C /var/lib/kamilisha documents` line in the same crontab, and keep those archives private: they hold personal data.
+Uploaded documents (ID copies, certificates, photos) are files, not database rows, so they are not in the dump. They live in `/var/lib/kamilisha/documents` (inside `DATA_DIR`). Back that folder up too, for example with a nightly `tar czf /var/backups/kamilisha/files-$(date +\%F).tgz -C /var/lib/kamilisha documents media` line in the same crontab (`setup.sh` adds this for you), and keep those archives private: they hold personal data.
 
 Copy a backup off the server now and then (for example with `scp` to your laptop or to cloud storage).
 
