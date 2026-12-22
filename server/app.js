@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const config = require('./config');
 const db = require('./db');
 const security = require('./security');
+const visits = require('./visits');
 
 function createApp() {
   const app = express();
@@ -60,12 +61,22 @@ function createApp() {
     fs.readFile(path.join(config.siteDir, file), 'utf8', (err, text) => {
       if (err) return next();
       res.set('Cache-Control', 'public, max-age=' + (config.production ? maxAge : 0));
+      if (file.endsWith('.html')) visits.count(req, file);
       res.type(path.extname(file)).send(config.publicUrl ? text.replaceAll(pagesAddress, () => config.publicUrl) : text);
     });
   };
   app.get('/', sendPage('index.html', 0));
   app.get('/:file', (req, res, next) => (allowed.test(req.params.file) ? sendPage(req.params.file, 300)(req, res, next) : next()));
-  app.use((req, res) => res.status(404).type('html').send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><body style="font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 24px;color:#24170E;background:#FFF8EC"><h1 style="color:#6B3A1E">Page not found</h1><p>That page does not exist. <a href="/" style="color:#6B3A1E">Go to the home page</a>.</p></body>`));
+  app.get('/favicon.ico', (req, res) => res.sendFile(path.join(config.siteDir, 'assets', 'favicon.png')));
+  // Anything else: the site's own "page not found" page. Its <base> becomes "/", so its links work at any address.
+  app.use((req, res) => {
+    res.status(404);
+    if (!req.accepts('html')) return res.type('text').send('Not found');
+    fs.readFile(path.join(config.siteDir, '404.html'), 'utf8', (err, text) => {
+      if (err) return res.type('text').send('Page not found');
+      res.type('html').send(text.replace(/<base href="[^"]*">/, '<base href="/">').replaceAll(pagesAddress, () => config.publicUrl || ''));
+    });
+  });
 
   // Errors: log the detail on the server, show staff and visitors a plain message
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars

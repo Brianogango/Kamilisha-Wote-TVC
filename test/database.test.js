@@ -123,3 +123,60 @@ test('a failed transaction leaves nothing behind', async () => {
 test('question marks inside quoted text are not treated as values', () => {
   assert.equal(db.toPg("SELECT '?' AS q, a FROM t WHERE b = ? AND c = ?"), "SELECT '?' AS q, a FROM t WHERE b = $1 AND c = $2");
 });
+
+test('a wrong address gets the branded page with a 404 status, at any depth', async () => {
+  for (const path of ['/no-such-page.html', '/old/folder/page']) {
+    const r = await fetch(base + path, { headers: { accept: 'text/html' } });
+    const html = await r.text();
+    assert.equal(r.status, 404, path);
+    assert.match(html, /We cannot find that page/);
+    assert.match(html, /<base href="\/">/);
+    assert.doesNotMatch(html, /brianogango\.github\.io/);
+  }
+  assert.equal((await fetch(base + '/favicon.ico')).status, 200);
+});
+
+test('page visits are counted as daily totals, without bots or anything about the visitor', async () => {
+  await db.run('DELETE FROM page_views');
+  const open = (path, ua, referer) => fetch(base + path, { headers: { 'user-agent': ua, ...(referer ? { referer } : {}) } });
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1';
+  await open('/', phone, 'https://www.google.com/search?q=tailoring');
+  await open('/', phone, 'https://www.google.co.ke/');
+  await open('/courses.html', phone, base + '/');
+  await open('/courses.html', phone, 'https://made-up-' + Date.now() + '.example/');
+  await open('/', 'Googlebot/2.1');
+  await open('/robots.txt', phone);
+  let rows;
+  for (let i = 0; i < 40; i++) { // counting happens after the page is sent
+    rows = await db.all('SELECT page, source, views FROM page_views ORDER BY page, source');
+    if (rows.reduce((n, r) => n + r.views, 0) >= 4) break;
+    await new Promise(r => setTimeout(r, 25));
+  }
+  assert.deepEqual(rows, [
+    { page: 'courses', source: 'Other websites', views: 1 },
+    { page: 'courses', source: 'This website', views: 1 },
+    { page: 'index', source: 'Google', views: 2 },
+  ]);
+  const cols = await db.all("SELECT column_name c FROM information_schema.columns WHERE table_name = 'page_views' ORDER BY c");
+  assert.deepEqual(cols.map(r => r.c), ['day', 'page', 'source', 'views']);
+});
+
+test('every public page has its own title, description, sharing picture and skip link, and its links work', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const files = fs.readdirSync(root).filter(f => f.endsWith('.html'));
+  const titles = new Set(), descriptions = new Set();
+  for (const f of files) {
+    const t = fs.readFileSync(path.join(root, f), 'utf8');
+    const get = re => (t.match(re) || [])[1];
+    const title = get(/<title>([^<]+)</), description = get(/name="description" content="([^"]+)"/);
+    assert.ok(title && !titles.has(title), f + ' title'); titles.add(title);
+    assert.ok(description && !descriptions.has(description), f + ' description'); descriptions.add(description);
+    assert.equal(get(/og:title" content="([^"]+)"/), title, f + ' sharing title');
+    const picture = get(/og:image" content="[^"]*\/(assets\/[^"]+)"/);
+    assert.ok(picture && fs.existsSync(path.join(root, picture)), f + ' sharing picture');
+    if (!f.startsWith('print-')) { assert.match(t, /class="kw-skip"/, f); assert.equal(t.split('<main id="main"').length, 2, f + ' main'); }
+    assert.doesNotMatch(t, /<img(?![^>]*\balt=)[^>]*>/, f + ' picture without alt text');
+    for (const [, href] of t.matchAll(/href="([\w-]+\.html)/g)) assert.ok(files.includes(href), f + ' links to ' + href);
+  }
+});

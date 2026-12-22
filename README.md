@@ -37,6 +37,11 @@ The pages still work as a plain static site (for example on GitHub Pages): forms
 - intakes.html: intakes, academic calendar, holidays
 - downloads.html: links to printable documents (print-application.html, print-fees.html, print-joining.html, print-rules.html)
 - news.html, gallery.html
+- privacy.html, terms.html
+- thank-you.html: shown after a form is sent; 404.html: shown for a wrong address
+
+## Website visits
+The admin page "Website visits" shows how often each page was opened and whether visitors came from Google, WhatsApp, Facebook and so on. Only daily totals are kept: no cookies and nothing about the visitor, so the site needs no cookie banner. If you ever add Google Analytics, a Facebook pixel or anything else that sets cookies, add a consent banner and update privacy.html.
 
 ## How forms work
 On the Node.js server, every form is saved in the admin and staff get an email alert. On a static host without the server, forms go two ways:
