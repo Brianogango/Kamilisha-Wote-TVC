@@ -53,13 +53,18 @@ function createApp() {
   app.get('/media/:name', require('./media').serve);
   app.use('/assets', express.static(path.join(config.siteDir, 'assets'), { maxAge: config.production ? '1d' : 0, index: false, dotfiles: 'deny' }));
   const allowed = /^[\w-]+\.(html|txt|xml)$/;
-  app.get('/', (req, res) => res.sendFile(path.join(config.siteDir, 'index.html')));
-  app.get('/:file', (req, res, next) => {
-    const f = req.params.file;
-    if (!allowed.test(f)) return next();
-    const full = path.join(config.siteDir, f);
-    fs.access(full, fs.constants.R_OK, err => (err ? next() : res.sendFile(full, { maxAge: config.production ? '5m' : 0 })));
-  });
+  // The page files carry the GitHub Pages address in their search and sharing tags, the sitemap and robots.txt.
+  // On the server those become PUBLIC_URL, so Google and WhatsApp previews point at the real domain.
+  const pagesAddress = 'https://brianogango.github.io/Kamilisha-Wote-TVC';
+  const sendPage = (file, maxAge) => (req, res, next) => {
+    fs.readFile(path.join(config.siteDir, file), 'utf8', (err, text) => {
+      if (err) return next();
+      res.set('Cache-Control', 'public, max-age=' + (config.production ? maxAge : 0));
+      res.type(path.extname(file)).send(config.publicUrl ? text.replaceAll(pagesAddress, () => config.publicUrl) : text);
+    });
+  };
+  app.get('/', sendPage('index.html', 0));
+  app.get('/:file', (req, res, next) => (allowed.test(req.params.file) ? sendPage(req.params.file, 300)(req, res, next) : next()));
   app.use((req, res) => res.status(404).type('html').send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><body style="font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 24px;color:#24170E;background:#FFF8EC"><h1 style="color:#6B3A1E">Page not found</h1><p>That page does not exist. <a href="/" style="color:#6B3A1E">Go to the home page</a>.</p></body>`));
 
   // Errors: log the detail on the server, show staff and visitors a plain message

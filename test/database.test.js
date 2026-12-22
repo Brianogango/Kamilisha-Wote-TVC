@@ -4,6 +4,7 @@
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://kamilisha:devpass@127.0.0.1:5432/kamilisha_test';
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
 process.env.MAIL_TRANSPORT = 'memory';
+process.env.PUBLIC_URL = 'https://www.kamilisha.test';
 process.env.APP_SECRET = 'test-secret-for-the-test-run-only-1234567890';
 
 const test = require('node:test');
@@ -43,6 +44,17 @@ test('health check answers when the database is up', async () => {
   const r = await fetch(base + '/healthz');
   assert.equal(r.status, 200);
   assert.equal(await r.text(), 'ok');
+});
+
+test('pages, sitemap and robots.txt use the address in PUBLIC_URL', async () => {
+  for (const p of ['/', '/courses.html', '/sitemap.xml', '/robots.txt', '/llms.txt']) {
+    const r = await fetch(base + p);
+    const text = await r.text();
+    assert.equal(r.status, 200, p);
+    assert.ok(text.includes('https://www.kamilisha.test/'), p + ' has the real address');
+    assert.ok(!text.includes('github.io'), p + ' has no GitHub Pages address');
+  }
+  assert.equal((await fetch(base + '/missing.html')).status, 404);
 });
 
 test('settings are saved and read back', async () => {
