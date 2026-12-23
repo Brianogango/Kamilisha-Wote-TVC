@@ -97,11 +97,11 @@ module.exports = need => {
         const sc = scoreOf(v);
         if (sc === undefined || (sc != null && sc > a.max_score)) { bad.push(a.name); continue; }
         if (sc == null) {
-          changed += (await q.query('DELETE FROM marks WHERE assessment_id = ? AND student_id = ?', [a.id, sid])).rowCount;
+          changed += await q.run('DELETE FROM marks WHERE assessment_id = ? AND student_id = ?', a.id, sid);
         } else {
           await q.run(`INSERT INTO marks (assessment_id, student_id, score, entered_by) VALUES (?, ?, ?, ?)
-            ON CONFLICT (assessment_id, student_id) DO UPDATE SET score = EXCLUDED.score, entered_by = EXCLUDED.entered_by, updated_at = now()
-            WHERE marks.score IS DISTINCT FROM EXCLUDED.score`, a.id, sid, sc, req.user.id);
+            ON DUPLICATE KEY UPDATE entered_by = IF(score = VALUES(score), entered_by, VALUES(entered_by)),
+              updated_at = IF(score = VALUES(score), updated_at, NOW(3)), score = VALUES(score)`, a.id, sid, sc, req.user.id);
           changed++;
         }
       }
@@ -132,9 +132,9 @@ module.exports = need => {
     const override = !feeBlock && block.length && req.body.override === '1' && req.user.role === 'admin';
     if (block.length && !override) { req.flash('Not yet: ' + block.join(' '), 'warn'); return res.redirect(back); }
     const no = await db.tx(async q => {
-      await q.query('SELECT pg_advisory_xact_lock(74520263)');
+      await q.lock('certificate');
       const n = await results.nextCertificateNo(q);
-      const done = await q.run("UPDATE students SET status = 'completed', completed_on = ?, certificate_no = ?, final_score = ?, final_grade = ?, updated_at = now() WHERE id = ? AND certificate_no IS NULL",
+      const done = await q.run("UPDATE students SET status = 'completed', completed_on = ?, certificate_no = ?, final_score = ?, final_grade = ?, updated_at = NOW(3) WHERE id = ? AND certificate_no IS NULL",
         new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date()), n, r.pct, r.grade || (override ? 'Completed' : null), st.id);
       return done ? n : null;
     });

@@ -8,19 +8,19 @@ The public website is plain HTML, CSS and a little JavaScript. A Node.js server 
   and sees their details, fee balance, payments and fee statement, confirms M-Pesa payments and sends requests to the office.
 - **Website API** at `/api`: the forms save straight into the admin, and fees, intakes, payment details and notices on the pages come from the admin.
 
-Data is kept in **PostgreSQL**. The tables are built by numbered migration files in `server/migrations`
+Data is kept in **MySQL** (8.0.16 or newer) or **MariaDB** (10.6 or newer). The tables are built by numbered migration files in `server/migrations`
 (see "Database migrations" in DEPLOY.md).
 
-To put it on a server, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer (with PostgreSQL installed):
+To put it on hosting.com shared hosting, follow [HOSTING-COM.md](HOSTING-COM.md). On other shared hosting with cPanel, follow [SHARED-HOSTING.md](SHARED-HOSTING.md). For a VPS, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer (with Node.js 22 and MySQL or MariaDB installed):
 
 ```bash
 npm install
-createdb kamilisha_dev                       # and kamilisha_test for the tests
-cp .env.example .env                         # set DATABASE_URL=postgres://USER:PASS@127.0.0.1/kamilisha_dev and NODE_ENV=development
+mysql -u root -p -e "CREATE DATABASE kamilisha_dev CHARACTER SET utf8mb4"   # and kamilisha_test for the tests
+cp .env.example .env                         # set DB_NAME, DB_USER, DB_PASSWORD and NODE_ENV=development
 npm run migrate          # make the tables and add the courses and fees
 npm run create-admin     # make your staff account
 npm run dev              # then open http://localhost:3000 and http://localhost:3000/admin
-TEST_DATABASE_URL=postgres://USER:PASS@127.0.0.1/kamilisha_test npm test   # end-to-end and database tests (wipes the test database)
+TEST_DATABASE_URL=mysql://USER:PASS@127.0.0.1/kamilisha_test npm test   # end-to-end and database tests (wipes the test database)
 ```
 
 The pages still work as a plain static site (for example on GitHub Pages): forms then fall back to email through FormSubmit.
@@ -56,7 +56,7 @@ If the email can't be sent (for example, no internet), the page says so and poin
 Email only works once the site is hosted on the internet. It does not work in the Claude preview.
 
 ## Hosting
-Use a VPS with the Node.js server for the admin and portal (see DEPLOY.md). Without the server, the pages alone can still go on any static host (GitHub Pages, Netlify, Cloudflare Pages), but there is then no admin.
+The admin and portal need the Node.js server: shared hosting with Node.js 22 (see HOSTING-COM.md or SHARED-HOSTING.md) or a VPS (see DEPLOY.md). Without the server, the pages alone can still go on any static host (GitHub Pages, Netlify, Cloudflare Pages), but there is then no admin.
 
 ## Details you can add later
 Course fees, the registration fee, the Paybill or bank account, intakes and notices are set in the admin (Courses and fees, Intakes, Settings) and appear on the pages automatically. Other details are still in the pages:

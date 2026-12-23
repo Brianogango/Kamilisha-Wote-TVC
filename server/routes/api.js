@@ -40,7 +40,7 @@ router.get('/site', async (req, res) => {
           .map(([label, amount]) => ({ label: label.trim(), amount: amount ? Number(String(amount).replace(/\D/g, '')) || null : null })),
       } : null,
     }));
-  const intakes = await db.all('SELECT name, starts_on, closes_on, note FROM intakes WHERE is_open ORDER BY starts_on NULLS LAST, id');
+  const intakes = await db.all('SELECT name, starts_on, closes_on, note FROM intakes WHERE is_open ORDER BY starts_on IS NULL, starts_on, id');
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
     name: s.school_name, shortName: s.short_name, phone: s.phone, whatsapp: s.whatsapp, email: s.email, address: s.address, officeHours: s.office_hours,
@@ -128,7 +128,7 @@ router.post('/forms/:kind', async (req, res) => {
       id = await db.tx(async q => {
         const appId = await q.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, ip,
           consent_at, consent_version, consent_method, consent_ip)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, 'website', ?)`,
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?, 'website', ?)`,
         row.ref, row.course, row.intake, row.class_time, name, phone, email, row.id_number, row.education, row.needs, row.payment_plan, ip, CONSENT_VERSION, ip);
         // the registration fee waits for staff to check it against the M-Pesa statement
         if (regCode) {
@@ -165,7 +165,7 @@ router.post('/forms/:kind', async (req, res) => {
     const row = { kind, subject, name, phone, email, course: clean(b.course, 150), admission_no: clean(b.admissionNo || b.admission_no, 40), body, ip };
     // a request from a known student is linked to their record
     // link to the student record only when the phone matches too, so nobody can post in another student's name
-    const stu = row.admission_no && phone ? await db.one("SELECT id FROM students WHERE upper(admission_no) = upper(?) AND right(regexp_replace(phone, '\\D', '', 'g'), 9) = right(regexp_replace(?, '\\D', '', 'g'), 9)", row.admission_no, phone) : null;
+    const stu = row.admission_no && phone ? await db.one("SELECT id FROM students WHERE upper(admission_no) = upper(?) AND right(REGEXP_REPLACE(phone, '[^0-9]', ''), 9) = right(REGEXP_REPLACE(?, '[^0-9]', ''), 9)", row.admission_no, phone) : null;
     const id = await db.insert(`INSERT INTO messages (kind, subject, name, phone, email, course, admission_no, student_id, body, ip)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, kind, subject, name, phone, email, row.course, row.admission_no, stu ? stu.id : null, body, ip);
     mail.notifyStaff('messages', `${subject} from ${name}`,
@@ -181,7 +181,7 @@ router.post('/forms/:kind', async (req, res) => {
   const dup = await db.one("SELECT id FROM payments WHERE upper(reference) = ? AND status <> 'rejected'", reference);
   if (dup) return res.json({ ok: true, duplicate: true });
   const purpose = paymentPurposes.includes(clean(b.purpose, 80)) ? clean(b.purpose, 80) : 'Other';
-  const app = await db.one("SELECT id FROM applications WHERE regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') ORDER BY id DESC LIMIT 1", phone);
+  const app = await db.one("SELECT id FROM applications WHERE REGEXP_REPLACE(phone, '[[:space:]]', '') = REGEXP_REPLACE(?, '[[:space:]]', '') ORDER BY id DESC LIMIT 1", phone);
   const stu = app ? await db.one('SELECT id FROM students WHERE application_id = ?', app.id) : null;
   let id;
   try {

@@ -78,7 +78,7 @@ function sessions(kind, cookie, cookiePath) {
     if (token && /^[a-f0-9]{64}$/.test(token)) {
       const row = await db.one('SELECT * FROM sessions WHERE id = ? AND kind = ?', sha(token), kind);
       if (row && row.expires_at > Date.now()) {
-        req.session = { id: row.id, token, userId: row.user_id, data: row.data || {} };
+        req.session = { id: row.id, token, userId: row.user_id, data: db.json(row.data) || {} };
         // slide the expiry at most once a minute
         if (row.expires_at - Date.now() < ttl - 60000) await db.run('UPDATE sessions SET expires_at = ? WHERE id = ?', Date.now() + ttl, row.id);
       }
@@ -89,8 +89,8 @@ function sessions(kind, cookie, cookiePath) {
       const s = req.session;
       if (!s.id) return;
       const data = JSON.stringify(s.data);
-      await db.run(`INSERT INTO sessions (id, kind, user_id, data, expires_at) VALUES (?, ?, ?, ?::jsonb, ?)
-        ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id, data = excluded.data, expires_at = excluded.expires_at`,
+      await db.run(`INSERT INTO sessions (id, kind, user_id, data, expires_at) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), data = VALUES(data), expires_at = VALUES(expires_at)`,
       s.id, kind, s.userId, data, Date.now() + ttl);
       saved = data;
       if (s.isNew) { setCookie(req, res, s.token, config.sessionHours * 3600); s.isNew = false; }

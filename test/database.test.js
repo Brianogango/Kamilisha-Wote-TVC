@@ -1,7 +1,7 @@
 'use strict';
 /* The database itself: migrations, the rules the tables enforce, and what happens when two requests
    arrive at the same moment. Uses the test database, wiped on every run. */
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://kamilisha:devpass@127.0.0.1:5432/kamilisha_test';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'mysql://kamilisha:devpass@127.0.0.1:3306/kamilisha_test';
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
 process.env.MAIL_TRANSPORT = 'memory';
 process.env.PUBLIC_URL = 'https://www.kamilisha.test';
@@ -77,12 +77,12 @@ test('the same M-Pesa code sent twice at once is only recorded once', async () =
 });
 
 test('the tables refuse bad data', async () => {
-  await assert.rejects(db.run("INSERT INTO payments (name, amount) VALUES ('X', -5)"), /check/i);
-  await assert.rejects(db.run("INSERT INTO applications (ref, course, name, phone, status) VALUES ('R1', 'C', 'N', '1', 'maybe')"), /check/i);
-  await assert.rejects(db.run("INSERT INTO users (name, email, password_hash, role) VALUES ('A', 'a@b.co', 'x', 'owner')"), /check/i);
+  await assert.rejects(db.run("INSERT INTO payments (name, amount) VALUES ('X', -5)"), /check|constraint/i);
+  await assert.rejects(db.run("INSERT INTO applications (ref, course, name, phone, status) VALUES ('R1', 'C', 'N', '1', 'maybe')"), /check|constraint/i);
+  await assert.rejects(db.run("INSERT INTO users (name, email, password_hash, role) VALUES ('A', 'a@b.co', 'x', 'owner')"), /check|constraint/i);
   await db.run("INSERT INTO users (name, email, password_hash) VALUES ('A', 'Same@Example.com', 'x')");
   await assert.rejects(db.run("INSERT INTO users (name, email, password_hash) VALUES ('B', 'same@example.COM', 'x')"), e => db.isDuplicate(e));
-  await assert.rejects(db.run("UPDATE payments SET status = 'verified', verified_at = NULL"), /check/i, 'a verified payment needs a time');
+  await assert.rejects(db.run("UPDATE payments SET status = 'verified', verified_at = NULL"), /check|constraint/i, 'a verified payment needs a time');
 });
 
 test('two staff enrolling the same applicant at once make one student', async () => {
@@ -111,6 +111,16 @@ test('a second student with an email already in use is enrolled without the emai
   assert.equal(s.email, null);
 });
 
+test('two staff refunding the same money at once pay it back only once', async () => {
+  const requests = require('../server/requests');
+  const st = await db.one("SELECT * FROM students WHERE name = 'Mary Wanjiru'");
+  await db.run("INSERT INTO payments (name, amount, purpose, reference, status, verified_at, student_id) VALUES ('Mary Wanjiru', 5000, 'Full course fee', 'RFD1FEE001', 'verified', NOW(3), ?)", st.id);
+  const out = await Promise.all(['RFDAAA0001', 'RFDBBB0002'].map(reference => db.tx(q => requests.apply(q, 'refund', st, { amount: '5000', method: 'M-Pesa', reference }, { id: null }))));
+  assert.equal(out.filter(r => r.summary).length, 1);
+  assert.match(out.find(r => r.error).error, /can be paid back/);
+  assert.equal(await db.val('SELECT SUM(amount) FROM refunds WHERE student_id = ?', st.id), 5000);
+});
+
 test('a failed transaction leaves nothing behind', async () => {
   const before = await db.val('SELECT COUNT(*) FROM templates');
   await assert.rejects(db.tx(async q => {
@@ -121,7 +131,19 @@ test('a failed transaction leaves nothing behind', async () => {
 });
 
 test('question marks inside quoted text are not treated as values', () => {
-  assert.equal(db.toPg("SELECT '?' AS q, a FROM t WHERE b = ? AND c = ?"), "SELECT '?' AS q, a FROM t WHERE b = $1 AND c = $2");
+  assert.equal(db.format("SELECT '?' AS q, a FROM t WHERE b = ? AND c = ?", ["it's", 5]), "SELECT '?' AS q, a FROM t WHERE b = 'it\\'s' AND c = 5");
+});
+
+test('only plain values reach the database, and times are kept in UTC', () => {
+  for (const bad of [{ id: 1 }, [1, 2], NaN, () => 1]) assert.throws(() => db.format('SELECT ?', [bad]), TypeError);
+  assert.throws(() => db.format('SELECT ?', []), /more \? marks/);
+  assert.throws(() => db.format('SELECT 1', [1]), /more values/);
+  assert.equal(db.format('SELECT ?', ['2026-12-21T00:30:00+03:00']), "SELECT '2026-12-20 21:30:00.000'");
+  assert.equal(db.format('SELECT ?', ["\\' OR 1=1 -- "]), "SELECT '\\\\\\' OR 1=1 -- '");
+});
+
+test('a migration file is split into statements, minding quotes and comments', () => {
+  assert.deepEqual(migrate.statements("-- it's a note; really\nSELECT 'a;b\\';c'; SELECT `x;y` -- end\n;\n"), ["SELECT 'a;b\\';c'", 'SELECT `x;y`']);
 });
 
 test('a wrong address gets the branded page with a 404 status, at any depth', async () => {
@@ -157,7 +179,7 @@ test('page visits are counted as daily totals, without bots or anything about th
     { page: 'courses', source: 'This website', views: 1 },
     { page: 'index', source: 'Google', views: 2 },
   ]);
-  const cols = await db.all("SELECT column_name c FROM information_schema.columns WHERE table_name = 'page_views' ORDER BY c");
+  const cols = await db.all("SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'page_views' ORDER BY c");
   assert.deepEqual(cols.map(r => r.c), ['day', 'page', 'source', 'views']);
 });
 

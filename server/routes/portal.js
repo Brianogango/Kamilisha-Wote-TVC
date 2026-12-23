@@ -152,7 +152,7 @@ router.get('/documents', async (req, res) => {
 router.post('/consent', async (req, res) => {
   const st = req.student;
   if (req.body.consent !== '1') { req.flash('Tick the box to agree first.', 'warn'); return res.redirect('/portal/documents'); }
-  await db.run('UPDATE students SET consent_at = now(), consent_version = ?, updated_at = now() WHERE id = ?', util.CONSENT_VERSION, st.id);
+  await db.run('UPDATE students SET consent_at = NOW(3), consent_version = ?, updated_at = NOW(3) WHERE id = ?', util.CONSENT_VERSION, st.id);
   await db.run('INSERT INTO activity (entity, entity_id, kind, body) VALUES (?, ?, ?, ?)', 'student', st.id, 'note', 'Student agreed to the privacy notice in the portal (version ' + util.CONSENT_VERSION + ').');
   req.flash('Thank you. You can now upload your documents.');
   res.redirect('/portal/documents');
@@ -199,7 +199,7 @@ const studentPurposes = util.paymentPurposes.filter(p => p !== util.REGISTRATION
 async function feesPage(req, res, error = null, status = 200) {
   const st = req.student;
   const mpesa = require('../mpesa');
-  const prompts = await db.all("SELECT id, amount, status, result_desc, receipt, created_at FROM mpesa_requests WHERE student_id = ? AND created_at > now() - interval '1 day' ORDER BY id DESC LIMIT 3", st.id);
+  const prompts = await db.all("SELECT id, amount, status, result_desc, receipt, created_at FROM mpesa_requests WHERE student_id = ? AND created_at > NOW(3) - INTERVAL 1 DAY ORDER BY id DESC LIMIT 3", st.id);
   res.status(status).render('portal/fees', { title: 'My fees', active: 'fees', st, fees: await students.feeSummary(st), purposes: studentPurposes, error, mpesaReady: mpesa.ready(), prompts, form: req.body || {} });
 }
 
@@ -285,7 +285,7 @@ const requestTypes = Object.keys(reqs.TYPES);
 router.get('/requests', async (req, res) => {
   const list = await db.all("SELECT id, subject, body, details, status, decision, outcome, decided_at, created_at FROM messages WHERE student_id = ? ORDER BY id DESC", req.student.id);
   const courses = await db.all('SELECT name, full_fee FROM courses ORDER BY sort_order, name');
-  const intakes = await db.all('SELECT name, starts_on FROM intakes WHERE is_open ORDER BY starts_on NULLS LAST, id');
+  const intakes = await db.all('SELECT name, starts_on FROM intakes WHERE is_open ORDER BY starts_on IS NULL, starts_on, id');
   const fees = await students.feeSummary(req.student);
   res.render('portal/requests', { title: 'My requests', active: 'requests', list, requestTypes, types: reqs.TYPES, classTimes: reqs.CLASS_TIMES, courses, intakes, fees, st: req.student, error: null });
 });

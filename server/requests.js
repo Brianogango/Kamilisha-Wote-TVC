@@ -111,7 +111,7 @@ async function switchQuote(st, courseName) {
  * `q` is the transaction. Nothing is written when an error is returned.
  */
 async function apply(q, action, st, b, user, requestId = null) {
-  const set = async (sql, ...p) => q.run(`UPDATE students SET ${sql}, updated_at = now() WHERE id = ?`, ...p, st.id);
+  const set = async (sql, ...p) => q.run(`UPDATE students SET ${sql}, updated_at = NOW(3) WHERE id = ?`, ...p, st.id);
   switch (action) {
     case 'class_time': {
       const v = util.clean(b.class_time, 80);
@@ -194,7 +194,7 @@ async function apply(q, action, st, b, user, requestId = null) {
       if (method !== 'Cash' && !reference) return { error: 'Give the M-Pesa or bank reference of the money sent back.' };
       if (reference && await q.one('SELECT 1 FROM refunds WHERE upper(reference) = ?', reference)) return { error: 'A refund with that reference is already recorded.' };
       // locks this student's refunds so two staff cannot pay back the same money twice
-      await q.query('SELECT pg_advisory_xact_lock(74520264, ?::int)', [st.id]);
+      await q.one('SELECT id FROM students WHERE id = ? FOR UPDATE', st.id);
       const verified = await q.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'verified' AND purpose <> ? AND (student_id = ? OR (application_id IS NOT NULL AND application_id = ?))", util.REGISTRATION, st.id, st.application_id || -1);
       const before = await q.val('SELECT COALESCE(SUM(amount),0) FROM refunds WHERE student_id = ?', st.id);
       const max = Math.max(0, Number(verified) - Number(before));

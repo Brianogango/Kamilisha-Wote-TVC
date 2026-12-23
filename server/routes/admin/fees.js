@@ -54,7 +54,7 @@ router.post('/courses/:id', async (req, res) => {
   if (await db.one('SELECT 1 FROM courses WHERE lower(name) = lower(?) AND id <> ?', c.name, id)) { req.flash('There is already a course called ' + c.name + '.', 'warn'); return res.redirect('/admin/fees'); }
   await db.tx(async q => {
     await q.run(`UPDATE courses SET name = ?, page = ?, classes = ?, duration = ?, registration_fee = ?, full_fee = ?,
-      monthly_fee = ?, exam_fee = ?, fee_note = ?, extra_fees = ?, is_open = ?, sort_order = ?, updated_at = now() WHERE id = ?`,
+      monthly_fee = ?, exam_fee = ?, fee_note = ?, extra_fees = ?, is_open = ?, sort_order = ?, updated_at = NOW(3) WHERE id = ?`,
     c.name, c.page || old.page, c.classes, c.duration, c.registration_fee, c.full_fee, c.monthly_fee, c.exam_fee, c.fee_note, c.extra_fees, c.is_open, c.sort_order, id);
     // a renamed course keeps its applications, students and payments
     if (c.name !== old.name) {

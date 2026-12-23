@@ -15,7 +15,7 @@ module.exports = function (need) {
     if (statuses.payments[q.status]) { where.push('p.status = ?'); params.push(q.status); }
     if (q.from) { where.push('p.created_at >= ?'); params.push(new Date(q.from + 'T00:00:00+03:00').toISOString()); }
     if (q.to) { where.push('p.created_at < ?'); params.push(new Date(new Date(q.to + 'T00:00:00+03:00').getTime() + 86400000).toISOString()); }
-    if (q.q) { const l = '%' + q.q + '%'; where.push('(p.name ILIKE ? OR p.phone ILIKE ? OR p.reference ILIKE ?)'); params.push(l, l, l); }
+    if (q.q) { const l = '%' + q.q + '%'; where.push('(LOWER(p.name) LIKE LOWER(?) OR LOWER(p.phone) LIKE LOWER(?) OR LOWER(p.reference) LIKE LOWER(?))'); params.push(l, l, l); }
     return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
   }
   const validDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(new Date(v)) ? v : '');
@@ -95,7 +95,7 @@ module.exports = function (need) {
     const p = req.pay;
     const app = p.application_id ? (await db.one('SELECT id, ref, name, course FROM applications WHERE id = ?', p.application_id)) : null;
     const student = p.student_id ? (await db.one('SELECT id, admission_no, name FROM students WHERE id = ?', p.student_id)) : null;
-    const matches = await db.all("SELECT id, ref, name, phone, course FROM applications WHERE regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') OR name ILIKE ? ORDER BY id DESC LIMIT 8", p.phone || '-', p.name);
+    const matches = await db.all("SELECT id, ref, name, phone, course FROM applications WHERE REGEXP_REPLACE(phone, '[[:space:]]', '') = REGEXP_REPLACE(?, '[[:space:]]', '') OR LOWER(name) LIKE LOWER(?) ORDER BY id DESC LIMIT 8", p.phone || '-', p.name);
     const verifier = p.verified_by ? (await db.one('SELECT name FROM users WHERE id = ?', p.verified_by)) : null;
     res.render('payment', { title: 'Payment ' + (p.reference || '#' + p.id), active: 'payments', p, app, student, matches, verifier });
   });

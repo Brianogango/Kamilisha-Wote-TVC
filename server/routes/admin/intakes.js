@@ -13,7 +13,7 @@ function datesProblem(b) {
 
 router.get('/', async (req, res) => {
   const intakes = (await db.all(`SELECT i.*, (SELECT COUNT(*) FROM applications a WHERE a.intake = i.name) AS applicants
-    FROM intakes i ORDER BY i.is_open DESC, i.starts_on NULLS LAST, i.id`));
+    FROM intakes i ORDER BY i.is_open DESC, i.starts_on IS NULL, i.starts_on, i.id`));
   res.render('intakes', { title: 'Intakes', active: 'intakes', intakes });
 });
 

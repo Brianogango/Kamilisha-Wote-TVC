@@ -10,7 +10,7 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   const users = await db.all('SELECT id, name, email, role, active, totp_enabled, last_login_at, created_at FROM users ORDER BY active DESC, name');
-  const failed = await db.val("SELECT COUNT(*) FROM audit WHERE action IN ('login.failed', 'login.blocked') AND created_at >= now() - interval '1 day'");
+  const failed = await db.val("SELECT COUNT(*) FROM audit WHERE action IN ('login.failed', 'login.blocked') AND created_at >= NOW(3) - INTERVAL 1 DAY");
   const recent = await db.all('SELECT * FROM audit ORDER BY id DESC LIMIT 6');
   const settings = await require('../../settings').all();
   res.render('users', { title: 'Staff and security', active: 'users', users, roles: auth.roles, perms: auth.perms, failed, recent, require2fa: settings.require_2fa === '1' });

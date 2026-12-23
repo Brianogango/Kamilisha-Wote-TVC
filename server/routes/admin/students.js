@@ -23,7 +23,7 @@ module.exports = function (need) {
     if (q.course) { where.push('s.course = ?'); params.push(q.course); }
     if (q.account === 'none') where.push('s.password_hash IS NULL');
     if (q.account === 'yes') where.push('s.password_hash IS NOT NULL');
-    if (q.q) { const l = '%' + q.q + '%'; where.push('(s.name ILIKE ? OR s.phone ILIKE ? OR s.email ILIKE ? OR s.admission_no ILIKE ?)'); params.push(l, l, l, l); }
+    if (q.q) { const l = '%' + q.q + '%'; where.push('(LOWER(s.name) LIKE LOWER(?) OR LOWER(s.phone) LIKE LOWER(?) OR LOWER(s.email) LIKE LOWER(?) OR LOWER(s.admission_no) LIKE LOWER(?))'); params.push(l, l, l, l); }
     const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const paidSql = `(SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.status = 'verified' AND p.purpose <> 'Registration fee' AND (p.student_id = s.id OR (p.application_id IS NOT NULL AND p.application_id = s.application_id))) - (SELECT COALESCE(SUM(r.amount),0) FROM refunds r WHERE r.student_id = s.id)`;
     if (req.query.export === 'csv') {
@@ -40,9 +40,9 @@ module.exports = function (need) {
     const courses = (await db.all('SELECT name FROM courses ORDER BY sort_order, name')).map(c => c.name);
     const owed = await db.val(`SELECT COALESCE(SUM(GREATEST(s.total_fee - ${paidSql}, 0)),0) n FROM students s WHERE s.status = 'active' AND s.total_fee IS NOT NULL`);
     const tally = Object.fromEntries((await db.all('SELECT status, COUNT(*) n FROM students GROUP BY status')).map(r => [r.status, r.n]));
-    const portal = await db.one(`SELECT COUNT(*) FILTER (WHERE password_hash IS NOT NULL) AS active,
-      COUNT(*) FILTER (WHERE password_hash IS NULL AND invited_at IS NOT NULL) AS invited,
-      COUNT(*) FILTER (WHERE password_hash IS NULL AND invited_at IS NULL) AS none FROM students WHERE status = 'active'`);
+    const portal = await db.one(`SELECT COALESCE(SUM(password_hash IS NOT NULL), 0) AS active,
+      COALESCE(SUM(password_hash IS NULL AND invited_at IS NOT NULL), 0) AS invited,
+      COALESCE(SUM(password_hash IS NULL AND invited_at IS NULL), 0) AS none FROM students WHERE status = 'active'`);
     res.render('students', { title: 'Students', active: 'students', rows, pg, q, courses, owed, tally, portal, statuses: students.statuses });
   });
 
@@ -89,6 +89,7 @@ module.exports = function (need) {
     const courses = await db.all('SELECT * FROM courses ORDER BY sort_order, name');
     const intakes = await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC');
     const requests = await db.all("SELECT m.*, u.name AS decided_by_name FROM messages m LEFT JOIN users u ON u.id = m.decided_by WHERE m.student_id = ? AND m.kind = 'request' ORDER BY (m.decision IS NULL) DESC, m.id DESC LIMIT 20", s.id);
+    for (const r of requests) r.details = db.json(r.details);
     const inviteLink = req.session.data.inviteLink && req.session.data.inviteLink.id === s.id ? req.session.data.inviteLink.url : null;
     if (inviteLink) delete req.session.data.inviteLink;
     const resultsMod = require('../../results');
@@ -122,7 +123,7 @@ module.exports = function (need) {
       result = await requests.apply(q, action, st, req.body, req.user, msg ? msg.id : null);
       if (result.error) return;
       if (msg) {
-        await q.run("UPDATE messages SET decision = 'done', outcome = ?, status = 'closed', decided_at = now(), decided_by = ?, updated_at = now() WHERE id = ? AND decision IS NULL", result.summary, req.user.id, msg.id);
+        await q.run("UPDATE messages SET decision = 'done', outcome = ?, status = 'closed', decided_at = NOW(3), decided_by = ?, updated_at = NOW(3) WHERE id = ? AND decision IS NULL", result.summary, req.user.id, msg.id);
       }
     });
     if (result.error) { req.flash(result.error, 'warn'); return res.redirect(back); }
@@ -147,7 +148,7 @@ module.exports = function (need) {
     if (!msg || msg.decision) { req.flash('This request was already dealt with.', 'warn'); return res.redirect(back); }
     const reason = clean(req.body.reason, 1000);
     if (!reason) { req.flash('Say why, so the student knows.', 'warn'); return res.redirect(back); }
-    await db.run("UPDATE messages SET decision = 'declined', outcome = ?, status = 'closed', decided_at = now(), decided_by = ?, updated_at = now() WHERE id = ? AND decision IS NULL", reason, req.user.id, msg.id);
+    await db.run("UPDATE messages SET decision = 'declined', outcome = ?, status = 'closed', decided_at = NOW(3), decided_by = ?, updated_at = NOW(3) WHERE id = ? AND decision IS NULL", reason, req.user.id, msg.id);
     await logActivity('message', msg.id, req.user.id, 'status', { body: 'Declined: ' + reason });
     await logActivity('student', st.id, req.user.id, 'status', { body: `Request "${msg.subject}" declined: ${reason}` });
     await require('../../security').audit(req, 'request.declined', `${st.admission_no}: ${msg.subject}`);
@@ -200,8 +201,8 @@ module.exports = function (need) {
     const st = req.student;
     const method = ['paper', 'in-person', 'phone', 'whatsapp'].includes(req.body.consent_method) ? req.body.consent_method : null;
     if (!method || req.body.consent !== '1') { req.flash('Choose how they agreed and tick the box.', 'warn'); return res.redirect('/admin/students/' + st.id + '#consent'); }
-    await db.run('UPDATE students SET consent_at = now(), consent_version = ?, updated_at = now() WHERE id = ?', util.CONSENT_VERSION, st.id);
-    if (st.application_id) await db.run('UPDATE applications SET consent_at = now(), consent_version = ?, consent_method = ?, consent_by = ? WHERE id = ? AND consent_at IS NULL', util.CONSENT_VERSION, method, req.user.id, st.application_id);
+    await db.run('UPDATE students SET consent_at = NOW(3), consent_version = ?, updated_at = NOW(3) WHERE id = ?', util.CONSENT_VERSION, st.id);
+    if (st.application_id) await db.run('UPDATE applications SET consent_at = NOW(3), consent_version = ?, consent_method = ?, consent_by = ? WHERE id = ? AND consent_at IS NULL', util.CONSENT_VERSION, method, req.user.id, st.application_id);
     await logActivity('student', st.id, req.user.id, 'note', { body: 'Recorded consent: ' + util.consentMethods[method] + '.' });
     req.flash('Consent recorded.');
     res.redirect('/admin/students/' + st.id + '#consent');

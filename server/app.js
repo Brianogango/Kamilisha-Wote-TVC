@@ -40,6 +40,10 @@ function createApp() {
     res.set('Cache-Control', 'no-store');
     try { await db.ping(); res.type('text').send('ok'); } catch (e) { res.status(503).type('text').send('database unavailable'); }
   });
+  // Only when the hosting says the visitor came over plain http, so it can never go round in circles
+  if (config.forceHttps && config.publicUrl.startsWith('https://')) {
+    app.use((req, res, next) => (req.get('x-forwarded-proto') === 'http' ? res.redirect(308, config.publicUrl + req.originalUrl) : next()));
+  }
   app.use('/api', siteHelmet, require('./routes/api'));
   app.use('/admin/static', adminHelmet, express.static(path.join(__dirname, 'static'), { maxAge: config.production ? '7d' : 0 }));
   app.use('/admin/logo.png', (req, res) => res.sendFile(path.join(config.siteDir, 'assets', 'logo.png')));
@@ -80,9 +84,9 @@ function createApp() {
 
   // Errors: log the detail on the server, show staff and visitors a plain message
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
-    const dbDown = ['ECONNREFUSED', 'ENOTFOUND', '57P01', '57P03', '53300'].includes(err.code) || /timeout exceeded when trying to connect|Connection terminated/i.test(err.message || '');
+    const dbDown = db.isDown(err);
     const duplicate = db.isDuplicate(err);
-    let status = err.status || err.statusCode || (dbDown ? 503 : duplicate ? 409 : 500);
+    let status = err.status || err.statusCode || (dbDown ? 503 : duplicate ? 409 : db.isTooLong(err) ? 413 : 500);
     if (status < 400 || status > 599) status = 500;
     console.error(new Date().toISOString(), req.method, req.originalUrl, status, err.code || '', err.stack || err);
     if (res.headersSent) return;

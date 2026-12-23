@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "Kamilisha Wote website and admin: one Node.js app that serves the public pages, takes form submissions and runs the staff admin.",
-  "main": "server/index.js",
+  "main": "app.js",
   "type": "commonjs",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "start": "node server/index.js",
@@ -25,8 +25,8 @@
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "multer": "^2.5.0",
+    "mysql2": "^3.27.0",
     "nodemailer": "^10.6.10",
-    "pg": "^8.23.1",
     "qrcode": "^1.5.4"
   }
 }

@@ -46,7 +46,7 @@ async function remindByEmail(req, st, plan) {
   const m = await reminder(st, plan);
   const err = await mail.send({ to: st.email, subject: m.subject, text: m.body });
   if (err) return err;
-  await db.run('UPDATE students SET last_reminded_at = now() WHERE id = ?', st.id);
+  await db.run('UPDATE students SET last_reminded_at = NOW(3) WHERE id = ?', st.id);
   await logActivity('student', st.id, req.user.id, 'reply', { channel: 'email', subject: m.subject, body: m.body });
   return null;
 }

@@ -47,19 +47,19 @@ const secret = new Set(['notify_emails']);
 
 async function all() {
   const out = { ...defaults };
-  for (const r of await db.all('SELECT key, value FROM settings')) out[r.key] = r.value ?? '';
+  for (const r of await db.all('SELECT `key`, value FROM settings')) out[r.key] = r.value ?? '';
   return out;
 }
 
-async function get(key) {
-  const r = await db.one('SELECT value FROM settings WHERE key = ?', key);
+async function get(key, q = db) {
+  const r = await q.one('SELECT value FROM settings WHERE `key` = ?', key);
   return r ? (r.value ?? '') : (defaults[key] ?? '');
 }
 
 async function set(values) {
   await db.tx(async t => {
     for (const [k, v] of Object.entries(values)) {
-      await t.run('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, now()) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      await t.run('INSERT INTO settings (`key`, value, updated_at) VALUES (?, ?, NOW(3)) ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = VALUES(updated_at)',
         k, v == null ? '' : String(v));
     }
   });

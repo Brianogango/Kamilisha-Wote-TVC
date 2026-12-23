@@ -18,19 +18,20 @@ module.exports = function (need) {
     if (q.status === 'open') where.push("status IN ('new','open')");
     else if (statuses.messages[q.status]) { where.push('status = ?'); params.push(q.status); }
     if (messageKinds[q.kind]) { where.push('kind = ?'); params.push(q.kind); }
-    if (q.q) { const l = '%' + q.q + '%'; where.push('(name ILIKE ? OR phone ILIKE ? OR email ILIKE ? OR body ILIKE ? OR subject ILIKE ?)'); params.push(l, l, l, l, l); }
+    if (q.q) { const l = '%' + q.q + '%'; where.push('(LOWER(name) LIKE LOWER(?) OR LOWER(phone) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?) OR LOWER(body) LIKE LOWER(?) OR LOWER(subject) LIKE LOWER(?))'); params.push(l, l, l, l, l); }
     const sql = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const total = await db.val(`SELECT COUNT(*) n FROM messages ${sql}`, ...params);
     const pg = util.paginate(total, req.query.page);
     const rows = await db.all(`SELECT * FROM messages ${sql} ORDER BY id DESC LIMIT ? OFFSET ?`, ...params, pg.per, pg.offset);
     const tally = Object.fromEntries((await db.all('SELECT status, COUNT(*) n FROM messages GROUP BY status')).map(r => [r.status, r.n]));
     const kinds = Object.fromEntries((await db.all("SELECT kind, COUNT(*) n FROM messages WHERE status IN ('new','open') GROUP BY kind")).map(r => [r.kind, r.n]));
-    const repliedWeek = await db.val("SELECT COUNT(*) FROM messages WHERE status = 'replied' AND updated_at >= now() - interval '7 days'");
+    const repliedWeek = await db.val("SELECT COUNT(*) FROM messages WHERE status = 'replied' AND updated_at >= NOW(3) - INTERVAL 7 DAY");
     res.render('messages', { title: 'Messages', active: 'messages', rows, pg, q, tally, kinds, repliedWeek });
   });
 
   async function load(req, res, next) {
     const m = await db.one('SELECT * FROM messages WHERE id = ?', toInt(req.params.id));
+    if (m) m.details = db.json(m.details);
     if (!m) return res.status(404).render('error', { title: 'Not found', message: 'That message does not exist.' });
     req.msg = m;
     next();
@@ -48,7 +49,7 @@ module.exports = function (need) {
       const vars = util.templateVars(s, m, course);
       return { id: t.id, name: t.name, subject: util.fillTemplate(t.subject, vars), body: util.fillTemplate(t.body, vars) };
     });
-    const apps = m.phone ? (await db.all("SELECT id, ref, course, status FROM applications WHERE regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') ORDER BY id DESC LIMIT 20", m.phone)) : [];
+    const apps = m.phone ? (await db.all("SELECT id, ref, course, status FROM applications WHERE REGEXP_REPLACE(phone, '[[:space:]]', '') = REGEXP_REPLACE(?, '[[:space:]]', '') ORDER BY id DESC LIMIT 20", m.phone)) : [];
     // a student request can be carried out from here
     let act = null;
     if (m.kind === 'request' && m.student_id && res.locals.can('students')) {

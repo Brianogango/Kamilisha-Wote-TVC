@@ -50,15 +50,15 @@ fi
 [[ "$DOMAIN" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || die "\"$DOMAIN\" is not a domain name."
 [[ "$EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die "\"$EMAIL\" is not an email address."
 
-say 'Installing nginx, PostgreSQL and the other programs'
+say 'Installing nginx, MariaDB and the other programs'
 apt-get update -q
-apt-get install -yq nginx certbot python3-certbot-nginx ufw git postgresql curl ca-certificates cron unattended-upgrades
+apt-get install -yq nginx certbot python3-certbot-nginx ufw git mariadb-server curl ca-certificates cron unattended-upgrades
 if [ ! -x /usr/bin/node ]; then
   curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource.sh
   bash /tmp/nodesource.sh
   apt-get install -yq nodejs
 fi
-[ "$(/usr/bin/node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || die "Node.js $(/usr/bin/node -v) is too old. It needs 20 or newer."
+[ "$(/usr/bin/node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || die "Node.js $(/usr/bin/node -v) is too old. It needs 22 or newer."
 
 say 'Making the app user and its folders'
 id kamilisha >/dev/null 2>&1 || adduser --system --group --home "$APP" kamilisha
@@ -76,24 +76,25 @@ as_app npm ci --omit=dev --no-fund --no-audit
 
 if [ ! -f "$APP/.env" ]; then
   say 'Making the database and the settings file'
-  systemctl enable --now postgresql
+  systemctl enable --now mariadb
   DB_PASS=$(openssl rand -hex 24)
-  cd /
-  if [ -z "$(runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'kamilisha'")" ]; then
-    echo "CREATE ROLE kamilisha LOGIN;" | runuser -u postgres -- psql -q -v ON_ERROR_STOP=1
-  fi
-  echo "ALTER ROLE kamilisha PASSWORD '$DB_PASS';" | runuser -u postgres -- psql -q -v ON_ERROR_STOP=1
-  if [ -z "$(runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'kamilisha'")" ]; then
-    runuser -u postgres -- createdb -O kamilisha kamilisha
-  fi
+  mariadb <<SQL
+CREATE DATABASE IF NOT EXISTS kamilisha CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'kamilisha'@'localhost';
+ALTER USER 'kamilisha'@'localhost' IDENTIFIED BY '$DB_PASS';
+GRANT ALL ON kamilisha.* TO 'kamilisha'@'localhost';
+SQL
   ENV_TMP=$(mktemp)
-  grep -vE '^(PUBLIC_URL|APP_SECRET|DATABASE_URL|SMTP_PASS)=' "$APP/.env.example" > "$ENV_TMP"
+  grep -vE '^(PUBLIC_URL|APP_SECRET|DB_[A-Z]+|SMTP_PASS)=' "$APP/.env.example" > "$ENV_TMP"
   {
     echo
     echo '# Filled in by deploy/setup.sh'
     echo "PUBLIC_URL=https://$DOMAIN"
     echo "APP_SECRET=$(openssl rand -hex 48)"
-    echo "DATABASE_URL=postgres://kamilisha:$DB_PASS@127.0.0.1:5432/kamilisha"
+    echo "DB_SOCKET=/run/mysqld/mysqld.sock"
+    echo "DB_NAME=kamilisha"
+    echo "DB_USER=kamilisha"
+    echo "DB_PASSWORD=$DB_PASS"
     echo "SMTP_PASS=$SMTP_PASS"
   } >> "$ENV_TMP"
   install -o kamilisha -g kamilisha -m 600 "$ENV_TMP" "$APP/.env"
@@ -104,7 +105,7 @@ say 'Making the tables'
 as_app npm run migrate
 as_app npm run migrate:status
 
-if [ "$(cd / && runuser -u postgres -- psql -tAc 'SELECT count(*) FROM users' kamilisha)" = 0 ]; then
+if [ "$(mariadb -N kamilisha -e 'SELECT COUNT(*) FROM users')" = 0 ]; then
   say 'First administrator: this is who signs in at /admin'
   until as_app npm run --silent create-admin; do warn 'Try again.'; done
 fi
@@ -142,7 +143,6 @@ cat > /etc/cron.d/kamilisha <<CRON
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 0 2 * * * kamilisha cd $APP && node server/scripts/backup.js >> $BACKUPS/backup.log 2>&1
-15 2 * * * kamilisha umask 077 && tar czf $BACKUPS/files-\$(date +\%F).tgz -C $DATA documents media >> $BACKUPS/backup.log 2>&1 && find $BACKUPS -name 'files-*.tgz' -mtime +14 -delete
 CRON
 as_app npm run backup
 
