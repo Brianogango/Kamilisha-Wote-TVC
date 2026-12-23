@@ -40,6 +40,10 @@ function createApp() {
     res.set('Cache-Control', 'no-store');
     try { await db.ping(); res.type('text').send('ok'); } catch (e) { res.status(503).type('text').send('database unavailable'); }
   });
+  // Only when the hosting says the visitor came over plain http, so it can never go round in circles
+  if (config.forceHttps && config.publicUrl.startsWith('https://')) {
+    app.use((req, res, next) => (req.get('x-forwarded-proto') === 'http' ? res.redirect(308, config.publicUrl + req.originalUrl) : next()));
+  }
   app.use('/api', siteHelmet, require('./routes/api'));
   app.use('/admin/static', adminHelmet, express.static(path.join(__dirname, 'static'), { maxAge: config.production ? '7d' : 0 }));
   app.use('/admin/logo.png', (req, res) => res.sendFile(path.join(config.siteDir, 'assets', 'logo.png')));

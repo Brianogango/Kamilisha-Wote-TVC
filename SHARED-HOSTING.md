@@ -1,5 +1,7 @@
 # Putting the site on shared hosting (cPanel)
 
+For hosting.com's own Hosting Panel (the one with Websites, Emails and Logs in the menu), follow [HOSTING-COM.md](HOSTING-COM.md) instead.
+
 The site needs three things from the hosting plan: **Node.js 22**, a **MySQL 8.0.16+ or MariaDB 10.6+** database, and a **Terminal** (or SSH).
 If Node.js 22 is not offered, the admin and student portal cannot run there; use a VPS instead ([DEPLOY.md](DEPLOY.md)).
 

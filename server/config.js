@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
@@ -16,7 +17,12 @@ function databaseSettings() {
     return { ...security(u.hostname), host: u.hostname, port: Number(u.port || 3306), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), database: decodeURIComponent(u.pathname.slice(1)) };
   }
   if (!env.DB_NAME || !env.DB_USER) return null;
-  const to = env.DB_SOCKET ? { socketPath: env.DB_SOCKET } : { host: env.DB_HOST || 'localhost', port: Number(env.DB_PORT || 3306) };
+  const host = env.DB_HOST || 'localhost';
+  // "localhost" means the server's socket file, as it does for PHP and the mysql command. On some shared hosting
+  // that is the only way in. Without a socket file, or with 127.0.0.1, the connection goes through the port.
+  const socket = env.DB_SOCKET || (host === 'localhost' && !env.DB_PORT
+    ? ['/run/mysqld/mysqld.sock', '/var/run/mysqld/mysqld.sock', '/var/lib/mysql/mysql.sock', '/tmp/mysql.sock'].find(f => fs.existsSync(f)) : null);
+  const to = socket ? { socketPath: socket } : { host, port: Number(env.DB_PORT || 3306) };
   return { ...to, ...security(to.host), user: env.DB_USER, password: env.DB_PASSWORD || '', database: env.DB_NAME };
 }
 
@@ -35,6 +41,8 @@ const config = {
   production: env.NODE_ENV === 'production',
   // Set to 1 when nginx (or another proxy) sits in front, so client IPs and https are read correctly.
   trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) || env.TRUST_PROXY : 0,
+  // Set to 1 on hosting that does not send http visitors to https by itself
+  forceHttps: env.FORCE_HTTPS === '1',
   // Comma-separated sites allowed to send forms from another address, for example the old GitHub Pages copy.
   allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
   // Full address of the site, used for links in staff emails, e.g. https://kamilishawote.ac.ke

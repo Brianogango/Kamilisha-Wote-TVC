@@ -1,6 +1,6 @@
 # Putting the site and admin on a VPS
 
-On shared hosting (cPanel), follow [SHARED-HOSTING.md](SHARED-HOSTING.md) instead.
+On hosting.com shared hosting, follow [HOSTING-COM.md](HOSTING-COM.md) instead. On other shared hosting with cPanel, follow [SHARED-HOSTING.md](SHARED-HOSTING.md).
 
 The website, the staff admin (`/admin`) and the student portal (`/portal`) run as one Node.js app.
 Any small Ubuntu VPS works (1 GB RAM is enough). These steps take about 30 minutes.

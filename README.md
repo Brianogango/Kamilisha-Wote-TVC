@@ -11,7 +11,7 @@ The public website is plain HTML, CSS and a little JavaScript. A Node.js server 
 Data is kept in **MySQL** (8.0.16 or newer) or **MariaDB** (10.6 or newer). The tables are built by numbered migration files in `server/migrations`
 (see "Database migrations" in DEPLOY.md).
 
-To put it on shared hosting (cPanel), follow [SHARED-HOSTING.md](SHARED-HOSTING.md). For a VPS, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer (with Node.js 22 and MySQL or MariaDB installed):
+To put it on hosting.com shared hosting, follow [HOSTING-COM.md](HOSTING-COM.md). On other shared hosting with cPanel, follow [SHARED-HOSTING.md](SHARED-HOSTING.md). For a VPS, follow [DEPLOY.md](DEPLOY.md). To try it on your own computer (with Node.js 22 and MySQL or MariaDB installed):
 
 ```bash
 npm install
@@ -56,7 +56,7 @@ If the email can't be sent (for example, no internet), the page says so and poin
 Email only works once the site is hosted on the internet. It does not work in the Claude preview.
 
 ## Hosting
-The admin and portal need the Node.js server: shared hosting with Node.js 22 (see SHARED-HOSTING.md) or a VPS (see DEPLOY.md). Without the server, the pages alone can still go on any static host (GitHub Pages, Netlify, Cloudflare Pages), but there is then no admin.
+The admin and portal need the Node.js server: shared hosting with Node.js 22 (see HOSTING-COM.md or SHARED-HOSTING.md) or a VPS (see DEPLOY.md). Without the server, the pages alone can still go on any static host (GitHub Pages, Netlify, Cloudflare Pages), but there is then no admin.
 
 ## Details you can add later
 Course fees, the registration fee, the Paybill or bank account, intakes and notices are set in the admin (Courses and fees, Intakes, Settings) and appear on the pages automatically. Other details are still in the pages:
