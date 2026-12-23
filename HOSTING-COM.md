@@ -95,14 +95,13 @@ Open **Worker processes** in the website's menu. Change the Node.js worker that 
 
 The panel then starts the site, and starts it again if it stops or the server restarts. **View logs** on the same page should say `Kamilisha Wote site and admin running`.
 
-## 7. Point the domain here, then HTTPS
+## 7. The domain and HTTPS
 
-The website's overview page shows a notice with four nameservers while the domain is not pointing here: `ns1.stableserver.net` to `ns4.stableserver.net`.
-Sign in where kamilishawote.co.ke was bought, and replace its nameservers with those four.
+On 23 December 2026 the domain already used hosting.com's nameservers (`ns1.stableserver.net` to `ns4.stableserver.net`), so nothing needs changing where it was bought. But those nameservers refused to answer for it, so the address did not open anything yet.
 
-**Before changing them:** if the domain already has a website or email addresses somewhere else, those stop working unless their DNS records are first copied into this panel.
+If the overview page still shows the nameserver notice, ask hosting.com support: "kamilishawote.co.ke already uses ns1 to ns4.stableserver.net, but they refuse queries for it. Please switch on its DNS zone, pointing to this website."
 
-The change can take from a few minutes to a day or two. When the notice is gone, open **Security** and make sure the domain has an SSL certificate. Staff and students cannot sign in without HTTPS.
+When the domain opens the site, open **Security** and make sure it has an SSL certificate. Staff and students cannot sign in without HTTPS.
 If `www.kamilishawote.co.ke` does not open the site, add a redirect to `https://kamilishawote.co.ke` under **Redirects**.
 
 ## 8. Check it
