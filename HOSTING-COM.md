@@ -2,9 +2,9 @@
 
 These steps are for hosting.com's Hosting Panel (the menu has Websites, GitHub connection, Emails, Logs). For cPanel, follow [SHARED-HOSTING.md](SHARED-HOSTING.md).
 
-**Check first.** Open **Websites**, click a website, then **Advanced**. The site can only run here if **Node.js** is in that list and offers version **22**.
+**Check first.** Open **Websites**, click a website, open its menu and choose **Worker processes** (this replaced the panel's Node.js section in October 2026). Start adding one, without saving. The site can only run here if **Node.js** is offered with version **22**.
 The database must be MariaDB 10.6+ or MySQL 8.0.16+; the Databases page or support can tell you.
-If Node.js is missing, ask support whether they can switch it on for your plan. Without it, the admin and student portal need a VPS ([DEPLOY.md](DEPLOY.md)).
+If it is not offered, ask support whether they can switch it on for your plan. Without it, the admin and student portal need a VPS ([DEPLOY.md](DEPLOY.md)).
 
 ## 1. Add Kamilisha as its own website
 
@@ -14,7 +14,7 @@ Point the domain's DNS at the address the panel shows for the new website. The s
 
 ## 2. Make the database
 
-Open the Kamilisha website, then the **Databases** tab:
+Open the Kamilisha website, then **Databases** in its menu:
 
 1. **Add database**: for example `kamilisha`.
 2. **Add user**: for example `kwapp`, with a long password, and tick the database under **Database access**.
@@ -23,7 +23,7 @@ Write down the full database name and user name exactly as the panel shows them,
 
 ## 3. Open SSH
 
-Open **Advanced > Developer tools**. Switch on SSH password sign-in (or add a key), and note the user name and address.
+Open **SSH and cron** in the website's menu. Switch on SSH password sign-in (or add a key), and note the user name and address.
 On a phone, an app such as Termius can connect. Then run:
 
 ```bash
@@ -76,11 +76,10 @@ npm run backup           # checks that backups work here
 
 ## 6. Start the site
 
-In the panel, open the Kamilisha website, then **Advanced > Node.js > Deploy app**:
+In the panel, open the Kamilisha website, then **Worker processes**, and add one using the **Node.js** setup. The field names may differ a little:
 
 | Field | Value |
 | --- | --- |
-| Mode | Automatic (starts the site, and starts it again if it stops) |
 | Startup command | `node app.js` |
 | Working directory | `kamilisha` |
 | Node version | 22 |
@@ -88,7 +87,7 @@ In the panel, open the Kamilisha website, then **Advanced > Node.js > Deploy app
 | Port | 3000 |
 | Path | leave empty |
 
-Click **Deploy**.
+Save it. The panel starts the site, and starts it again if it stops or the server restarts.
 
 ## 7. HTTPS
 
@@ -105,7 +104,7 @@ Open the **Security** tab and make sure the domain has an SSL certificate. Staff
 
 ## 9. Nightly backups
 
-Cron jobs are set in the panel, not over SSH. Open **Advanced > Developer tools > Cron jobs** and add this for 2 AM every day (minute 0, hour 2):
+Cron jobs are set in the panel, not over SSH. Open **SSH and cron** and add this for 2 AM every day (minute 0, hour 2):
 
 ```
 bash -c '. ~/.nvm/nvm.sh && nvm use 22 >/dev/null && cd ~/kamilisha && node server/scripts/backup.js >> ~/kamilisha-backups/backup.log 2>&1'
@@ -117,7 +116,7 @@ To restore the database, extract the `.sql.gz` file and use **Upload** on the da
 
 ## 10. Restarting and updating
 
-To restart (needed after any change to `.env`): in **Advanced > Node.js**, change the app's mode to **Manual**, save, then back to **Automatic**.
+To restart (needed after any change to `.env`), use the restart control in **Worker processes**. If there is none, run `pkill -f 'node app.js'` over SSH: the panel starts the site again by itself.
 
 To update, over SSH:
 
@@ -134,5 +133,5 @@ Then restart.
 
 ## If something goes wrong
 
-- **The page shows a gateway error (502 or 503)**: the app is not running. Read the newest `persistent_app_....log` file in the **Files** tab; the last lines say why. Also check that the port is 3000 in both places and `HOST` is `0.0.0.0`.
+- **The page shows a gateway error (502 or 503)**: the app is not running. Look for the worker's log in **Worker processes** or **Files**; the last lines say why. If there is no log, run `node app.js` in `~/kamilisha` over SSH to see the error. Also check that the port is 3000 in both places and `HOST` is `0.0.0.0`.
 - **"Cannot reach the database"**: check the database name, user and password. If they are right, ask support for the MySQL host name or socket path, and put it in `DB_HOST` or `DB_SOCKET`.
