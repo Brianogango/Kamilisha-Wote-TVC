@@ -2,8 +2,8 @@
 # Install: sudo cp deploy/kamilisha.service /etc/systemd/system/ && sudo systemctl enable --now kamilisha
 [Unit]
 Description=Kamilisha Wote website and admin
-After=network.target postgresql.service
-Wants=postgresql.service
+After=network.target mariadb.service
+Wants=mariadb.service
 
 [Service]
 Type=simple

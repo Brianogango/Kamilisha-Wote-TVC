@@ -32,7 +32,7 @@ function count(req, file) {
   const ua = req.get('user-agent') || '';
   if (req.method !== 'GET' || !ua || BOT.test(ua) || /prefetch/i.test(req.get('sec-purpose') || req.get('purpose') || '')) return;
   db.run(`INSERT INTO page_views (day, page, source, views) VALUES (?, ?, ?, 1)
-    ON CONFLICT (day, page, source) DO UPDATE SET views = page_views.views + 1`, nairobiDay(), file.replace(/\.html$/, ''), source(req.get('referer'), req.hostname))
+    ON DUPLICATE KEY UPDATE views = views + 1`, nairobiDay(), file.replace(/\.html$/, ''), source(req.get('referer'), req.hostname))
     .catch(e => console.error('visit not counted:', e.message));
 }
 

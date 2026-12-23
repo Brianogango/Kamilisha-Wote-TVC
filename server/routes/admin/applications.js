@@ -33,7 +33,7 @@ module.exports = function (need) {
     if (q.to) { where.push('created_at < ?'); params.push(new Date(new Date(q.to + 'T00:00:00+03:00').getTime() + 86400000).toISOString()); }
     if (q.q) {
       const like = '%' + String(q.q).trim() + '%';
-      where.push('(name ILIKE ? OR phone ILIKE ? OR email ILIKE ? OR ref ILIKE ? OR id_number ILIKE ?)');
+      where.push('(LOWER(name) LIKE LOWER(?) OR LOWER(phone) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?) OR LOWER(ref) LIKE LOWER(?) OR LOWER(id_number) LIKE LOWER(?))');
       params.push(like, like, like, like, like);
     }
     return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
@@ -75,7 +75,7 @@ module.exports = function (need) {
     const t = db.now();
     const id = (await db.insert(`INSERT INTO applications (ref, course, intake, class_time, name, phone, email, id_number, education, needs, payment_plan, source, created_at, updated_at,
       consent_at, consent_version, consent_method, consent_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, ?, ?)`, ref, v.course, v.intake, v.class_time, v.name, v.phone, v.email, v.id_number, v.education, v.needs, v.payment_plan, v.source, t, t,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?, ?, ?)`, ref, v.course, v.intake, v.class_time, v.name, v.phone, v.email, v.id_number, v.education, v.needs, v.payment_plan, v.source, t, t,
     util.CONSENT_VERSION, v.consent_method, req.user.id));
     await logActivity('application', id, req.user.id, 'note', { body: `Added by staff (${v.source}).` });
     req.flash('Application ' + ref + ' added.');
@@ -83,7 +83,7 @@ module.exports = function (need) {
   });
 
   function courseList() { return db.all('SELECT * FROM courses ORDER BY sort_order, name'); }
-  function intakeList() { return db.all('SELECT * FROM intakes ORDER BY is_open DESC, starts_on NULLS LAST, id'); }
+  function intakeList() { return db.all('SELECT * FROM intakes ORDER BY is_open DESC, starts_on IS NULL, starts_on, id'); }
 
   async function load(req, res, next) {
     const a = await db.one(`SELECT a.*, u.name AS assigned_name, cb.name AS consent_by_name FROM applications a
@@ -104,7 +104,7 @@ module.exports = function (need) {
     const payments = await db.all('SELECT * FROM payments WHERE application_id = ? ORDER BY id DESC', a.id);
     const paid = payments.filter(p => p.status === 'verified').reduce((n, p) => n + p.amount, 0);
     const staff = await db.all('SELECT id, name FROM users WHERE active ORDER BY name');
-    const others = await db.all("SELECT id, ref, course, status, created_at FROM applications WHERE id <> ? AND regexp_replace(phone, '\\s', '', 'g') = regexp_replace(?, '\\s', '', 'g') ORDER BY id DESC LIMIT 20", a.id, a.phone);
+    const others = await db.all("SELECT id, ref, course, status, created_at FROM applications WHERE id <> ? AND REGEXP_REPLACE(phone, '[[:space:]]', '') = REGEXP_REPLACE(?, '[[:space:]]', '') ORDER BY id DESC LIMIT 20", a.id, a.phone);
     const neighbours = {
       newer: (await db.one('SELECT id FROM applications WHERE id > ? ORDER BY id ASC LIMIT 1', a.id)),
       older: (await db.one('SELECT id FROM applications WHERE id < ? ORDER BY id DESC LIMIT 1', a.id)),
@@ -123,8 +123,8 @@ module.exports = function (need) {
     const a = req.app_;
     const method = ['paper', 'in-person', 'phone', 'whatsapp'].includes(req.body.consent_method) ? req.body.consent_method : null;
     if (!method || req.body.consent !== '1') { req.flash('Choose how they agreed and tick the box.', 'warn'); return res.redirect('/admin/applications/' + a.id + '#consent'); }
-    await db.run('UPDATE applications SET consent_at = now(), consent_version = ?, consent_method = ?, consent_by = ?, updated_at = now() WHERE id = ?', util.CONSENT_VERSION, method, req.user.id, a.id);
-    await db.run('UPDATE students SET consent_at = now(), consent_version = ? WHERE application_id = ? AND consent_at IS NULL', util.CONSENT_VERSION, a.id);
+    await db.run('UPDATE applications SET consent_at = NOW(3), consent_version = ?, consent_method = ?, consent_by = ?, updated_at = NOW(3) WHERE id = ?', util.CONSENT_VERSION, method, req.user.id, a.id);
+    await db.run('UPDATE students SET consent_at = NOW(3), consent_version = ? WHERE application_id = ? AND consent_at IS NULL', util.CONSENT_VERSION, a.id);
     await logActivity('application', a.id, req.user.id, 'note', { body: 'Recorded consent: ' + util.consentMethods[method] + '.' });
     req.flash('Consent recorded.');
     res.redirect('/admin/applications/' + a.id + '#consent');

@@ -54,7 +54,7 @@ function blockers(st, fees, res) {
 /** Next certificate number, like KW/CERT/2027/0001. Pass the transaction so two at once cannot share a number. */
 async function nextCertificateNo(q) {
   const year = new Date().getFullYear();
-  const prefix = ((await settings.get('admission_prefix')) || 'KW').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'KW';
+  const prefix = ((await settings.get('admission_prefix', q)) || 'KW').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'KW';
   const like = `${prefix}/CERT/${year}/%`;
   const last = await q.one('SELECT certificate_no FROM students WHERE upper(certificate_no) LIKE ? ORDER BY certificate_no DESC LIMIT 1', like);
   const n = last ? parseInt(last.certificate_no.split('/').pop(), 10) + 1 : 1;

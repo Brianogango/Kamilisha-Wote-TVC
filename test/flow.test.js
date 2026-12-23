@@ -1,8 +1,8 @@
 'use strict';
 /* End-to-end test of the website API, the admin and the student portal.
-   Uses its own PostgreSQL database (TEST_DATABASE_URL), which is wiped and rebuilt from the migrations on every run.
+   Uses its own MySQL database (TEST_DATABASE_URL), which is wiped and rebuilt from the migrations on every run.
    Never point it at the real database. */
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://kamilisha:devpass@127.0.0.1:5432/kamilisha_test';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'mysql://kamilisha:devpass@127.0.0.1:3306/kamilisha_test';
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
 process.env.MAIL_TRANSPORT = 'memory';
 process.env.RATE_LIMIT_SCALE = '10'; // the whole run comes from one address in well under a minute
@@ -765,7 +765,7 @@ test('student requests are carried out or declined from the admin, and refunds c
   await ask({ type: 'Change of class time', class_time: 'Evening classes', body: 'I got a day job.' });
   const m1 = await last();
   assert.equal(m1.subject, 'Change of class time');
-  assert.deepEqual(m1.details, { class_time: 'Evening classes' });
+  assert.deepEqual(JSON.parse(m1.details), { class_time: 'Evening classes' });
   await ask({ type: 'Change of class time', class_time: 'Weekend classes' });
   assert.equal((await last()).id, m1.id, 'one open request of a kind at a time');
   await ask({ type: 'Switch course', course: 'Not a course' });
@@ -805,7 +805,7 @@ test('student requests are carried out or declined from the admin, and refunds c
   // refunds: only course money already paid, never the registration fee, and each reference once
   await ask({ type: 'Refund', amount: '2,000', refund_phone: '0711 222 333', body: 'Overpaid' });
   const m3 = await last();
-  assert.deepEqual(m3.details, { amount: 2000, refund_phone: '0711 222 333' });
+  assert.deepEqual(JSON.parse(m3.details), { amount: 2000, refund_phone: '0711 222 333' });
   await staff.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: String(before.paid + 1), method: 'M-Pesa', reference: 'TRF1REF000', request_id: m3.id }, '/admin/students/' + st.id);
   assert.equal(await db.val('SELECT COUNT(*) FROM refunds WHERE student_id = ?', st.id), 0);
   await staff.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: '2000', method: 'M-Pesa', reference: '', request_id: m3.id }, '/admin/students/' + st.id);

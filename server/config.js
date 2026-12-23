@@ -6,13 +6,28 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true
 const root = path.join(__dirname, '..');
 const env = process.env;
 
+function databaseSettings() {
+  const local = h => ['localhost', '127.0.0.1', '::1'].includes(h);
+  // A database on another machine must use an encrypted connection (DB_SSL=1). On this machine nothing crosses a network.
+  const security = h => (env.DB_SSL === '1' ? { ssl: { minVersion: 'TLSv1.2' } } : { allowPublicKeyRetrieval: !h || local(h) });
+  if (env.DATABASE_URL) {
+    const u = new URL(env.DATABASE_URL);
+    if (!/^(mysql|mariadb):$/.test(u.protocol)) throw new Error('DATABASE_URL must start with mysql://');
+    return { ...security(u.hostname), host: u.hostname, port: Number(u.port || 3306), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), database: decodeURIComponent(u.pathname.slice(1)) };
+  }
+  if (!env.DB_NAME || !env.DB_USER) return null;
+  const to = env.DB_SOCKET ? { socketPath: env.DB_SOCKET } : { host: env.DB_HOST || 'localhost', port: Number(env.DB_PORT || 3306) };
+  return { ...to, ...security(to.host), user: env.DB_USER, password: env.DB_PASSWORD || '', database: env.DB_NAME };
+}
+
 const config = {
   root,
   siteDir: path.resolve(root, env.SITE_DIR || '.'),
   dataDir: path.resolve(root, env.DATA_DIR || 'data'),
-  // PostgreSQL, e.g. postgres://kamilisha:PASSWORD@127.0.0.1:5432/kamilisha
-  databaseUrl: env.DATABASE_URL || '',
-  dbPoolSize: Number(env.DB_POOL_SIZE || 10),
+  // MySQL or MariaDB: DB_NAME, DB_USER and DB_PASSWORD, or one address like mysql://user:password@localhost:3306/name
+  database: databaseSettings(),
+  // shared hosting allows each database user only a few connections at a time
+  dbPoolSize: Math.max(2, Number(env.DB_POOL_SIZE || 5)),
   // Run any new database migrations when the app starts (set to 0 to run them only by hand)
   migrateOnStart: env.MIGRATE_ON_START !== '0',
   port: Number(env.PORT || 3000),

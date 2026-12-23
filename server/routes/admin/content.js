@@ -11,7 +11,7 @@ const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.par
 const back = (res, tab) => res.redirect('/admin/content#' + tab);
 
 router.get('/', async (req, res) => {
-  const posts = await db.all('SELECT * FROM posts ORDER BY COALESCE(event_date, created_at::date) DESC, id DESC LIMIT 100');
+  const posts = await db.all('SELECT * FROM posts ORDER BY COALESCE(event_date, DATE(created_at)) DESC, id DESC LIMIT 100');
   const photos = await db.all('SELECT * FROM gallery ORDER BY sort_order, id DESC');
   const trainers = await db.all('SELECT * FROM trainers ORDER BY sort_order, name');
   const categories = [...new Set(['Tailoring', 'Music', 'Arts', 'Languages', 'Ministry', 'Events', 'Graduation', ...photos.map(p => p.category)])];
@@ -49,7 +49,7 @@ router.post('/posts/:id', async (req, res) => {
   }
   const v = postValues(req.body);
   if (!v.title) { req.flash('Give it a title.', 'warn'); return back(res, 'news'); }
-  await db.run('UPDATE posts SET kind = ?, title = ?, body = ?, event_date = ?, location = ?, published = ?, updated_at = now() WHERE id = ?', v.kind, v.title, v.body, v.event_date, v.location, v.published, p.id);
+  await db.run('UPDATE posts SET kind = ?, title = ?, body = ?, event_date = ?, location = ?, published = ?, updated_at = NOW(3) WHERE id = ?', v.kind, v.title, v.body, v.event_date, v.location, v.published, p.id);
   req.flash('Saved.');
   back(res, 'news');
 });

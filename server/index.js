@@ -9,7 +9,7 @@ const migrate = require('./migrate');
   try {
     await db.ping();
   } catch (e) {
-    console.error('Cannot reach the database. Check DATABASE_URL in .env and that PostgreSQL is running.\n' + e.message);
+    console.error('Cannot reach the database. Check the database settings in .env and that the database is running.\n' + e.message);
     process.exit(1);
   }
   if (config.migrateOnStart) {

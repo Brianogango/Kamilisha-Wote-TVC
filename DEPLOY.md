@@ -1,5 +1,7 @@
 # Putting the site and admin on a VPS
 
+On shared hosting (cPanel), follow [SHARED-HOSTING.md](SHARED-HOSTING.md) instead.
+
 The website, the staff admin (`/admin`) and the student portal (`/portal`) run as one Node.js app.
 Any small Ubuntu VPS works (1 GB RAM is enough). These steps take about 30 minutes.
 
@@ -28,7 +30,7 @@ The steps below do the same by hand.
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y nginx certbot python3-certbot-nginx ufw git postgresql
+sudo apt install -y nginx certbot python3-certbot-nginx ufw git mariadb-server
 # Node.js 24 LTS
 curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt install -y nodejs
@@ -43,14 +45,14 @@ sudo chmod 700 /var/lib/kamilisha /var/backups/kamilisha
 
 ## 2. Make the database
 
-PostgreSQL (installed above) only listens on the server itself, so it cannot be reached from the internet.
-Make a database user with its own long password, and a database it owns:
+MariaDB (installed above, works the same as MySQL) only listens on the server itself, so it cannot be reached from the internet.
+Make a database, and a database user with its own long password:
 
 ```bash
 # make a strong password and keep it for the next step
 node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
-sudo -u postgres psql -c "CREATE ROLE kamilisha LOGIN PASSWORD 'PASTE-THE-PASSWORD-HERE'"
-sudo -u postgres createdb -O kamilisha kamilisha
+sudo mariadb -e "CREATE DATABASE kamilisha CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+sudo mariadb -e "CREATE USER 'kamilisha'@'localhost' IDENTIFIED BY 'PASTE-THE-PASSWORD-HERE'; GRANT ALL ON kamilisha.* TO 'kamilisha'@'localhost'"
 ```
 
 The tables are made by the migrations in step 4.
@@ -63,11 +65,10 @@ cd /srv/kamilisha
 sudo -u kamilisha npm ci --omit=dev
 sudo -u kamilisha cp .env.example .env
 sudo chmod 600 .env
-sudo -u kamilisha nano .env   # fill in DATABASE_URL, APP_SECRET, PUBLIC_URL, SMTP_PASS and the rest
+sudo -u kamilisha nano .env   # fill in DB_NAME, DB_USER, DB_PASSWORD, APP_SECRET, PUBLIC_URL, SMTP_PASS and the rest
 ```
 
-`DATABASE_URL` uses the password from step 2:
-`postgres://kamilisha:PASSWORD@127.0.0.1:5432/kamilisha`
+`DB_NAME` and `DB_USER` are both `kamilisha`, and `DB_PASSWORD` is the password from step 2.
 
 All passwords and keys (database, email, M-Pesa) live only in `.env`. They are never stored in the database,
 never shown in the admin and never sent to the browser.
@@ -117,8 +118,8 @@ sudo crontab -u kamilisha -e
 0 2 * * * cd /srv/kamilisha && /usr/bin/node server/scripts/backup.js >> /var/backups/kamilisha/backup.log 2>&1
 ```
 
-Each backup is a full `pg_dump` of the database (`kamilisha-YYYY-MM-DD-HH-MM.dump`), taken while the site keeps running.
-Uploaded documents (ID copies, certificates, photos) are files, not database rows, so they are not in the dump. They live in `/var/lib/kamilisha/documents` (inside `DATA_DIR`). Back that folder up too, for example with a nightly `tar czf /var/backups/kamilisha/files-$(date +\%F).tgz -C /var/lib/kamilisha documents media` line in the same crontab (`setup.sh` adds this for you), and keep those archives private: they hold personal data.
+Each run saves the whole database (`kamilisha-YYYY-MM-DD-HH-MM.sql.gz`) and the uploaded documents and photos
+(`files-YYYY-MM-DD-HH-MM.tgz`), while the site keeps running. Both hold personal data, so keep them private.
 
 Copy a backup off the server now and then (for example with `scp` to your laptop or to cloud storage).
 
@@ -126,8 +127,8 @@ To restore one:
 
 ```bash
 sudo systemctl stop kamilisha
-set -a; . /srv/kamilisha/.env; set +a
-pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /var/backups/kamilisha/kamilisha-2027-01-15-02-00.dump
+gunzip < /var/backups/kamilisha/kamilisha-2027-01-15-02-00.sql.gz | sudo mariadb kamilisha
+sudo tar xzf /var/backups/kamilisha/files-2027-01-15-02-00.tgz -C /var/lib/kamilisha
 sudo systemctl start kamilisha
 ```
 
@@ -149,7 +150,8 @@ The app also applies new migrations when it starts (set `MIGRATE_ON_START=0` in 
 
 Every change to the tables is a numbered pair of files in `server/migrations`:
 `0003_something.up.sql` makes the change and `0003_something.down.sql` undoes it.
-Each runs once, inside a transaction, so a failed migration changes nothing.
+Each runs once. MySQL saves table changes straight away and cannot undo half a migration, so take a backup first
+and write changes that can safely run again (for example `CREATE TABLE IF NOT EXISTS`).
 
 | Command | What it does |
 | --- | --- |
@@ -169,7 +171,7 @@ Never edit a migration that has already run on the server; add a new one instead
 - [ ] SSH uses keys, not passwords (`PasswordAuthentication no` in `/etc/ssh/sshd_config`).
 - [ ] `sudo apt install unattended-upgrades` so security updates install themselves.
 - [ ] Backups run nightly and one copy is kept off the server.
-- [ ] The database password in `DATABASE_URL` is long and random, and PostgreSQL only listens on 127.0.0.1 (the Ubuntu default).
+- [ ] The database password is long and random, and MariaDB only listens on 127.0.0.1 (the Ubuntu default).
 
 ## What protects the admin
 
@@ -183,7 +185,7 @@ Never edit a migration that has already run on the server; add a new one instead
 - Roles: administrator, admissions and bursar each see only their part.
 - A security log records sign-ins, failed sign-ins, exports, deletions and changes to fees, settings and staff.
 - Only the website pages and the `assets` folder are served; the code, `.env` and the database never are.
-- Every database query sends form input as a separate value, never as part of the SQL.
+- Every value in a database query is escaped by the database driver, so form input cannot become part of the SQL.
 - The database itself refuses bad data: unknown statuses or roles, negative amounts, the same M-Pesa code twice,
   two staff or students with one email, and payments marked verified without a time.
 - Enrolments, deletions and fee changes run in transactions, so a half-finished change is never saved.

@@ -2,8 +2,9 @@
 /* Database migrations: numbered SQL files in server/migrations.
      0003_add_something.up.sql     makes the change
      0003_add_something.down.sql   undoes it
-   Each file runs in its own transaction and is recorded in schema_migrations, so it runs once.
-   An advisory lock stops two copies of the app migrating at the same time.
+   Each file is recorded in schema_migrations, so it runs once. A named lock stops two copies of the app
+   migrating at the same time. MySQL saves every table change straight away and cannot undo half a file,
+   so write changes that can safely run again (CREATE TABLE IF NOT EXISTS) and keep each file small.
    Never edit a migration that has already run on the server: add a new one. */
 const fs = require('fs');
 const path = require('path');
@@ -11,7 +12,8 @@ const crypto = require('crypto');
 const db = require('./db');
 
 const DIR = path.join(__dirname, 'migrations');
-const LOCK = 74520261; // any fixed number, shared by every copy of the app
+// Lock names are shared by every site on a shared server, so the name includes this database's own
+const LOCK = "CONCAT('kw-', MD5(DATABASE()))";
 
 function files() {
   const list = new Map();
@@ -30,34 +32,60 @@ function files() {
 
 const checksum = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
+/** Splits a file into statements. Leaves semicolons inside quotes alone and drops -- comments. */
+function statements(sql) {
+  const out = [];
+  let cur = '', quote = '';
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (quote) {
+      cur += ch;
+      if (ch === '\\' && quote !== '`') cur += sql[++i] ?? '';
+      else if (ch === quote) quote = '';
+    } else if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch; cur += ch;
+    } else if (ch === '-' && sql[i + 1] === '-' && /\s/.test(sql[i + 2] ?? '\n')) {
+      while (i < sql.length && sql[i] !== '\n') i++;
+      cur += '\n';
+    } else if (ch === ';') {
+      if (cur.trim()) out.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 /** Runs fn while holding the migration lock, on one connection. */
 async function locked(fn) {
-  const client = await db.pool().connect();
+  const client = await db.pool().getConnection();
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [LOCK]);
+    const [[got]] = await client.query(`SELECT GET_LOCK(${LOCK}, 10) AS ok`);
+    if (got.ok !== 1) throw new Error('Another copy of the app is updating the database. Try again in a minute.');
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
-      version    integer PRIMARY KEY,
-      name       text NOT NULL,
-      checksum   text NOT NULL,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )`);
+      version    INT NOT NULL PRIMARY KEY,
+      name       VARCHAR(190) NOT NULL,
+      checksum   VARCHAR(64) NOT NULL,
+      applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     return await fn(client);
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [LOCK]).catch(() => {});
+    await client.query(`SELECT RELEASE_LOCK(${LOCK})`).catch(() => client.destroy());
     client.release();
   }
 }
 
 async function applied(client) {
-  const r = await client.query('SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version');
-  return new Map(r.rows.map(x => [x.version, x]));
+  const [rows] = await client.query('SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version');
+  return new Map(rows.map(x => [x.version, x]));
 }
 
-async function runFile(client, sql, after) {
-  await client.query('BEGIN');
+async function runFile(client, sql, record) {
+  // the transaction covers rows added or changed; table changes are saved at once by MySQL
+  await client.query('START TRANSACTION');
   try {
-    await client.query(sql);
-    await after();
+    for (const st of statements(sql)) await client.query(st);
+    await client.query(record);
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -77,8 +105,7 @@ async function up({ to = Infinity, log = () => {} } = {}) {
         if (old.checksum !== checksum(m.up)) log(`Warning: migration ${m.version}_${m.name} was changed after it ran. Add a new migration instead.`);
         continue;
       }
-      await runFile(client, fs.readFileSync(m.up, 'utf8'), () =>
-        client.query('INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, $3)', [m.version, m.name, checksum(m.up)]));
+      await runFile(client, fs.readFileSync(m.up, 'utf8'), db.format('INSERT INTO schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [m.version, m.name, checksum(m.up)]));
       log(`Applied ${String(m.version).padStart(4, '0')}_${m.name}`);
       ran.push(m.version);
     }
@@ -96,7 +123,7 @@ async function down({ steps = 1, log = () => {} } = {}) {
     for (const v of versions) {
       const m = all.get(v);
       if (!m || !m.down) throw new Error(`Migration ${v} has no .down.sql file, so it cannot be undone`);
-      await runFile(client, fs.readFileSync(m.down, 'utf8'), () => client.query('DELETE FROM schema_migrations WHERE version = $1', [v]));
+      await runFile(client, fs.readFileSync(m.down, 'utf8'), db.format('DELETE FROM schema_migrations WHERE version = ?', [v]));
       log(`Undid ${String(v).padStart(4, '0')}_${m.name}`);
       undone.push(v);
     }
@@ -119,4 +146,4 @@ async function pending() {
   return (await status()).filter(m => !m.appliedAt).length;
 }
 
-module.exports = { up, down, status, pending, files };
+module.exports = { statements, up, down, status, pending, files };

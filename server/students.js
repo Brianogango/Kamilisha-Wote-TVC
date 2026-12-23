@@ -15,7 +15,7 @@ const REGISTRATION = util.REGISTRATION;
 /** Next free number like KW/2026/0001. Pass the transaction so the check and the insert see the same data. */
 async function nextAdmissionNo(q = db) {
   const year = new Date().getFullYear();
-  const prefix = (await settings.get('admission_prefix') || 'KW').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'KW';
+  const prefix = (await settings.get('admission_prefix', q) || 'KW').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'KW';
   const like = `${prefix}/${year}/%`;
   const last = await q.one('SELECT admission_no FROM students WHERE upper(admission_no) LIKE ? ORDER BY id DESC LIMIT 1', like);
   let n = last ? parseInt(last.admission_no.split('/').pop(), 10) + 1 : 1;
@@ -115,7 +115,7 @@ async function enrolFromApplication(app, userId) {
   const start = (intakeRow && intakeRow.starts_on) || todayNairobi();
   const id = await db.tx(async q => {
     // one enrolment at a time, so two staff clicking at once cannot get the same admission number
-    await q.query('SELECT pg_advisory_xact_lock(74520262)');
+    await q.lock('enrolment');
     const again = await q.one('SELECT id FROM students WHERE application_id = ?', app.id);
     if (again) return again.id;
     const no = await nextAdmissionNo(q);
@@ -128,7 +128,7 @@ async function enrolFromApplication(app, userId) {
     no, app.id, app.name, app.phone, email, app.id_number || null, app.course, app.intake || null, app.class_time || null, total, app.consent_at || null, app.consent_version || null,
     plan, monthly, start);
     await q.run('UPDATE documents SET student_id = ? WHERE application_id = ?', sid, app.id);
-    await q.run("UPDATE applications SET status = 'enrolled', updated_at = now() WHERE id = ?", app.id);
+    await q.run("UPDATE applications SET status = 'enrolled', updated_at = NOW(3) WHERE id = ?", app.id);
     await q.run('UPDATE payments SET student_id = ? WHERE application_id = ?', sid, app.id);
     await q.run('INSERT INTO activity (entity, entity_id, user_id, kind, body) VALUES (?, ?, ?, ?, ?)',
       'application', app.id, userId, 'status', 'Enrolled as student ' + no + (app.email && !email ? '. The email is already on another student, so it was left off.' : ''));
@@ -163,7 +163,7 @@ async function emailAdmission(st, userId, req = null) {
 }
 
 async function markAdmissionSent(st, userId, channel, subject, body) {
-  await db.run('UPDATE students SET admission_sent_at = now() WHERE id = ?', st.id);
+  await db.run('UPDATE students SET admission_sent_at = NOW(3) WHERE id = ?', st.id);
   await db.run('INSERT INTO activity (entity, entity_id, user_id, kind, channel, subject, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
     'student', st.id, userId, 'reply', channel, subject, body);
 }
@@ -177,7 +177,7 @@ function portalUrl(path = '', req = null) {
 /** Makes a fresh invite (or password reset) link, valid for 7 days. Older links stop working. */
 async function makeInvite(student, req) {
   const { token, hash } = auth.newLinkToken();
-  await db.run('UPDATE students SET invite_hash = ?, invite_expires = ?, invited_at = now() WHERE id = ?',
+  await db.run('UPDATE students SET invite_hash = ?, invite_expires = ?, invited_at = NOW(3) WHERE id = ?',
     hash, Date.now() + INVITE_DAYS * 86400000, student.id);
   return portalUrl('/set-password/' + token, req);
 }

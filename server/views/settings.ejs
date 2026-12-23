@@ -73,8 +73,9 @@
     <section class="card" id="system" role="tabpanel" aria-labelledby="tab-system" hidden>
       <div class="shead"><span class="sicon green"><%- u.icon('server') %></span><div><h2>System</h2><p>For whoever looks after the server.</p></div></div>
       <dl class="dl">
-        <dt>Database</dt><dd><% if (system.ok) { %><span class="badge b-yes">Connected</span> PostgreSQL <%= system.version %>, <%= system.size %><% } else { %><span class="badge b-no">Not reachable</span><% } %></dd>
+        <dt>Database</dt><dd><% if (system.ok) { %><span class="badge b-yes">Connected</span> <%= system.version %>, <%= system.size %><% } else { %><span class="badge b-no">Not reachable</span><% } %></dd>
         <dt>Database updates</dt><dd><%= system.applied %> of <%= system.total %> applied<% if (system.pending) { %> · <strong><%= system.pending %> waiting</strong>. Run <code>npm run migrate</code> on the server.<% } else { %> · up to date<% } %></dd>
+        <dt>Your internet address</dt><dd><%= system.address || 'Not known' %> <span class="muted small">(should match what a "what is my IP" site shows; if not, set TRUST_PROXY in .env)</span></dd>
         <dt>Records</dt><dd><%= system.counts.applications %> applications, <%= system.counts.students %> students, <%= system.counts.payments %> payments, <%= system.counts.messages %> messages</dd>
         <dt>Backups</dt><dd>Nightly on the server (see DEPLOY.md)</dd>
       </dl>

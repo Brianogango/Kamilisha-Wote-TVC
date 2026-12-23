@@ -97,24 +97,24 @@ async function handleCallback(body) {
   const reqRow = await db.one("SELECT * FROM mpesa_requests WHERE checkout_request_id = ? AND status = 'sent'", cb.CheckoutRequestID);
   if (!reqRow) return false;
   if (Number(cb.ResultCode) !== 0) {
-    await db.run("UPDATE mpesa_requests SET status = 'failed', result_desc = ?, updated_at = now() WHERE id = ?", String(cb.ResultDesc || '').slice(0, 200), reqRow.id);
+    await db.run("UPDATE mpesa_requests SET status = 'failed', result_desc = ?, updated_at = NOW(3) WHERE id = ?", String(cb.ResultDesc || '').slice(0, 200), reqRow.id);
     return true;
   }
   const items = Object.fromEntries(((cb.CallbackMetadata && cb.CallbackMetadata.Item) || []).map(i => [i.Name, i.Value]));
   const receipt = String(items.MpesaReceiptNumber || '').toUpperCase();
   const amount = Math.round(Number(items.Amount));
   if (!/^[A-Z0-9]{8,12}$/.test(receipt) || amount !== reqRow.amount) {
-    await db.run("UPDATE mpesa_requests SET status = 'failed', result_desc = ?, updated_at = now() WHERE id = ?", 'Answer did not match the request; check the M-Pesa statement', reqRow.id);
+    await db.run("UPDATE mpesa_requests SET status = 'failed', result_desc = ?, updated_at = NOW(3) WHERE id = ?", 'Answer did not match the request; check the M-Pesa statement', reqRow.id);
     return true;
   }
   await db.tx(async q => {
     const st = reqRow.student_id ? await q.one('SELECT * FROM students WHERE id = ?', reqRow.student_id) : null;
     const dup = await q.one("SELECT id FROM payments WHERE upper(reference) = ? AND status <> 'rejected'", receipt);
     const pid = dup ? dup.id : await q.insert(`INSERT INTO payments (name, phone, course, purpose, amount, reference, method, status, application_id, student_id, verified_at, note, source)
-      VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', 'verified', ?, ?, now(), ?, 'mpesa')`,
+      VALUES (?, ?, ?, ?, ?, ?, 'M-Pesa', 'verified', ?, ?, NOW(3), ?, 'mpesa')`,
     st ? st.name : 'M-Pesa payment', reqRow.phone, st ? st.course : null, reqRow.purpose, amount, receipt, st ? st.application_id : null, reqRow.student_id,
     'Paid from the student portal. Confirmed by M-Pesa.');
-    await q.run("UPDATE mpesa_requests SET status = 'paid', receipt = ?, payment_id = ?, result_desc = ?, updated_at = now() WHERE id = ?", receipt, pid, String(cb.ResultDesc || 'Paid').slice(0, 200), reqRow.id);
+    await q.run("UPDATE mpesa_requests SET status = 'paid', receipt = ?, payment_id = ?, result_desc = ?, updated_at = NOW(3) WHERE id = ?", receipt, pid, String(cb.ResultDesc || 'Paid').slice(0, 200), reqRow.id);
   });
   return true;
 }

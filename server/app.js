@@ -80,9 +80,9 @@ function createApp() {
 
   // Errors: log the detail on the server, show staff and visitors a plain message
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
-    const dbDown = ['ECONNREFUSED', 'ENOTFOUND', '57P01', '57P03', '53300'].includes(err.code) || /timeout exceeded when trying to connect|Connection terminated/i.test(err.message || '');
+    const dbDown = db.isDown(err);
     const duplicate = db.isDuplicate(err);
-    let status = err.status || err.statusCode || (dbDown ? 503 : duplicate ? 409 : 500);
+    let status = err.status || err.statusCode || (dbDown ? 503 : duplicate ? 409 : db.isTooLong(err) ? 413 : 500);
     if (status < 400 || status > 599) status = 500;
     console.error(new Date().toISOString(), req.method, req.originalUrl, status, err.code || '', err.stack || err);
     if (res.headersSent) return;

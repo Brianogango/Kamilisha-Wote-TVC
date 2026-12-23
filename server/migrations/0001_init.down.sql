@@ -1,1 +1,24 @@
-DROP TABLE IF EXISTS hits, sessions, audit, templates, activity, payments, messages, students, applications, intakes, courses, settings, users CASCADE;
+-- Children first, so the links between tables never get in the way.
+DROP TABLE IF EXISTS page_views;
+DROP TABLE IF EXISTS gallery;
+DROP TABLE IF EXISTS posts;
+DROP TABLE IF EXISTS marks;
+DROP TABLE IF EXISTS assessments;
+DROP TABLE IF EXISTS trainers;
+DROP TABLE IF EXISTS hits;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS audit;
+DROP TABLE IF EXISTS templates;
+DROP TABLE IF EXISTS activity;
+DROP TABLE IF EXISTS documents;
+DROP TABLE IF EXISTS mpesa_requests;
+DROP TABLE IF EXISTS refunds;
+DROP TABLE IF EXISTS intakes;
+DROP TABLE IF EXISTS courses;
+DROP TABLE IF EXISTS locks;
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS students;
+DROP TABLE IF EXISTS applications;
+DROP TABLE IF EXISTS users;

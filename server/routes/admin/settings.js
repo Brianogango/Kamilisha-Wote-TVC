@@ -5,23 +5,23 @@ const db = require('../../db');
 const migrate = require('../../migrate');
 const mail = require('../../mail');
 const config = require('../../config');
-const { clean } = require('../../util');
+const { clean, fileSize } = require('../../util');
 const security = require('../../security');
 
 const router = express.Router();
 
 /* What the System box shows: is the database up, are all migrations applied, how big is it. */
-async function systemInfo() {
+async function systemInfo(req) {
   try {
     const [version, size, list, counts] = await Promise.all([
-      db.val("SELECT current_setting('server_version')"),
-      db.val('SELECT pg_size_pretty(pg_database_size(current_database()))'),
+      db.val('SELECT VERSION()'),
+      db.val('SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()'),
       migrate.status(),
       db.one(`SELECT (SELECT COUNT(*) FROM applications) applications, (SELECT COUNT(*) FROM students) students,
         (SELECT COUNT(*) FROM payments) payments, (SELECT COUNT(*) FROM messages) messages`),
     ]);
     const applied = list.filter(m => m.appliedAt).length;
-    return { ok: true, version: String(version).split(' ')[0], size, applied, total: list.length, pending: list.length - applied, counts };
+    return { ok: true, address: req.ip || '', version: (/mariadb/i.test(version) ? 'MariaDB ' : 'MySQL ') + String(version).split('-')[0], size: fileSize(size), applied, total: list.length, pending: list.length - applied, counts };
   } catch (e) {
     console.error('system info failed:', e.message);
     return { ok: false, applied: 0, total: 0, pending: 0, counts: {} };
@@ -31,7 +31,7 @@ async function systemInfo() {
 router.get('/', async (req, res) => {
   res.render('settings', {
     title: 'Settings', active: 'settings', mailReady: mail.mailReady(),
-    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl, system: await systemInfo(),
+    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl, system: await systemInfo(req),
   });
 });
 
