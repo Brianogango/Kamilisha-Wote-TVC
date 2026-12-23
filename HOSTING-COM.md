@@ -2,7 +2,7 @@
 
 These steps are for hosting.com's Hosting Panel (the menu has Websites, GitHub connection, Emails, Logs). For cPanel, follow [SHARED-HOSTING.md](SHARED-HOSTING.md).
 
-**Check first.** Open **Websites**, click a website, open its menu and choose **Worker processes** (this replaced the panel's Node.js section in October 2026). Start adding one, without saving. The site can only run here if **Node.js** is offered with version **22**.
+**Check first.** Open **Websites**, click a website, open its menu and choose **Worker processes** (this replaced the panel's Node.js section in October 2026). The site can only run here if a **Node.js** worker can be added and its **Version** list has **22** or **24**.
 The database must be MariaDB 10.6+ or MySQL 8.0.16+; the Databases page or support can tell you.
 If it is not offered, ask support whether they can switch it on for your plan. Without it, the admin and student portal need a VPS ([DEPLOY.md](DEPLOY.md)).
 
@@ -76,18 +76,20 @@ npm run backup           # checks that backups work here
 
 ## 6. Start the site
 
-In the panel, open the Kamilisha website, then **Worker processes**, and add one using the **Node.js** setup. The field names may differ a little:
+In the panel, open the **Kamilisha** website, then **Worker processes**. Press **+** and choose the **Node.js** setup. Do not change a worker that belongs to another website.
 
 | Field | Value |
 | --- | --- |
 | Startup command | `node app.js` |
+| Version | 22 (or 24). Avoid "Stable", because it can move to a new version by itself |
 | Working directory | `kamilisha` |
-| Node version | 22 |
-| Proxy | On |
-| Port | 3000 |
-| Path | leave empty |
+| Start mode | Automatic |
+| Environment variables | none; the `.env` file has them |
+| Proxy status | HTTP on, Websocket off |
+| Proxy path | `/` |
+| Proxy port | 3000 |
 
-Save it. The panel starts the site, and starts it again if it stops or the server restarts.
+The panel then starts the site, and starts it again if it stops or the server restarts. **View logs** on the same page should say `Kamilisha Wote site and admin running`.
 
 ## 7. HTTPS
 
@@ -116,7 +118,7 @@ To restore the database, extract the `.sql.gz` file and use **Upload** on the da
 
 ## 10. Restarting and updating
 
-To restart (needed after any change to `.env`), use the restart control in **Worker processes**. If there is none, run `pkill -f 'node app.js'` over SSH: the panel starts the site again by itself.
+To restart (needed after any change to `.env`), go to **Worker processes**, change **Start mode** to Manual and then back to Automatic. If that does not restart it, run `pkill -f 'node app.js'` over SSH: the panel starts the site again by itself.
 
 To update, over SSH:
 
@@ -133,5 +135,5 @@ Then restart.
 
 ## If something goes wrong
 
-- **The page shows a gateway error (502 or 503)**: the app is not running. Look for the worker's log in **Worker processes** or **Files**; the last lines say why. If there is no log, run `node app.js` in `~/kamilisha` over SSH to see the error. Also check that the port is 3000 in both places and `HOST` is `0.0.0.0`.
+- **The page shows a gateway error (502 or 503)**: the app is not running. Open **Worker processes > View logs**; the last lines say why. If the log is empty, run `node app.js` in `~/kamilisha` over SSH to see the error. Also check that the port is 3000 in both places and `HOST` is `0.0.0.0`.
 - **"Cannot reach the database"**: check the database name, user and password. If they are right, ask support for the MySQL host name or socket path, and put it in `DB_HOST` or `DB_SOCKET`.
