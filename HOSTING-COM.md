@@ -2,24 +2,26 @@
 
 These steps are for hosting.com's Hosting Panel (the menu has Websites, GitHub connection, Emails, Logs). For cPanel, follow [SHARED-HOSTING.md](SHARED-HOSTING.md).
 
-**Check first.** Open **Websites**, click a website, open its menu and choose **Worker processes** (this replaced the panel's Node.js section in October 2026). The site can only run here if a **Node.js** worker can be added and its **Version** list has **22** or **24**.
-The database must be MariaDB 10.6+ or MySQL 8.0.16+; the Databases page or support can tell you.
-If it is not offered, ask support whether they can switch it on for your plan. Without it, the admin and student portal need a VPS ([DEPLOY.md](DEPLOY.md)).
+The panel already has what the site needs: a website for **kamilishawote.co.ke**, and **Worker processes** with Node.js 22 and 24. The steps below use that website. Leave the other websites in the panel alone.
 
-## 1. Add Kamilisha as its own website
+## 1. Look at what is already there
 
-Click **Add website** and enter the Kamilisha domain. Do not use a website that is already in the panel: everything below happens inside the new one, so the others are not touched.
+Open **Websites > kamilishawote.co.ke**. Everything below happens inside this website.
 
-Point the domain's DNS at the address the panel shows for the new website. The site must use the website's **main** domain; Node.js apps do not answer on extra domains (aliases).
+1. Open **Worker processes** in its menu. If a Node.js worker is there, set its **Start mode** to **Manual** for now. Step 6 uses it again. If there is none, step 6 adds one.
+2. Open **GitHub** in its menu. If a repository is connected there, disconnect it. That way of deploying puts each version in a new folder, without the `.env` file, so the site would stop working. These steps get the code with `git` instead.
+3. Open **Files** and look for an older copy of the site. Leave it where it is. The new copy goes in its own folder, and the old one can be deleted once the new one works and nothing in it is needed.
+4. Open **Databases**. If there is already a database for Kamilisha with anything in it, stop and check what it is before going on. The site needs a new, empty MySQL database, not PostgreSQL.
 
 ## 2. Make the database
 
-Open the Kamilisha website, then **Databases** in its menu:
+Open **Databases** in the website's menu:
 
 1. **Add database**: for example `kamilisha`.
 2. **Add user**: for example `kwapp`, with a long password, and tick the database under **Database access**.
 
 Write down the full database name and user name exactly as the panel shows them, because it may add something in front.
+Then open **phpMyAdmin**: its front page shows the version, which must be MySQL 8.0.16+ or MariaDB 10.6+.
 
 ## 3. Open SSH
 
@@ -28,6 +30,8 @@ On a phone, an app such as Termius can connect. Then run:
 
 ```bash
 cd ~
+ls                                        # if a folder called kamilisha is already here, rename it first:
+                                          #   mv kamilisha kamilisha-old
 /usr/bin/install_nvm_and_node.sh          # only if "nvm" is not found
 . ~/.nvm/nvm.sh
 nvm install 22 && nvm use 22
@@ -52,7 +56,7 @@ nano .env
 PORT=3000
 HOST=0.0.0.0
 FORCE_HTTPS=1
-PUBLIC_URL=https://www.example.ac.ke
+PUBLIC_URL=https://kamilishawote.co.ke
 APP_SECRET=the long text from the command above
 DB_HOST=localhost
 DB_NAME=the database name from step 2
@@ -63,7 +67,7 @@ BACKUP_DIR=../kamilisha-backups
 SMTP_PASS=the Gmail app password
 ```
 
-`PUBLIC_URL` must be the website's main domain, written the way it opens in the browser. Never send this file to anyone.
+Use `PUBLIC_URL` exactly as above, without `www`: the panel only sends the website's main domain to the app. Never send this file to anyone.
 
 ## 5. Install, make the tables and the first administrator
 
@@ -76,28 +80,34 @@ npm run backup           # checks that backups work here
 
 ## 6. Start the site
 
-In the panel, open the **Kamilisha** website, then **Worker processes**. Press **+** and choose the **Node.js** setup. Do not change a worker that belongs to another website.
+Open **Worker processes** in the website's menu. Change the Node.js worker that is there, or press **+** and choose the **Node.js** setup if there is none. Set **Start mode** last:
 
 | Field | Value |
 | --- | --- |
 | Startup command | `node app.js` |
 | Version | 22 (or 24). Avoid "Stable", because it can move to a new version by itself |
 | Working directory | `kamilisha` |
-| Start mode | Automatic |
 | Environment variables | none; the `.env` file has them |
 | Proxy status | HTTP on, Websocket off |
 | Proxy path | `/` |
 | Proxy port | 3000 |
+| Start mode | Automatic |
 
 The panel then starts the site, and starts it again if it stops or the server restarts. **View logs** on the same page should say `Kamilisha Wote site and admin running`.
 
-## 7. HTTPS
+## 7. Point the domain here, then HTTPS
 
-Open the **Security** tab and make sure the domain has an SSL certificate. Staff and students cannot sign in without HTTPS.
+The website's overview page shows a notice with four nameservers while the domain is not pointing here: `ns1.stableserver.net` to `ns4.stableserver.net`.
+Sign in where kamilishawote.co.ke was bought, and replace its nameservers with those four.
+
+**Before changing them:** if the domain already has a website or email addresses somewhere else, those stop working unless their DNS records are first copied into this panel.
+
+The change can take from a few minutes to a day or two. When the notice is gone, open **Security** and make sure the domain has an SSL certificate. Staff and students cannot sign in without HTTPS.
+If `www.kamilishawote.co.ke` does not open the site, add a redirect to `https://kamilishawote.co.ke` under **Redirects**.
 
 ## 8. Check it
 
-- `https://www.example.ac.ke/healthz` says `ok`.
+- `https://kamilishawote.co.ke/healthz` says `ok`.
 - The home page opens, `http://` turns into `https://`, and you can sign in at `/admin`.
 - **Settings > System** shows the database as connected, and **Your internet address** matches what a "what is my IP" site shows.
   This matters: the limits on wrong passwords and on forms work per address. If it is a different address, everyone may share one limit. Change `TRUST_PROXY` to 2 in `.env`, restart and look again. If it is still wrong, set it back to 1 and ask support how the visitor's address is passed to Node.js apps before you announce the site.

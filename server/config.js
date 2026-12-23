@@ -45,7 +45,7 @@ const config = {
   forceHttps: env.FORCE_HTTPS === '1',
   // Comma-separated sites allowed to send forms from another address, for example the old GitHub Pages copy.
   allowedOrigins: (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
-  // Full address of the site, used for links in staff emails, e.g. https://kamilishawote.ac.ke
+  // Full address of the site, used for links in staff emails, e.g. https://kamilishawote.co.ke
   publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
   sessionHours: Number(env.SESSION_HOURS || 8),
   secret: env.APP_SECRET || '',
