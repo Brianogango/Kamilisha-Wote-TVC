@@ -29,7 +29,7 @@ function getTransport() {
 const validEmail = s => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(String(s || '').trim());
 
 /** Sends a plain-text email. Resolves to null when sent, or the reason it was not. */
-async function send({ to, subject, text, replyTo }) {
+async function send({ to, subject, text, replyTo, inReplyTo }) {
   if (!validEmail(to)) return 'The email address is not valid.';
   if (!mailReady()) return 'Email is not set up on the server yet (SMTP settings in .env).';
   const s = await settings.all();
@@ -40,6 +40,7 @@ async function send({ to, subject, text, replyTo }) {
       replyTo: replyTo || s.mail_reply_to || undefined,
       subject: String(subject).replace(/[\r\n]+/g, ' ').slice(0, 200),
       text,
+      ...(inReplyTo ? { inReplyTo, references: inReplyTo } : {}), // keeps the answer in the same conversation in their inbox
     });
     return null;
   } catch (e) {

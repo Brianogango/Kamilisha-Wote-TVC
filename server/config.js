@@ -57,6 +57,15 @@ const config = {
     user: env.SMTP_USER || '',
     pass: env.SMTP_PASS || '',
   },
+  // Reading the school inbox into Messages. Gmail uses the same login as sending; other mail servers need IMAP_HOST.
+  imap: {
+    host: env.IMAP_HOST || (env.SMTP_HOST === 'smtp.gmail.com' ? 'imap.gmail.com' : ''),
+    port: Number(env.IMAP_PORT || 993),
+    // always encrypted, except to a mail server on this same machine
+    secure: !(env.IMAP_SECURE === 'false' && ['localhost', '127.0.0.1'].includes(env.IMAP_HOST)),
+    user: env.IMAP_USER || env.SMTP_USER || '',
+    pass: env.IMAP_PASS || env.SMTP_PASS || '',
+  },
   mailFrom: env.MAIL_FROM || env.SMTP_USER || '',
   // M-Pesa Daraja keys for the STK Push add-on. Kept here so they never reach the browser.
   mpesa: {

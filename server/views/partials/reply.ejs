@@ -13,7 +13,7 @@
         <div class="field"><label for="tpl-e">Start from a template</label>
           <select id="tpl-e" data-template-picker><option value="">Choose a template…</option><% for (const t of templates) { %><option value="<%= t.id %>"><%= t.name %></option><% } %></select></div>
         <div class="field"><label for="to">To</label><input id="to" name="to" type="email" value="<%= rec.email %>" required></div>
-        <div class="field"><label for="subject">Subject</label><input id="subject" name="subject" type="text" maxlength="200" required></div>
+        <div class="field"><label for="subject">Subject</label><input id="subject" name="subject" type="text" maxlength="200" value="<%= rec.replySubject || '' %>" required></div>
         <div class="field"><label for="body-e">Message</label><textarea id="body-e" name="body" rows="9" required></textarea></div>
         <button class="btn" type="submit">Send email</button>
       </form>

@@ -8,6 +8,9 @@
     <button class="btn secondary small mt" type="submit">Add note</button>
   </form>
   <% } %>
+  <% if (typeof emails !== 'undefined' && emails.length && can('messages') && !base.startsWith('/admin/messages')) { %>
+  <p class="small"><b>Emails from this address:</b> <% emails.forEach((e, i) => { %><%= i ? ', ' : '' %><a href="/admin/messages/<%= e.id %>"><%= e.subject %></a> (<%= u.ago(e.created_at) %>)<% }) %></p>
+  <% } %>
   <% if (!activity.length) { %><p class="muted">Nothing yet.</p><% } else { %>
   <ol class="timeline">
     <% for (const a of activity) {
