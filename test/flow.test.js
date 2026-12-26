@@ -81,7 +81,7 @@ let appId, ref, studentId, inviteUrl;
 test('public pages are served and private files are not', async () => {
   const b = new Browser();
   assert.equal((await b.req('/')).status, 200);
-  assert.equal((await b.req('/apply.html')).status, 200);
+  assert.equal((await b.req('/apply')).status, 200);
   assert.equal((await b.req('/assets/site.css')).status, 200);
   for (const p of ['/.env', '/package.json', '/server/app.js', '/data/kamilisha.sqlite', '/assets/../package.json', '/.git/config']) {
     assert.equal((await b.req(p)).status, 404, p);
@@ -92,7 +92,7 @@ test('pages carry their styles and give every asset a version that can be cached
   const fs = require('node:fs'), path = require('node:path');
   const config = require('../server/config');
   const b = new Browser();
-  const pages = ['/', ...fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.html')).map(f => '/' + f)];
+  const pages = ['/', ...fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.html')).map(f => '/' + f.slice(0, -5)).filter(p => p !== '/index')];
   const assets = new Set();
   for (const p of pages) {
     const html = (await b.req(p)).text_;

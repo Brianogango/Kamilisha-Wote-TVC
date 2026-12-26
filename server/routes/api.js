@@ -7,6 +7,7 @@ const settings = require('../settings');
 const mail = require('../mail');
 const auth = require('../auth');
 const config = require('../config');
+const { cleanLink } = require('../pages');
 const { clean, toInt, makeRef, fillTemplate, templateVars, paymentPurposes, CONSENT_VERSION, REGISTRATION } = require('../util');
 
 const router = express.Router();
@@ -33,7 +34,7 @@ router.get('/site', async (req, res) => {
   const showFees = s.show_fees_public === '1';
   const courses = (await db.all('SELECT slug, name, page, classes, duration, registration_fee, full_fee, monthly_fee, exam_fee, fee_note, extra_fees, is_open FROM courses ORDER BY sort_order, name'))
     .map(c => ({
-      slug: c.slug, name: c.name, page: c.page, classes: c.classes, duration: c.duration, open: !!c.is_open,
+      slug: c.slug, name: c.name, page: cleanLink(c.page), classes: c.classes, duration: c.duration, open: !!c.is_open,
       fees: showFees ? {
         registration: c.registration_fee, full: c.full_fee, monthly: c.monthly_fee, exam: c.exam_fee, note: c.fee_note,
         extras: String(c.extra_fees || '').split('\n').map(l => l.split('|')).filter(p => p[0] && p[0].trim())
@@ -44,7 +45,7 @@ router.get('/site', async (req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
     name: s.school_name, shortName: s.short_name, phone: s.phone, whatsapp: s.whatsapp, email: s.email, address: s.address, officeHours: s.office_hours,
-    announcement: s.announcement ? { text: s.announcement, link: s.announcement_link || null } : null,
+    announcement: s.announcement ? { text: s.announcement, link: cleanLink(s.announcement_link) || null } : null,
     applicationsOpen: s.applications_open === '1', closedMessage: s.closed_message,
     payment: {
       paybill: s.paybill || null, till: s.till || null, account: s.account_format,

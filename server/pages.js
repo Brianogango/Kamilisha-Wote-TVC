@@ -2,7 +2,8 @@
 /* Gets a public page ready to send, so it shows quickly:
    - the style sheets go into the page itself, so the browser does not wait for more files before drawing it
    - every picture, font and script address gets a version made from the file's content (site.js?v=1a2b3c4d5e).
-     Browsers can then keep the file for a year, and still fetch the new one as soon as it changes. */
+     Browsers can then keep the file for a year, and still fetch the new one as soon as it changes.
+   - links lose the ".html": the files keep it, so they also work on a plain static host, but visitors see /courses. */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -36,8 +37,25 @@ function inlineStyles(html) {
   });
 }
 
+// The page files carry the GitHub Pages address in their search and sharing tags, the sitemap and llms.txt
+const pagesAddress = 'https://brianogango.github.io/Kamilisha-Wote-TVC';
+const FULL_LINK = new RegExp('(' + pagesAddress.replace(/\./g, '\\.') + '/)([\\w-]+)\\.html(?![\\w.-])', 'g');
+const PAGE_LINK = /(\bhref=")([\w-]+)\.html(?=["?#])/g;
+
+/** Takes ".html" off full addresses of this site's pages, in any of its files. The home page is just "/". */
+const cleanAddresses = text => text.replace(FULL_LINK, (link, start, name) => start + (name === 'index' ? '' : name));
+
+/** The same for one link typed by staff, such as "news.html" for the notice bar. Other addresses stay as they are. */
+function cleanLink(link) {
+  const m = /^\/?([\w-]+)(?:\.html)?(?=$|[?#])/.exec(link || '');
+  return m ? '/' + (m[1] === 'index' ? '' : m[1]) + link.slice(m[0].length) : link;
+}
+
 function prepare(html) {
-  return inlineStyles(html).replace(ASSET, (address, name) => {
+  // data-kw-clean tells site.js to leave ".html" off the links it makes.
+  // The styles are already in the page here, so their a[href="apply.html"] rules change together with the links.
+  return cleanAddresses(inlineStyles(html)).replace('<html ', '<html data-kw-clean ')
+    .replace(PAGE_LINK, (link, start, name) => start + (name === 'index' ? './' : name)).replace(ASSET, (address, name) => {
     const v = version(path.join(assetsDir, name));
     return v ? address + '?v=' + v : address;
   });
@@ -49,4 +67,4 @@ function cacheControl(file, asked) {
   return asked && asked === version(file) ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
 }
 
-module.exports = { prepare, cacheControl };
+module.exports = { prepare, cacheControl, cleanAddresses, cleanLink, pagesAddress };

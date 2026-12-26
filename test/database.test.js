@@ -47,7 +47,7 @@ test('health check answers when the database is up', async () => {
 });
 
 test('pages, sitemap and robots.txt use the address in PUBLIC_URL', async () => {
-  for (const p of ['/', '/courses.html', '/sitemap.xml', '/robots.txt', '/llms.txt']) {
+  for (const p of ['/', '/courses', '/sitemap.xml', '/robots.txt', '/llms.txt']) {
     const r = await fetch(base + p);
     const text = await r.text();
     assert.equal(r.status, 200, p);
@@ -55,6 +55,31 @@ test('pages, sitemap and robots.txt use the address in PUBLIC_URL', async () => 
     assert.ok(!text.includes('github.io'), p + ' has no GitHub Pages address');
   }
   assert.equal((await fetch(base + '/missing.html')).status, 404);
+});
+
+test('addresses have no .html, and old .html links are sent on to the new address', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const names = fs.readdirSync(root).filter(f => f.endsWith('.html') && f !== '404.html').map(f => f.slice(0, -5));
+  const go = p => fetch(base + p, { redirect: 'manual', headers: { accept: 'text/html' } });
+  for (const name of names) {
+    const clean = name === 'index' ? '/' : '/' + name;
+    const old = await go('/' + name + '.html?course=music&x=a%26b');
+    assert.equal(old.status, 301, name);
+    assert.equal(old.headers.get('location'), clean + '?course=music&x=a%26b');
+    const r = await go(clean), html = await r.text();
+    assert.equal(r.status, 200, clean);
+    assert.doesNotMatch(html, /[\w-]\.html/, clean + ' still shows .html');
+    assert.match(html, /<html data-kw-clean /);
+    if (/rel="canonical"/.test(html)) assert.ok(html.includes(`<link rel="canonical" href="https://www.kamilisha.test${clean}">`), clean + ' canonical');
+    for (const [, href] of html.matchAll(/<a\b[^>]*?\bhref="([\w-]+)(?=["?#])/g)) assert.ok(names.includes(href), clean + ' links to ' + href);
+  }
+  assert.equal((await go('/courses/')).headers.get('location'), '/courses');
+  assert.equal((await go('/index')).headers.get('location'), '/');
+  for (const p of ['/404.html', '/404', '/no-such-page', '/no-such-page/', '/package', '/README']) assert.equal((await go(p)).status, 404, p);
+  for (const p of ['/sitemap.xml', '/llms.txt']) assert.doesNotMatch(await (await go(p)).text(), /\.html/, p);
+  const { cleanLink } = require('../server/pages');
+  for (const [typed, link] of [['news.html', '/news'], ['news', '/news'], ['/news.html#open-day', '/news#open-day'], ['index.html', '/'], ['/portal/login', '/portal/login'], ['https://x.test/a.html', 'https://x.test/a.html'], ['', '']]) assert.equal(cleanLink(typed), link);
 });
 
 test('settings are saved and read back', async () => {
@@ -164,8 +189,8 @@ test('page visits are counted as daily totals, without bots or anything about th
   const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1';
   await open('/', phone, 'https://www.google.com/search?q=tailoring');
   await open('/', phone, 'https://www.google.co.ke/');
-  await open('/courses.html', phone, base + '/');
-  await open('/courses.html', phone, 'https://made-up-' + Date.now() + '.example/');
+  await open('/courses', phone, base + '/');
+  await open('/courses', phone, 'https://made-up-' + Date.now() + '.example/');
   await open('/', 'Googlebot/2.1');
   await open('/robots.txt', phone);
   let rows;

@@ -61,21 +61,32 @@ function createApp() {
     index: false, dotfiles: 'deny', cacheControl: false,
     setHeaders: (res, file) => res.set('Cache-Control', pages.cacheControl(file, res.req.query.v)),
   }));
-  const allowed = /^[\w-]+\.(html|txt|xml)$/;
-  // The page files carry the GitHub Pages address in their search and sharing tags, the sitemap and robots.txt.
-  // On the server those become PUBLIC_URL, so Google and WhatsApp previews point at the real domain.
-  const pagesAddress = 'https://brianogango.github.io/Kamilisha-Wote-TVC';
+  // On the server the GitHub Pages address in the files becomes PUBLIC_URL, so Google and WhatsApp previews point at the real domain.
+  const { pagesAddress } = pages;
   const sendPage = (file, maxAge) => (req, res, next) => {
     fs.readFile(path.join(config.siteDir, file), 'utf8', (err, text) => {
       if (err) return next();
       res.set('Cache-Control', 'public, max-age=' + (config.production ? maxAge : 0));
       if (file.endsWith('.html')) visits.count(req, file);
-      if (file.endsWith('.html')) text = pages.prepare(text);
+      text = file.endsWith('.html') ? pages.prepare(text) : pages.cleanAddresses(text);
       res.type(path.extname(file)).send(config.publicUrl ? text.replaceAll(pagesAddress, () => config.publicUrl) : text);
     });
   };
   app.get('/', sendPage('index.html', 0));
-  app.get('/:file', (req, res, next) => (allowed.test(req.params.file) ? sendPage(req.params.file, 300)(req, res, next) : next()));
+  // Pages live at /courses. The older /courses.html (in Google, WhatsApp chats and printed papers) is sent on to it,
+  // and so is /courses/, where the links in the page would not work.
+  app.get('/:file', (req, res, next) => {
+    const [, name, ext] = /^([\w-]+)(\.html|\.txt|\.xml)?$/.exec(req.params.file) || [];
+    if (!name || name === '404') return next();
+    if (ext && ext !== '.html') return sendPage(name + ext, 300)(req, res, next);
+    if (!ext && name !== 'index' && !req.path.endsWith('/')) return sendPage(name + '.html', 300)(req, res, next);
+    fs.access(path.join(config.siteDir, name + '.html'), err => {
+      if (err) return next();
+      const query = req.originalUrl.indexOf('?');
+      res.set('Cache-Control', 'public, max-age=' + (config.production ? 3600 : 0));
+      res.redirect(301, '/' + (name === 'index' ? '' : name) + (query < 0 ? '' : req.originalUrl.slice(query)));
+    });
+  });
   app.get('/favicon.ico', (req, res) => res.sendFile(path.join(config.siteDir, 'assets', 'favicon.png')));
   // Anything else: the site's own "page not found" page. Its <base> becomes "/", so its links work at any address.
   app.use((req, res) => {

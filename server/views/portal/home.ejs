@@ -1,5 +1,5 @@
 <%- include('top') %>
-<% if (s.announcement) { %><div class="notice" role="note"><%= s.announcement %><% if (s.announcement_link) { %> <a href="<%= /^(https?:\/\/|\/)/.test(s.announcement_link) ? s.announcement_link : '/' + s.announcement_link %>">More</a><% } %></div><% } %>
+<% if (s.announcement) { %><div class="notice" role="note"><%= s.announcement %><% if (s.announcement_link) { %> <a href="<%= cleanLink(s.announcement_link) %>">More</a><% } %></div><% } %>
 <%
   const pct = fees.total ? Math.max(0, Math.min(100, Math.round(fees.paid / fees.total * 100))) : 0;
   const hour = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Nairobi' }));

@@ -8,6 +8,7 @@ const settings = require('../settings');
 const students = require('../students');
 const util = require('../util');
 const documents = require('../documents');
+const { cleanLink } = require('../pages');
 
 const { clean } = util;
 const router = express.Router();
@@ -130,7 +131,7 @@ router.get('/', async (req, res) => {
   const course = await db.one('SELECT * FROM courses WHERE name = ?', st.course);
   const intake = st.intake ? (await db.one('SELECT * FROM intakes WHERE name = ?', st.intake)) : null;
   const requests = await db.all('SELECT id, subject, status, created_at FROM messages WHERE student_id = ? ORDER BY id DESC LIMIT 5', st.id);
-  res.render('portal/home', { title: 'My portal', active: 'home', st, fees, course, intake, requests });
+  res.render('portal/home', { title: 'My portal', active: 'home', cleanLink, st, fees, course, intake, requests });
 });
 
 router.get('/letter', async (req, res) => {

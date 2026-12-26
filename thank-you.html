@@ -81,13 +81,13 @@ a{color:#6B3A1E}a:hover{color:#24170E}
 (function () {
   // which form was sent; anything else keeps the general wording above
   var kinds = {
-    enquiry: ['Thank you for your message', 'Your message has reached our team.', 'We will call or WhatsApp you on the number you gave.', 'courses.html', 'See our courses'],
-    request: ['Thank you, we have your request', 'Your request has reached our office.', 'The office replies by phone or WhatsApp, usually within a few working days.', 'students.html', 'Back to the student hub'],
-    payment: ['Thank you, we have your M-Pesa code', 'Your payment details have reached our office.', 'We match the code to our M-Pesa statement, then record the payment against your name. Keep the M-Pesa SMS until then.', 'students.html', 'Back to the student hub']
+    enquiry: ['Thank you for your message', 'Your message has reached our team.', 'We will call or WhatsApp you on the number you gave.', 'courses', 'See our courses'],
+    request: ['Thank you, we have your request', 'Your request has reached our office.', 'The office replies by phone or WhatsApp, usually within a few working days.', 'students', 'Back to the student hub'],
+    payment: ['Thank you, we have your M-Pesa code', 'Your payment details have reached our office.', 'We match the code to our M-Pesa statement, then record the payment against your name. Keep the M-Pesa SMS until then.', 'students', 'Back to the student hub']
   };
   var kind = new URLSearchParams(location.search).get('form'), k = Object.prototype.hasOwnProperty.call(kinds, kind) ? kinds[kind] : null;
   var el = function (id) { return document.getElementById('kw-ty-' + id); };
-  if (k) { el('title').textContent = k[0]; el('text').textContent = k[1]; el('next').textContent = k[2]; el('go').href = k[3]; el('go').textContent = k[4]; }
+  if (k) { el('title').textContent = k[0]; el('text').textContent = k[1]; el('next').textContent = k[2]; el('go').href = k[3] + (document.documentElement.hasAttribute('data-kw-clean') ? '' : '.html'); el('go').textContent = k[4]; }
   var text = '';
   try { text = sessionStorage.getItem('kw-sent') || ''; sessionStorage.removeItem('kw-sent'); } catch (e) { /* storage is off */ }
   if (text) el('wa').href = 'https://wa.me/254708219112?text=' + encodeURIComponent(text); else el('wa').hidden = true, el('wa').style.display = 'none';

@@ -22,7 +22,7 @@
     <form class="card" method="post" action="/portal/consent" aria-labelledby="h-consent">
       <div class="shead"><span class="sicon green"><%- u.icon('shield') %></span><h2 id="h-consent">Before you upload</h2></div>
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
-      <p class="small">We keep your documents only to confirm your admission, run your classes and issue your certificate. Only office staff can open them. You can ask us to see, correct or delete them at any time. Read the <a href="/privacy.html" target="_blank" rel="noopener">privacy notice</a>.</p>
+      <p class="small">We keep your documents only to confirm your admission, run your classes and issue your certificate. Only office staff can open them. You can ask us to see, correct or delete them at any time. Read the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</p>
       <label class="check"><input type="checkbox" name="consent" value="1" required> I agree to <%= s.short_name %> keeping and using my details and documents as the privacy notice says.</label>
       <button class="btn mt" type="submit">Agree and continue</button>
     </form>

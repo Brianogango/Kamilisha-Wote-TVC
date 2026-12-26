@@ -19,7 +19,7 @@
   <fieldset class="consentbox">
     <legend>Consent to keep their details</legend>
     <div class="consentrow">
-      <p class="small">Tell the applicant what we keep and why: contact details, ID number, education and documents, used only for admission, classes, fees and certificates (<a href="/privacy.html" target="_blank" rel="noopener">privacy notice</a>). The law needs their agreement first.</p>
+      <p class="small">Tell the applicant what we keep and why: contact details, ID number, education and documents, used only for admission, classes, fees and certificates (<a href="/privacy" target="_blank" rel="noopener">privacy notice</a>). The law needs their agreement first.</p>
       <div class="field"><label for="consent_method">How they agreed</label><select id="consent_method" name="consent_method"><% for (const k of ['paper', 'in-person', 'phone', 'whatsapp']) { %><option value="<%= k %>"<%= v.consent_method === k ? ' selected' : '' %>><%= u.consentMethods[k] %></option><% } %></select></div>
     </div>
     <label class="check"><input type="checkbox" name="consent" value="1" required<%= v.consent ? ' checked' : '' %>> The applicant agreed to us keeping and using their details and documents as the privacy notice says.</label>
