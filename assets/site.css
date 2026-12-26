@@ -36,14 +36,14 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,te
 
 /* ---------- Motion ---------- */
 @keyframes kwRise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
-@keyframes kwFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes kwLift{from{transform:translateY(14px)}to{transform:none}}
 @keyframes kwBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @keyframes kwZoom{from{transform:scale(1)}to{transform:scale(1.06)}}
 @keyframes kwPulse{0%{box-shadow:0 0 0 0 rgba(31,107,58,.55),0 12px 28px rgba(0,0,0,.28)}70%{box-shadow:0 0 0 18px rgba(31,107,58,0),0 12px 28px rgba(0,0,0,.28)}100%{box-shadow:0 0 0 0 rgba(31,107,58,0),0 12px 28px rgba(0,0,0,.28)}}
 @keyframes kwSpin{to{transform:rotate(360deg)}}
 @keyframes kwGlow{0%,100%{opacity:.55}50%{opacity:1}}
-body{animation:kwFadeIn .5s ease both}
-.kw-hero-in>*{animation:kwRise .8s cubic-bezier(.2,.7,.2,1) both}
+/* The first screen only slides: fading it in would hide the photo and heading while the page loads */
+.kw-hero-in>*{animation:kwLift .8s cubic-bezier(.2,.7,.2,1) both}
 .kw-hero-in>*:nth-child(2){animation-delay:.12s}.kw-hero-in>*:nth-child(3){animation-delay:.24s}.kw-hero-in>*:nth-child(4){animation-delay:.36s}.kw-hero-in>*:nth-child(5){animation-delay:.48s}.kw-hero-in>*:nth-child(6){animation-delay:.6s}
 .kw-float{animation:kwRise .9s .5s cubic-bezier(.2,.7,.2,1) both,kwBob 5s 1.4s ease-in-out infinite}
 .kw-float+.kw-float{animation-delay:.8s,2.4s}
@@ -109,7 +109,7 @@ a[style*="border-radius:999px"]:hover svg{transform:translateX(3px)}
 .kw-js .kw-wa.kw-show{visibility:visible;opacity:1;transform:none;pointer-events:auto}
 @media (max-width:640px){
   .kw-nav > a[href="apply.html"]{display:none!important}
-  .kw-hero{background:#3A1F0E url(hero-m.jpg) center 84px / 100% auto no-repeat!important}
+  .kw-hero-img{top:84px;right:auto;left:0;width:100%;height:auto}
   .kw-shade{background:linear-gradient(180deg,#3A1F0E 0,#3A1F0E 84px,rgba(58,31,14,0) 110px,rgba(58,31,14,.2) 230px,rgba(58,31,14,.92) 340px,#3A1F0E 384px)!important}
   .kw-hero-box{padding-top:350px!important;padding-bottom:48px!important}
   .kw-hero-box > div{gap:18px!important}

@@ -7,6 +7,7 @@ const config = require('./config');
 const db = require('./db');
 const security = require('./security');
 const visits = require('./visits');
+const pages = require('./pages');
 
 function createApp() {
   const app = express();
@@ -27,7 +28,7 @@ function createApp() {
     },
     hsts: config.production,
   });
-  // The public pages use inline styles, Google Fonts and a map, so they get the other headers but no script policy.
+  // The public pages use inline styles and a map, so they get the other headers but no script policy.
   const siteHelmet = helmet({ contentSecurityPolicy: false, hsts: config.production, crossOriginEmbedderPolicy: false, referrerPolicy: { policy: 'strict-origin-when-cross-origin' } });
 
   // Rate limits for every address: generous for normal browsing, tighter for the admin and portal
@@ -56,7 +57,10 @@ function createApp() {
   app.use(siteHelmet);
   // photos staff add for the gallery and trainer profiles
   app.get('/media/:name', require('./media').serve);
-  app.use('/assets', express.static(path.join(config.siteDir, 'assets'), { maxAge: config.production ? '1d' : 0, index: false, dotfiles: 'deny' }));
+  app.use('/assets', express.static(path.join(config.siteDir, 'assets'), {
+    index: false, dotfiles: 'deny', cacheControl: false,
+    setHeaders: (res, file) => res.set('Cache-Control', pages.cacheControl(file, res.req.query.v)),
+  }));
   const allowed = /^[\w-]+\.(html|txt|xml)$/;
   // The page files carry the GitHub Pages address in their search and sharing tags, the sitemap and robots.txt.
   // On the server those become PUBLIC_URL, so Google and WhatsApp previews point at the real domain.
@@ -66,6 +70,7 @@ function createApp() {
       if (err) return next();
       res.set('Cache-Control', 'public, max-age=' + (config.production ? maxAge : 0));
       if (file.endsWith('.html')) visits.count(req, file);
+      if (file.endsWith('.html')) text = pages.prepare(text);
       res.type(path.extname(file)).send(config.publicUrl ? text.replaceAll(pagesAddress, () => config.publicUrl) : text);
     });
   };
@@ -78,7 +83,7 @@ function createApp() {
     if (!req.accepts('html')) return res.type('text').send('Not found');
     fs.readFile(path.join(config.siteDir, '404.html'), 'utf8', (err, text) => {
       if (err) return res.type('text').send('Page not found');
-      res.type('html').send(text.replace(/<base href="[^"]*">/, '<base href="/">').replaceAll(pagesAddress, () => config.publicUrl || ''));
+      res.type('html').send(pages.prepare(text).replace(/<base href="[^"]*">/, '<base href="/">').replaceAll(pagesAddress, () => config.publicUrl || ''));
     });
   });
 
