@@ -95,6 +95,7 @@ module.exports = function (need) {
     const resultsMod = require('../../results');
     const res2 = await resultsMod.forStudent(s);
     res.render('student', {
+      emails: await require('../../inbox').from(s.email),
       result: res2, certBlockers: resultsMod.blockers(s, fees, res2), PASS: resultsMod.PASS,
       title: s.name, active: 'students', st: s, fees, app, regPaid, courses, intakes, requests, inviteLink,
       statuses: students.statuses, activity: await activityFor('student', s.id), mailReady: mail.mailReady(),

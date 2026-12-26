@@ -43,6 +43,8 @@
         <% if (mailReady) { %><p class="small muted">Sending through <%= smtpHost || 'test mode' %><%= mailFrom ? ', as ' + mailFrom : '' %>.</p><% } else { %>
         <div class="callout gold" style="margin-bottom:14px"><b>Email isn't set up yet.</b><div class="small">The mail login lives only in the server's .env file (SMTP_HOST, SMTP_USER, SMTP_PASS), never here. Ask whoever runs the server.</div></div><% } %>
         <div class="field"><label for="notify_emails">Send staff alerts to</label><input id="notify_emails" name="notify_emails" type="text" value="<%= s.notify_emails %>"><div class="hint">One or more emails, separated by commas.</div></div>
+        <%- sw('inbox_on', 'Show emails from the school inbox in Messages', 'New emails appear within a few minutes. They also stay in the inbox. Newsletters and automatic emails are left out.') %>
+        <p class="small muted" style="margin-top:0"><% if (!inboxReady) { %>The inbox login is not set up on the server yet (SMTP_PASS in .env).<% } else { %>Inbox: <%= inboxAddress %>. <% if (inboxStatus && inboxStatus.error) { %><strong><%= inboxStatus.error %></strong> Last tried <%= u.ago(inboxStatus.checked_at) %>.<% } else if (inboxStatus) { %>Last checked <%= u.ago(inboxStatus.checked_at) %>.<% } else { %>Not checked yet.<% } %><% } %></p>
         <div class="swgrid">
         <fieldset><legend style="font-size:14px;font-family:var(--font)">Alert staff about</legend>
           <%- sw('notify_applications', 'New applications') %>
@@ -59,6 +61,7 @@
           <div class="field"><label for="mail_reply_to">Replies go to</label><input id="mail_reply_to" name="mail_reply_to" type="email" value="<%= s.mail_reply_to %>"></div>
         </div>
         <% if (mailReady) { %><button class="btn secondary small" type="submit" form="test-email">Send me a test email</button><% } %>
+        <% if (inboxReady) { %><button class="btn secondary small" type="submit" form="check-inbox">Check the inbox now</button><% } %>
       </section>
 
       <section class="card" id="security" role="tabpanel" aria-labelledby="tab-security" hidden>
@@ -68,6 +71,7 @@
 
       <div class="savebar"><button class="btn" type="submit">Save settings</button><span class="small muted">Saves every section on this page.</span></div>
     </form>
+    <form id="check-inbox" method="post" action="/admin/settings/check-inbox"><input type="hidden" name="_csrf" value="<%= csrf() %>"></form>
     <form id="test-email" method="post" action="/admin/settings/test-email"><input type="hidden" name="_csrf" value="<%= csrf() %>"></form>
 
     <section class="card" id="system" role="tabpanel" aria-labelledby="tab-system" hidden>

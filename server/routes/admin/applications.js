@@ -112,7 +112,7 @@ module.exports = function (need) {
     const studentRec = (await db.one('SELECT id, admission_no, admission_sent_at FROM students WHERE application_id = ?', a.id)) || null;
     const regPaid = await require('../../students').registrationPaid({ application_id: a.id, student_id: studentRec && studentRec.id, course: a.course });
     const intakes = await db.all('SELECT name FROM intakes ORDER BY is_open DESC, id DESC');
-    res.render('application', { title: a.name, active: 'applications', a, course, templates, payments, paid, staff, others, neighbours, studentRec, regPaid, intakes, docs: await documents.list({ applicationId: a.id, studentId: studentRec && studentRec.id }), kinds: documents.kinds, activity: await activityFor('application', a.id), mailReady: mail.mailReady(), purposes: util.paymentPurposes, methods: util.paymentMethods });
+    res.render('application', { emails: await require('../../inbox').from(a.email), title: a.name, active: 'applications', a, course, templates, payments, paid, staff, others, neighbours, studentRec, regPaid, intakes, docs: await documents.list({ applicationId: a.id, studentId: studentRec && studentRec.id }), kinds: documents.kinds, activity: await activityFor('application', a.id), mailReady: mail.mailReady(), purposes: util.paymentPurposes, methods: util.paymentMethods });
   });
 
   router.post('/:id/documents', need('applications.edit'), load, (req, res) =>

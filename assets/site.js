@@ -18,7 +18,7 @@ document.documentElement.classList.add('kw-js');
    If the server cannot be reached (for example the GitHub Pages copy), the form is emailed through
    FormSubmit (formsubmit.co) instead. To change that inbox, change the address below. */
 window.KW_API = window.KW_API || '/api';
-window.KW_EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/kamilishawote@gmail.com';
+window.KW_EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/admission@kamilishawote.co.ke';
 window.kwEmail = function (subject, fields) {
   var body = { _subject: subject, _template: 'table', _captcha: 'false' };
   for (var k in fields) if (fields[k]) body[k] = fields[k];
@@ -114,7 +114,8 @@ window.kwSend = function (kind, data, subject, fields) {
   var money = function (cur, n) { return cur + ' ' + Number(n).toLocaleString('en-KE'); };
   // escapes text for HTML, quotes included, so values are safe inside attributes too
   var esc = function (t) { return (t == null ? '' : String(t)).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  fetch(window.KW_API + '/site', { headers: { Accept: 'application/json' } })
+  // low priority: the page is already complete without this, so it must not compete with the pictures and fonts
+  fetch(window.KW_API + '/site', { headers: { Accept: 'application/json' }, priority: 'low' })
     .then(function (r) { return /json/.test(r.headers.get('content-type') || '') && r.ok ? r.json() : null; })
     .then(function (site) {
       if (!site) return;
