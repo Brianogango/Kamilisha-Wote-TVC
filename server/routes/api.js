@@ -7,6 +7,7 @@ const settings = require('../settings');
 const mail = require('../mail');
 const auth = require('../auth');
 const config = require('../config');
+const media = require('../media');
 const { cleanLink } = require('../pages');
 const { clean, toInt, makeRef, fillTemplate, templateVars, paymentPurposes, CONSENT_VERSION, REGISTRATION } = require('../util');
 
@@ -51,6 +52,7 @@ router.get('/site', async (req, res) => {
       paybill: s.paybill || null, till: s.till || null, account: s.account_format,
       bank: s.bank_account ? { name: s.bank_name, branch: s.bank_branch, accountName: s.bank_account_name, account: s.bank_account } : null, currency: s.currency, rules: s.fee_rules.split('\n').map(x => x.trim()).filter(Boolean) },
     showFees, courses, intakes,
+    photos: Object.fromEntries(media.PLACES.filter(p => s['photo_' + p.key]).map(p => [p.key, '/media/' + s['photo_' + p.key]])),
   });
 });
 

@@ -239,3 +239,28 @@ document.addEventListener('change', function (e) {
   sel.addEventListener('change', show);
   show();
 })();
+
+/* Photos for the website: a big phone photo is made smaller before it is sent, so uploads are quick and
+   visitors use little data. It also leaves out the place where the photo was taken. Small ones go as they are. */
+document.addEventListener('change', function (e) {
+  var input = e.target, file = input.files && input.files[0];
+  if (!input.matches || !input.matches('input[type=file][data-shrink]') || !file) return;
+  if (!/^image\/(jpeg|png)$/.test(file.type) || file.size < 300 * 1024 || !window.createImageBitmap || !window.DataTransfer) return;
+  var buttons = input.form ? input.form.querySelectorAll('button[type=submit]') : [];
+  buttons.forEach(function (b) { b.disabled = true; });
+  createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (pic) {
+    var k = Math.min(1, 1600 / Math.max(pic.width, pic.height));
+    var c = document.createElement('canvas');
+    c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
+    var g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(pic, 0, 0, c.width, c.height);
+    return new Promise(function (done) { c.toBlob(done, 'image/jpeg', 0.82); });
+  }).then(function (blob) {
+    if (!blob || blob.size >= file.size || input.files[0] !== file) return;
+    var dt = new DataTransfer();
+    dt.items.add(new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+    input.files = dt.files;
+  }).catch(function () { /* the original is sent instead */ })
+    .then(function () { buttons.forEach(function (b) { b.disabled = false; }); });
+});

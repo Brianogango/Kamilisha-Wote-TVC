@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('../../db');
 const media = require('../../media');
 const security = require('../../security');
+const settings = require('../../settings');
 const { clean, toInt } = require('../../util');
 
 const router = express.Router();
@@ -16,7 +17,9 @@ router.get('/', async (req, res) => {
   const trainers = await db.all('SELECT * FROM trainers ORDER BY sort_order, name');
   const categories = [...new Set(['Tailoring', 'Music', 'Arts', 'Languages', 'Ministry', 'Events', 'Graduation', ...photos.map(p => p.category)])];
   const courses = (await db.all('SELECT name FROM courses ORDER BY sort_order, name')).map(c => c.name);
-  res.render('content', { title: 'Website news, photos and trainers', active: 'content', posts, photos, trainers, categories, courses });
+  const s = await settings.all();
+  const places = media.PLACES.map(p => ({ ...p, photo: s['photo_' + p.key] || null }));
+  res.render('content', { title: 'Website news, photos and trainers', active: 'content', places, posts, photos, trainers, categories, courses });
 });
 
 /* ---------- News and events ---------- */
@@ -84,6 +87,29 @@ router.post('/photos/:id', async (req, res) => {
     clean(req.body.category, 40) || p.category, clean(req.body.caption, 150) || null, req.body.published === '1', toInt(req.body.sort_order) || 99, p.id);
   req.flash('Saved.');
   back(res, 'gallery');
+});
+
+/* ---------- Pictures on the pages ---------- */
+
+router.post('/pictures/:key', async (req, res) => {
+  const place = media.PLACES.find(p => p.key === req.params.key);
+  if (!place) return back(res, 'pictures');
+  if (req.uploadError) { req.flash(req.uploadError, 'warn'); return back(res, 'pictures'); }
+  const setting = 'photo_' + place.key, old = await settings.get(setting);
+  if (req.body.remove === '1') {
+    await settings.set({ [setting]: '' });
+    media.remove(old);
+    await security.audit(req, 'content.deleted', 'picture: ' + place.label);
+    req.flash(`${place.label}: back to the built-in picture.`);
+    return back(res, 'pictures');
+  }
+  const saved = media.save(req.file);
+  if (saved.error) { req.flash(saved.error, 'warn'); return back(res, 'pictures'); }
+  try { await settings.set({ [setting]: saved.name }); } catch (e) { media.remove(saved.name); throw e; }
+  media.remove(old);
+  await security.audit(req, 'content.saved', 'picture: ' + place.label);
+  req.flash(`${place.label}: your photo is on the website.`);
+  back(res, 'pictures');
 });
 
 /* ---------- Trainers ---------- */

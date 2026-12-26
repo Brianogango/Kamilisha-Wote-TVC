@@ -7,6 +7,20 @@ const crypto = require('crypto');
 const config = require('./config');
 const { sniff } = require('./documents');
 
+/* Pictures on the pages that staff can replace, and the picture each one shows until they do.
+   The file name of an uploaded one is kept in the settings under "photo_" + its key. The courses use their slug. */
+const PLACES = [
+  { key: 'home-top', label: 'Home page, top', now: 'hero-550.webp' },
+  { key: 'home-learners', label: 'Home page, "Open to all learners"', now: 'painting-class-324.webp' },
+  { key: 'tailoring', label: 'Tailoring and Dressmaking', now: 'tailoring-480.webp' },
+  { key: 'music', label: 'Music and Audio Production', now: 'music-card-480.webp' },
+  { key: 'painting', label: 'Painting and Fine Arts', now: 'painting-480.webp' },
+  { key: 'languages', label: 'German, French and English', now: 'languages-card-466.webp' },
+  { key: 'sign-language', label: 'Kenyan Sign Language', now: 'sign-card-375.webp' },
+  { key: 'event-decor', label: 'Art of Event Decor', now: 'decor-480.webp' },
+  { key: 'ministry', label: 'Ministry and Leadership', now: 'ministry-card-423.webp' },
+];
+
 const dir = () => path.join(config.dataDir, 'media');
 const NAME = /^[a-f0-9]{36}\.(jpg|png)$/;
 
@@ -35,4 +49,4 @@ function serve(req, res, next) {
   res.sendFile(path.join(dir(), name), { maxAge: config.production ? '30d' : 0, immutable: config.production, dotfiles: 'deny' }, err => { if (err) next(); });
 }
 
-module.exports = { save, remove, serve, NAME };
+module.exports = { save, remove, serve, NAME, PLACES };

@@ -168,3 +168,52 @@ button.kw-busy::after{content:"";width:18px;height:18px;box-sizing:border-box;bo
   .kw-cta .kw-cta-wa{background:#1F6B3A;color:#FFFFFF}
   .kw-has-cta .kw-wa{display:none}
 }
+
+/* ---------- Home page ---------- */
+#faq summary{list-style:none;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+#faq summary::-webkit-details-marker{display:none}
+#faq summary::after{content:"+";flex:none;font:500 26px/1 Inter,sans-serif;color:#8A5E00}
+#faq details[open] summary::after{content:"\2212"}
+/* on phones each course is a short row with a small picture, so all of them fit in a few screens */
+@media (max-width:640px){
+  .kw-courses{gap:14px!important}
+  .kw-course{flex-direction:row!important;border-radius:18px!important}
+  .kw-course > div:first-child{flex:0 0 112px}
+  .kw-course > div:first-child img{height:100%!important;min-height:150px;position:absolute;inset:0}
+  .kw-course > div:last-child{padding:14px 16px 8px!important;gap:5px!important;min-width:0}
+  .kw-course > div:last-child > a{font-size:17px!important;line-height:1.25!important}
+  .kw-course > div:last-child > div{font-size:14px!important}
+  .kw-course > div:last-child > div:last-child{padding-top:4px!important;border-top:0!important}
+  .kw-course img[src*="ministry"]{object-position:88% 40%!important}
+  .kw-course img[src*="music"]{object-position:16% 40%!important}
+  .kw-why{min-height:340px!important}
+}
+
+/* ---------- Courses page: short rows on phones, like the home page ---------- */
+@media (max-width:640px){
+  .kw-crow{flex-direction:row!important}
+  .kw-crow > div:first-child{flex:0 0 112px}
+  .kw-crow > div:first-child img{position:absolute;inset:0;height:100%!important;min-height:150px}
+  .kw-crow > div:last-child{padding:14px 16px 12px!important;gap:5px!important;min-width:0}
+  .kw-crow > div:last-child > div:last-child{padding-top:4px!important}
+  .kw-crow img[src*="ministry"]{object-position:88% 40%!important}
+  .kw-crow img[src*="music"]{object-position:16% 40%!important}
+}
+
+/* ---------- About page: the values sit two to a row on phones ---------- */
+@media (max-width:640px){
+  .kw-values{grid-template-columns:1fr 1fr!important;gap:10px!important}
+  .kw-values > div{padding:16px!important;gap:6px!important;border-radius:16px!important}
+  .kw-values > div > div:first-child{font-size:15px!important}
+  .kw-values > div > div:last-child{font-size:14px!important}
+}
+
+/* ---------- Careers page: shorter pictures on phones ---------- */
+@media (max-width:640px){
+  .kw-path > img{flex:0 0 100%!important;width:100%!important;height:150px!important;min-height:0!important;object-position:50% 25%}
+  .kw-path > div{padding:20px 22px 24px!important;flex-basis:auto!important}
+}
+
+/* ---------- A photo from the admin can have any shape, so it is cropped to fill the space ---------- */
+.kw-hero-img.kw-own{width:68%;object-fit:cover}
+@media (max-width:640px){.kw-hero-img.kw-own{width:100%;height:290px}}
