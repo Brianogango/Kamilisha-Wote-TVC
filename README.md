@@ -45,8 +45,8 @@ The admin page "Website visits" shows how often each page was opened and whether
 
 ## How forms work
 On the Node.js server, every form is saved in the admin and staff get an email alert. On a static host without the server, forms go two ways:
-1. **Email.** Each submission is emailed to kamilishawote@gmail.com through FormSubmit (formsubmit.co), a free form-to-email service. No account is needed.
-   - The very first time the live site sends a form, FormSubmit emails an activation link to kamilishawote@gmail.com. Click it once. Until then, no applications are delivered by email.
+1. **Email.** Each submission is emailed to admission@kamilishawote.co.ke through FormSubmit (formsubmit.co), a free form-to-email service. No account is needed.
+   - The very first time the live site sends a form, FormSubmit emails an activation link to admission@kamilishawote.co.ke. Click it once. Until then, no applications are delivered by email.
    - To use a different inbox, change the address at the bottom of assets/site.js (KW_EMAIL_ENDPOINT).
    - Emails stay in that Gmail inbox. Make a Gmail label or filter for "New application" to keep them together.
 2. **WhatsApp.** After submitting, the learner gets a "Send on WhatsApp" button with their details already filled in, addressed to 0708 219 112.

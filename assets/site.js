@@ -18,7 +18,7 @@ document.documentElement.classList.add('kw-js');
    If the server cannot be reached (for example the GitHub Pages copy), the form is emailed through
    FormSubmit (formsubmit.co) instead. To change that inbox, change the address below. */
 window.KW_API = window.KW_API || '/api';
-window.KW_EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/kamilishawote@gmail.com';
+window.KW_EMAIL_ENDPOINT = 'https://formsubmit.co/ajax/admission@kamilishawote.co.ke';
 window.kwEmail = function (subject, fields) {
   var body = { _subject: subject, _template: 'table', _captcha: 'false' };
   for (var k in fields) if (fields[k]) body[k] = fields[k];
