@@ -158,6 +158,14 @@ window.kwSend = function (kind, data, subject, fields) {
           });
         }
       }
+      // course fees on the home page. When the admin hides fees, the static amounts go too.
+      var lowest = null;
+      site.courses.forEach(function (c) { if (c.fees && c.fees.full != null && (lowest === null || Number(c.fees.full) < lowest)) lowest = Number(c.fees.full); });
+      document.querySelectorAll('[data-kw-fee]').forEach(function (el) {
+        var c = site.courses.filter(function (x) { return x.slug === el.getAttribute('data-kw-fee'); })[0];
+        el.textContent = site.showFees && c && c.fees && c.fees.full != null ? money(cur, c.fees.full) : 'Ask us for the fee';
+      });
+      document.querySelectorAll('[data-kw="lowest-fee"]').forEach(function (el) { el.textContent = site.showFees && lowest !== null ? 'Courses from ' + money(cur, lowest) : 'Affordable fees'; });
       // fee table on the printable fee structure
       var t = document.querySelector('[data-kw-fees-table] tbody');
       if (t && site.showFees) {
