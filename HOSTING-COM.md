@@ -110,7 +110,8 @@ If `www.kamilishawote.co.ke` does not open the site, add a redirect to `https://
 - The home page opens, `http://` turns into `https://`, and you can sign in at `/admin`.
 - **Settings > System** shows the database as connected, and **Your internet address** matches what a "what is my IP" site shows.
   This matters: the limits on wrong passwords and on forms work per address. If it is a different address, everyone may share one limit. Change `TRUST_PROXY` to 2 in `.env`, restart and look again. If it is still wrong, set it back to 1 and ask support how the visitor's address is passed to Node.js apps before you announce the site.
-- **Settings > Email**: send a test email. If it fails, ask support to allow `smtp.gmail.com` port 465, or make a mailbox under **Emails** and use its SMTP details in `.env`.
+- **Settings > Email**: send a test email. If it fails, ask support to allow `smtp.gmail.com` port 465, or make a mailbox under **Emails** and use its SMTP details in `.env` (also `IMAP_HOST`, so its emails show in the admin).
+- **Settings > Email**: press **Check the inbox now**. New emails to the school then appear under **Messages**. If it says the mail server could not be reached, ask support to allow `imap.gmail.com` port 993.
 - Upload a photo and a PDF of a few MB to a test application.
 
 ## 9. Nightly backups

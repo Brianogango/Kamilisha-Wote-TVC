@@ -17,6 +17,7 @@ const defaults = {
   notify_applications: '1',
   notify_messages: '1',
   notify_payments: '1',
+  inbox_on: '1',
   auto_reply: '1',
   mail_from_name: 'Kamilisha Wote',
   mail_reply_to: 'kamilishawote@gmail.com',

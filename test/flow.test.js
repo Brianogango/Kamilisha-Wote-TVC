@@ -5,6 +5,9 @@
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'mysql://kamilisha:devpass@127.0.0.1:3306/kamilisha_test';
 if (!/test/.test(process.env.DATABASE_URL)) throw new Error('TEST_DATABASE_URL must name a test database (its name should contain "test")');
 process.env.MAIL_TRANSPORT = 'memory';
+process.env.IMAP_HOST = 'imap.invalid';
+process.env.IMAP_USER = 'kamilishawote@gmail.com';
+process.env.IMAP_PASS = 'not-used';
 process.env.RATE_LIMIT_SCALE = '10'; // the whole run comes from one address in well under a minute
 process.env.APP_SECRET = 'test-secret-for-the-test-run-only-1234567890';
 // uploaded documents go to a throwaway folder
@@ -879,4 +882,70 @@ test('student requests are carried out or declined from the admin, and refunds c
   await staff.post(`/admin/students/${st.id}/change`, { action: 'withdraw' }, '/admin/students/' + st.id);
   assert.equal((await db.one('SELECT status FROM students WHERE id = ?', st.id)).status, 'left');
   assert.equal((await stu.req('/portal')).status, 302);
+});
+
+/** Stands in for the Gmail connection: a list of { uid, seen, days, raw }. */
+function fakeInbox(emails, uidValidity = 7n) {
+  return {
+    on() {}, async connect() {}, async logout() {}, close() {},
+    async mailboxOpen(name, opts) { assert.equal(name, 'INBOX'); assert.equal(opts.readOnly, true); return { uidValidity, uidNext: Math.max(0, ...emails.map(e => e.uid)) + 1 }; },
+    async search(q) {
+      if (q.uid) { // like a real server, "n:*" gives the newest email even when it is older than n
+        const from = Number(q.uid.split(':')[0]), top = Math.max(...emails.map(e => e.uid));
+        return emails.map(e => e.uid).filter(n => n >= from || n === top);
+      }
+      return emails.filter(e => !e.seen && Date.now() - (e.days || 0) * 86400000 >= q.since).map(e => e.uid);
+    },
+    async fetchOne(uid) { const e = emails.find(x => x.uid === Number(uid)); return { uid: e.uid, internalDate: new Date(Date.now() - (e.days || 0) * 86400000), source: Buffer.from(e.raw.replace(/\n/g, '\r\n')) }; },
+  };
+}
+
+test('emails to the school inbox appear in Messages, once, without newsletters or automatic emails', async () => {
+  const inbox = require('../server/inbox');
+  const email = (from, subject, id, extra = '', body = 'Hello') => `From: ${from}\nTo: kamilishawote@gmail.com\nSubject: ${subject}\nMessage-ID: <${id}@mail.example>\n${extra}\n${body}\n`;
+  const applicant = await db.one("SELECT * FROM applications WHERE ref = ?", ref);
+  const list = [
+    { uid: 1, days: 40, raw: email('Old <old@example.com>', 'Too old', 'a1') },
+    { uid: 2, seen: true, raw: email('Read <read@example.com>', 'Already read', 'a2') },
+    { uid: 3, raw: email(`Amina W <${applicant.email.toUpperCase()}>`, 'My certificates', 'a3', 'Content-Type: multipart/mixed; boundary=B\n', '--B\nContent-Type: text/html\n\n<style>p{}</style><p>See attached</p><script>alert(1)</script>\n--B\nContent-Type: application/pdf; name="kcse.pdf"\nContent-Disposition: attachment; filename="kcse.pdf"\n\nx\n--B--') },
+    { uid: 4, raw: email('Shop <news@shop.example>', 'Sale', 'a4', 'List-Unsubscribe: <https://shop.example/u>\n') },
+    { uid: 5, raw: email('Google <no-reply@accounts.google.com>', 'Security code 123456', 'a5') },
+    { uid: 6, raw: email('Kamilisha Wote <kamilishawote@gmail.com>', 'New application: Painting', 'a6') },
+  ];
+  assert.deepEqual(await inbox.check({ client: fakeInbox(list) }), { added: 1 });
+  const m = await db.one("SELECT * FROM messages WHERE subject = 'My certificates'");
+  assert.equal(m.status, 'new');
+  assert.equal(m.student_id, null, 'an email is never tied to a student record by itself');
+  assert.equal(m.body, 'See attached');
+
+  // later emails come in even if someone has already read them in Gmail; nothing comes in twice
+  list.push({ uid: 9, seen: true, raw: email('Visitor <visitor@example.com>', '=?UTF-8?B?PGI+SGk8L2I+?=', 'a9', '', '<img src=x onerror=alert(1)> question') });
+  assert.deepEqual(await inbox.check({ client: fakeInbox(list) }), { added: 1 });
+  assert.deepEqual(await inbox.check({ client: fakeInbox(list) }), { added: 0 });
+  // the mail server renumbered everything: start again, still nothing twice
+  assert.deepEqual(await inbox.check({ client: fakeInbox(list, 8n) }), { added: 0 });
+
+  const page = await staff.req('/admin/messages/' + m.id);
+  assert.equal(page.status, 200);
+  assert.match(page.text_, /kcse\.pdf/);
+  assert.match(page.text_, new RegExp(ref));
+  assert.match(page.text_, /value="Re: My certificates"/);
+  assert.match((await staff.req('/admin/applications/' + applicant.id)).text_, new RegExp(`/admin/messages/${m.id}"`));
+  const only = (await staff.req('/admin/messages?kind=email')).text_;
+  assert.ok(only.includes('My certificates') && only.includes('&lt;b&gt;Hi&lt;/b&gt;') && !only.includes('<img src=x'));
+  assert.ok(!(await staff.req('/admin/messages?kind=enquiry')).text_.includes('My certificates'));
+
+  // the answer stays in the same conversation
+  mail.outbox.length = 0;
+  await staff.post(`/admin/messages/${m.id}/email`, { to: m.email, subject: 'Re: My certificates', body: 'Thank you' }, '/admin/messages/' + m.id);
+  assert.equal(mail.outbox[0].inReplyTo, '<a3@mail.example>');
+
+  // a deleted email does not come back
+  await staff.post(`/admin/messages/${m.id}/delete`, {}, '/admin/messages/' + m.id);
+  assert.deepEqual(await inbox.check({ client: fakeInbox(list, 9n) }), { added: 0 });
+
+  // a refused password is explained in Settings, and does not stop the app
+  const refused = Object.assign(fakeInbox([]), { async connect() { throw Object.assign(new Error('no'), { authenticationFailed: true }); } });
+  assert.equal((await inbox.check({ client: refused })).refused, true);
+  assert.match((await staff.req('/admin/settings')).text_, /refused the sign-in/);
 });

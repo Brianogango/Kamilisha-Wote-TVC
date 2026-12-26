@@ -4,6 +4,7 @@ const settings = require('../../settings');
 const db = require('../../db');
 const migrate = require('../../migrate');
 const mail = require('../../mail');
+const inbox = require('../../inbox');
 const config = require('../../config');
 const { clean, fileSize } = require('../../util');
 const security = require('../../security');
@@ -31,7 +32,8 @@ async function systemInfo(req) {
 router.get('/', async (req, res) => {
   res.render('settings', {
     title: 'Settings', active: 'settings', mailReady: mail.mailReady(),
-    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl, system: await systemInfo(req),
+    smtpHost: config.smtp.host, mailFrom: config.mailFrom, publicUrl: config.publicUrl,
+    inboxReady: inbox.ready(), inboxAddress: config.imap.user, inboxStatus: await inbox.status(), system: await systemInfo(req),
   });
 });
 
@@ -61,6 +63,7 @@ router.post('/', async (req, res) => {
     notify_applications: flag(b.notify_applications),
     notify_messages: flag(b.notify_messages),
     notify_payments: flag(b.notify_payments),
+    inbox_on: flag(b.inbox_on),
     auto_reply: flag(b.auto_reply),
     auto_admission_message: flag(b.auto_admission_message),
     mail_from_name: clean(b.mail_from_name, 80) || 'Kamilisha Wote',
@@ -77,6 +80,16 @@ router.post('/', async (req, res) => {
 router.post('/test-email', async (req, res) => {
   const err = await mail.send({ to: req.user.email, subject: 'Test email from the Kamilisha Wote admin', text: 'Email sending works. You can reply to applicants from the admin.' });
   req.flash(err ? 'Test failed. ' + err : 'Test email sent to ' + req.user.email + '.', err ? 'error' : 'ok');
+  res.redirect('/admin/settings#email');
+});
+
+router.post('/check-inbox', async (req, res) => {
+  if (!inbox.ready()) req.flash('The inbox login is not set up on the server yet.', 'warn');
+  else if (await settings.get('inbox_on') !== '1') req.flash('Turn on "Show emails from the school inbox in Messages" and save first.', 'warn');
+  else {
+    const r = await inbox.check();
+    req.flash(r.error || (r.added ? `${r.added} new ${r.added === 1 ? 'email' : 'emails'} added to Messages.` : 'The inbox works. No new emails.'), r.error ? 'error' : 'ok');
+  }
   res.redirect('/admin/settings#email');
 });
 
