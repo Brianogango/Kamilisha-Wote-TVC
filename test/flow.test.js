@@ -773,6 +773,23 @@ test('staff publish news, events, photos and trainers to the website', async () 
   await staff.post(`/admin/content/posts/${post.id}`, { delete: '1' }, '/admin/content');
   assert.equal(JSON.parse((await new Browser().req('/api/content')).text_).events.length, 0);
 
+  // a photo for a course replaces its picture on the website, and removing it brings the first one back
+  const photosNow = async () => JSON.parse((await new Browser().req('/api/site')).text_).photos;
+  assert.deepEqual(await photosNow(), {});
+  await staff.upload('/admin/content/pictures/tailoring', {}, { data: Buffer.from('not a picture'), type: 'image/png', name: 'x.png' }, '/admin/content');
+  assert.deepEqual(await photosNow(), {}, 'only real pictures are accepted');
+  await staff.upload('/admin/content/pictures/tailoring', {}, { data: png, type: 'image/png', name: 'a.png' }, '/admin/content');
+  const first = (await photosNow()).tailoring;
+  assert.equal((await new Browser().req(first)).status, 200);
+  await staff.upload('/admin/content/pictures/tailoring', {}, { data: png, type: 'image/png', name: 'b.png' }, '/admin/content');
+  const second = (await photosNow()).tailoring;
+  assert.notEqual(second, first);
+  assert.equal((await new Browser().req(first)).status, 404, 'the replaced photo is deleted');
+  await staff.upload('/admin/content/pictures/no-such-place', {}, { data: png, type: 'image/png', name: 'c.png' }, '/admin/content');
+  await staff.upload('/admin/content/pictures/tailoring', { remove: '1' }, null, '/admin/content');
+  assert.deepEqual(await photosNow(), {});
+  assert.equal((await new Browser().req(second)).status, 404);
+
   // the bursar cannot change the website or results
   const bursar = new Browser();
   await bursar.post('/admin/login', { email: 'bursar@example.com', password: 'bursar password 1' }, '/admin/login');

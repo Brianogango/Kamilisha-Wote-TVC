@@ -62,12 +62,11 @@ Email only works once the site is hosted on the internet. It does not work in th
 The admin and portal need the Node.js server: shared hosting with Node.js 22 (see HOSTING-COM.md or SHARED-HOSTING.md) or a VPS (see DEPLOY.md). Without the server, the pages alone can still go on any static host (GitHub Pages, Netlify, Cloudflare Pages), but there is then no admin.
 
 ## Details you can add later
-Course fees, the registration fee, the Paybill or bank account, intakes and notices are set in the admin (Courses and fees, Intakes, Settings) and appear on the pages automatically. Other details are still in the pages:
+Course fees, course length, class times, the registration fee, the Paybill or bank account, office hours, intakes, notices, trainers and photos are set in the admin (Courses and fees, Intakes, Settings, Website content) and appear on the pages automatically. Other details are still in the pages:
 - Start dates, open day and graduation dates (intakes.html, news.html)
 - Materials lists and rules (print-joining.html, print-rules.html)
-- Trainer names and photos (about.html)
 
-Photos and the logo were cut from the course posters. Swap in the original logo file and real photos of the institute when you have them (same file names in assets/). Then make the small copies the pages show:
+Photos and the logo were cut from the course posters. Upload real photos in the admin (Website content, Course and home pictures). To change the built-in ones or the logo instead, swap the files in assets/ under the same names. Then make the small copies the pages show:
 
 ```bash
 npm install --no-save sharp

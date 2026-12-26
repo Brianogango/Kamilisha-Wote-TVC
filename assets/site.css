@@ -213,3 +213,7 @@ button.kw-busy::after{content:"";width:18px;height:18px;box-sizing:border-box;bo
   .kw-path > img{flex:0 0 100%!important;width:100%!important;height:150px!important;min-height:0!important;object-position:50% 25%}
   .kw-path > div{padding:20px 22px 24px!important;flex-basis:auto!important}
 }
+
+/* ---------- A photo from the admin can have any shape, so it is cropped to fill the space ---------- */
+.kw-hero-img.kw-own{width:68%;object-fit:cover}
+@media (max-width:640px){.kw-hero-img.kw-own{width:100%;height:290px}}

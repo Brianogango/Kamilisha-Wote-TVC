@@ -166,6 +166,47 @@ window.kwSend = function (kind, data, subject, fields) {
         el.textContent = site.showFees && c && c.fees && c.fees.full != null ? money(cur, c.fees.full) : 'Ask us for the fee';
       });
       document.querySelectorAll('[data-kw="lowest-fee"]').forEach(function (el) { el.textContent = site.showFees && lowest !== null ? 'Courses from ' + money(cur, lowest) : 'Affordable fees'; });
+      // class times and course length, as typed under Courses and fees in the admin
+      ['classes', 'duration'].forEach(function (key) {
+        document.querySelectorAll('[data-kw-' + key + ']').forEach(function (el) {
+          var c = site.courses.filter(function (x) { return x.slug === el.getAttribute('data-kw-' + key); })[0];
+          if (c && c[key]) el.textContent = c[key];
+        });
+      });
+      // sentences about every course: "12 weeks", or from the shortest to the longest when they differ
+      var days = { day: 1, week: 7, month: 30, year: 365 };
+      var lengths = site.courses.map(function (c) { var m = /(\d+)\s*(day|week|month|year)s?/i.exec(c.duration || ''); return m && { n: Number(m[1]), unit: m[2].toLowerCase() }; })
+        .filter(Boolean).sort(function (a, b) { return a.n * days[a.unit] - b.n * days[b.unit]; });
+      if (lengths.length) {
+        var min = lengths[0], max = lengths[lengths.length - 1];
+        var say = function (l) { return l.n + ' ' + l.unit + (l.n === 1 ? '' : 's'); };
+        var length = say(min) === say(max) ? say(min) : min.unit === max.unit ? min.n + ' to ' + say(max) : say(min) + ' to ' + say(max);
+        document.querySelectorAll('[data-kw="length"]').forEach(function (el) { el.textContent = length; });
+      }
+      if (site.officeHours) document.querySelectorAll('[data-kw="office-hours"]').forEach(function (el) {
+        el.textContent = site.officeHours.replace(/\.\s*$/, '');
+        if (el.parentNode.hidden) el.parentNode.hidden = false;
+      });
+      // photos uploaded in the admin take the place of the picture for that course or for the home page
+      var photos = site.photos || {}, base = String(window.KW_API).replace(/\/api\/?$/, '');
+      var slots = { hero: 'home-top', 'hero-m': 'home-top', painting: 'painting', decor: 'event-decor', tailoring: 'tailoring', ministry: 'ministry', music: 'music', sign: 'sign-language', languages: 'languages' };
+      var ready = function (slot, use) {
+        if (!/^\/media\/[a-f0-9]{36}\.(jpg|png)$/.test(photos[slot] || '')) return;
+        var pic = new Image();
+        pic.onload = function () { use(base + photos[slot]); }; // a photo that does not load leaves the old picture in place
+        pic.src = base + photos[slot];
+      };
+      document.querySelectorAll('main img').forEach(function (img) {
+        var m = /assets\/(hero-m|hero|painting|decor|tailoring|ministry|music|sign|languages)(-card)?-\d+\.webp/.exec(img.getAttribute('src') || '');
+        if (m) ready(slots[m[1]], function (url) {
+          if (img.parentNode.tagName === 'PICTURE') img.parentNode.querySelectorAll('source').forEach(function (s) { s.remove(); });
+          img.removeAttribute('srcset'); img.removeAttribute('sizes'); img.src = url; img.classList.add('kw-own');
+          if (img.closest('#kw-news')) img.alt = '';
+          var big = img.closest('[data-src]');
+          if (big) big.setAttribute('data-src', url);
+        });
+      });
+      document.querySelectorAll('.kw-why').forEach(function (el) { ready('home-learners', function (url) { el.style.backgroundImage = 'url("' + url + '")'; }); });
       // fee table on the printable fee structure
       var t = document.querySelector('[data-kw-fees-table] tbody');
       if (t && site.showFees) {

@@ -1,9 +1,10 @@
 <%- include('partials/top') %>
-<div class="pagehead"><div><h1>Website news, photos and trainers</h1><p>What you publish here shows on the News, Gallery and About pages within a minute. Drafts stay hidden.</p></div></div>
+<div class="pagehead"><div><h1>Website news, photos and trainers</h1><p>What you publish here shows on the website within a minute. Drafts stay hidden.</p></div></div>
 
-<section class="card tabcard" aria-label="News and events, gallery and trainers">
+<section class="card tabcard" aria-label="News and events, pictures, gallery and trainers">
   <div class="tabs" role="tablist" data-tabs>
     <button type="button" role="tab" id="t-news" aria-controls="news" aria-selected="true">News and events<span class="n"><%= posts.length %></span></button>
+    <button type="button" role="tab" id="t-pic" aria-controls="pictures">Course and home pictures</button>
     <button type="button" role="tab" id="t-gal" aria-controls="gallery">Gallery<span class="n"><%= photos.length %></span></button>
     <button type="button" role="tab" id="t-tr" aria-controls="trainers">Trainers<span class="n"><%= trainers.length %></span></button>
   </div>
@@ -35,6 +36,24 @@
     </div>
   </div>
 
+  <!-- Pictures on the pages -->
+  <div role="tabpanel" id="pictures" aria-labelledby="t-pic" hidden>
+    <p class="small muted">A course photo shows everywhere that course appears on the website. JPG or PNG, up to 5 MB, and wide photos fit best. Anyone can see them, so only use ones the people in them agreed to.</p>
+    <div class="photogrid">
+    <% for (const p of places) { %>
+      <form method="post" action="/admin/content/pictures/<%= p.key %>" enctype="multipart/form-data" class="photo">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <img src="<%= p.photo ? '/media/' + p.photo : '/assets/' + p.now %>" alt="" loading="lazy">
+        <b class="small"><%= p.label %></b>
+        <span><span class="badge <%= p.photo ? 'b-verified' : 'b-new' %>"><%= p.photo ? 'Your photo' : 'Built-in picture' %></span></span>
+        <label class="sr" for="pp-<%= p.key %>">New photo for <%= p.label %></label><input id="pp-<%= p.key %>" name="file" type="file" accept="image/jpeg,image/png" data-shrink style="max-width:100%">
+        <div class="row" style="gap:6px"><button class="btn small" type="submit">Upload</button>
+          <% if (p.photo) { %><button class="btn danger small" type="submit" name="remove" value="1" data-confirm="Take this photo off the website?">Remove</button><% } %></div>
+      </form>
+    <% } %>
+    </div>
+  </div>
+
   <!-- Gallery -->
   <div role="tabpanel" id="gallery" aria-labelledby="t-gal" hidden>
     <div class="split content-split">
@@ -60,7 +79,7 @@
       <form method="post" action="/admin/content/photos/new" enctype="multipart/form-data" class="card soft" aria-labelledby="h-newphoto">
         <input type="hidden" name="_csrf" value="<%= csrf() %>">
         <div class="shead"><span class="sicon green"><%- u.icon('upload') %></span><h2 id="h-newphoto">Add a photo</h2></div>
-        <div class="field"><label for="np-file">Photo</label><input id="np-file" name="file" type="file" accept="image/jpeg,image/png" required><div class="hint">JPG or PNG, up to 5 MB. Anyone can see website photos, so only use ones the people in them agreed to.</div></div>
+        <div class="field"><label for="np-file">Photo</label><input id="np-file" name="file" type="file" accept="image/jpeg,image/png" data-shrink required><div class="hint">JPG or PNG, up to 5 MB. Anyone can see website photos, so only use ones the people in them agreed to.</div></div>
         <div class="field"><label for="np-cat">Category</label><input id="np-cat" name="category" type="text" list="cats" value="Events" maxlength="40" required><datalist id="cats"><% for (const c of categories) { %><option value="<%= c %>"><% } %></datalist><div class="hint">Becomes a filter button on the Gallery page.</div></div>
         <div class="field"><label for="np-cap">Caption</label><input id="np-cap" name="caption" type="text" maxlength="150" placeholder="e.g. Graduation day, March 2026"></div>
         <input type="hidden" name="published" value="1">
@@ -73,7 +92,7 @@
   <div role="tabpanel" id="trainers" aria-labelledby="t-tr" hidden>
     <div class="split content-split">
       <div class="scrollpanel">
-        <% if (!trainers.length) { %><div class="empty"><b>No trainers yet.</b><br>The About page shows placeholders until you add trainers.</div><% } %>
+        <% if (!trainers.length) { %><div class="empty"><b>No trainers yet.</b><br>The About page leaves this part out until you add trainers.</div><% } %>
         <% for (const t of trainers) { %>
         <details class="citem">
           <summary><% if (t.photo) { %><img class="avatar" src="/media/<%= t.photo %>" alt=""><% } else { %><span class="initials <%= u.tint(t.name) %>" aria-hidden="true"><%= u.initials(t.name) %></span><% } %>
