@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const helmet = require('helmet');
 const config = require('./config');
@@ -8,12 +9,22 @@ const db = require('./db');
 const security = require('./security');
 const visits = require('./visits');
 
+// Phones keep the admin and portal styles for a week. Adding this to their address, made from the files
+// themselves, means every update is fetched the first time a page is opened after it goes live.
+function assetVersion() {
+  const dir = path.join(__dirname, 'static');
+  const hash = crypto.createHash('sha256');
+  for (const f of fs.readdirSync(dir).sort()) if (/\.(css|js)$/.test(f)) hash.update(fs.readFileSync(path.join(dir, f)));
+  return hash.digest('hex').slice(0, 10);
+}
+
 function createApp() {
   const app = express();
   app.set('trust proxy', config.trustProxy);
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'views'));
   app.disable('x-powered-by');
+  app.locals.assetVersion = assetVersion();
 
   // Security headers. The admin gets a strict policy: only its own scripts and styles may run.
   const adminHelmet = helmet({

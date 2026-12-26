@@ -1,10 +1,10 @@
 <%- include('partials/top') %>
 <div class="pagehead"><div><h1>Results and certificates</h1><p>Set what is assessed in each course, enter marks, and issue certificates once fees are cleared.</p></div></div>
 <div class="callout small" style="margin-bottom:12px"><b>Final mark:</b> each assessment counts by its weight. Pass mark <%= PASS %>%. Grades: <%= grades.map(([m, g]) => g + ' ' + m + '%+').join(', ') %>. Give practical work about 80% of the weight.</div>
-<div class="split" style="grid-template-columns:minmax(0,2.3fr) minmax(250px,1fr)">
+<div class="split courses-split">
   <section class="card" aria-labelledby="h-courses">
     <div class="shead"><span class="sicon"><%- u.icon('school') %></span><h2 id="h-courses">Courses</h2></div>
-    <div class="tablewrap scrollpanel" style="box-shadow:none;max-height:calc(100vh - 290px)"><table class="cards">
+    <div class="tablewrap scrollpanel courses-scroll" style="box-shadow:none"><table class="cards">
       <thead><tr><th>Course</th><th class="right">Assessments</th><th class="right">Practical</th><th class="right">Students</th><th class="right">Certificates</th><th><span class="sr">Open</span></th></tr></thead>
       <tbody>
       <% for (const c of courses) { const pw = c.all_w ? Math.round(c.practical_w / c.all_w * 100) : null; %>

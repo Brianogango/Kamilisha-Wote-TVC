@@ -25,6 +25,15 @@
     s.addEventListener('change', function () { s.form.submit(); });
   });
 
+  // iPhones show nothing in an empty date box, so mark the empty ones and the stylesheet adds a hint
+  document.querySelectorAll('input[type=date]').forEach(function (d) {
+    var mark = function () { d.classList.toggle('nodate', !d.value); };
+    d.addEventListener('input', mark);
+    d.addEventListener('change', mark);
+    if (d.form) d.form.addEventListener('reset', function () { setTimeout(mark); });
+    mark();
+  });
+
   // Reply templates: fill the subject and message boxes
   var data = document.getElementById('kw-templates');
   if (data) {

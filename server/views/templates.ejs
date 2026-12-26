@@ -24,7 +24,7 @@
     <div class="shead"><span class="sicon <%= isNew ? 'green' : '' %>"><%- u.icon(isNew ? 'edit' : 'mail') %></span><h2><%= isNew ? 'New template' : t.name %></h2>
       <% if (t.name === 'Application received') { %><span class="badge b-yes right-end" title="Emailed to applicants who give an email, when that is on in Settings">Sent automatically</span><% } %>
       <% if (t.name === 'Admission confirmed') { %><span class="badge b-yes right-end" title="Emailed to new students when you enrol them, when that is on in Settings">Sent automatically</span><% } %></div>
-    <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    <div class="split even">
       <div>
         <div class="fgrid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
         <div class="field"><label for="tn<%= t.id %>">Template name</label><input id="tn<%= t.id %>" name="name" type="text" value="<%= t.name %>" placeholder="e.g. Class times reminder" required></div>
