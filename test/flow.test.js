@@ -752,6 +752,16 @@ test('staff publish news, events, photos and trainers to the website', async () 
   for (const p of ['/admin/owed', '/admin/results', '/admin/content', '/admin/users/log']) assert.equal((await staff.req(p)).status, 200, p);
 });
 
+test('amounts typed with cents are not read as a hundred times more', () => {
+  const { toInt } = require('../server/util');
+  assert.equal(toInt('5,000.00'), 5000);
+  assert.equal(toInt('KES 5000.5'), 5000);
+  assert.equal(toInt('5000.'), 5000);
+  assert.equal(toInt('27,500'), 27500);
+  assert.equal(toInt(12), 12);
+  assert.equal(toInt(''), null);
+});
+
 test('student requests are carried out or declined from the admin, and refunds come off what was paid', async () => {
   await db.run('DELETE FROM hits');
   const students = require('../server/students');
@@ -855,14 +865,4 @@ test('student requests are carried out or declined from the admin, and refunds c
   await staff.post(`/admin/students/${st.id}/change`, { action: 'withdraw' }, '/admin/students/' + st.id);
   assert.equal((await db.one('SELECT status FROM students WHERE id = ?', st.id)).status, 'left');
   assert.equal((await stu.req('/portal')).status, 302);
-});
-
-test('amounts typed with cents are not read as a hundred times more', () => {
-  const { toInt } = require('../server/util');
-  assert.equal(toInt('5,000.00'), 5000);
-  assert.equal(toInt('KES 5000.5'), 5000);
-  assert.equal(toInt('5000.'), 5000);
-  assert.equal(toInt('27,500'), 27500);
-  assert.equal(toInt(12), 12);
-  assert.equal(toInt(''), null);
 });
