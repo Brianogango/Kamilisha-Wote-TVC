@@ -3,7 +3,7 @@
   <h1 style="font-size:22px">Forgot your password?</h1>
   <% if (sent) { %>
     <div class="flash flash-ok" role="status">If those details match a student account with an email, we have sent a link to set a new password. Check your inbox and spam folder.</div>
-    <p class="small">No email on your account? Call or WhatsApp the office on <%= s.phone %> and ask for a new link.</p>
+    <p class="small">No email on your account? <%= callOrWhatsApp(s) %> and ask the office for a new link.</p>
   <% } else { %>
   <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
   <form method="post" action="/portal/forgot">

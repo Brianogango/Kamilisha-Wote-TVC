@@ -9,6 +9,7 @@ const students = require('../students');
 const util = require('../util');
 const documents = require('../documents');
 const { cleanLink } = require('../pages');
+const { callOrWhatsApp } = require('../contacts');
 
 const { clean } = util;
 const router = express.Router();
@@ -26,6 +27,7 @@ router.use(async (req, res, next) => {
   res.locals.csrf = () => auth.csrfToken(req);
   res.locals.u = util;
   res.locals.s = await settings.all();
+  res.locals.callOrWhatsApp = callOrWhatsApp;
   res.locals.active = '';
   res.locals.flashes = () => {
     const f = req.session.data.flash || [];
@@ -37,7 +39,7 @@ router.use(async (req, res, next) => {
     return res.status(403).render('portal/message', { title: 'Form expired', heading: 'This form has expired', text: 'Go back, reload the page and try again.' });
   }
   if (res.locals.s.portal_open !== '1' && !req.path.startsWith('/static')) {
-    return res.status(503).render('portal/message', { title: 'Portal closed', heading: 'The student portal is closed for now', text: 'Please call or WhatsApp the office on ' + res.locals.s.phone + '.' });
+    return res.status(503).render('portal/message', { title: 'Portal closed', heading: 'The student portal is closed for now', text: 'To reach the office, ' + callOrWhatsApp(res.locals.s, 'call') + '.' });
   }
   next();
 });

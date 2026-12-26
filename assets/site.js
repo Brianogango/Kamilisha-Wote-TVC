@@ -103,7 +103,7 @@ window.kwSend = function (kind, data, subject, fields) {
     }).catch(function (e) {
       window.kwBusy(btn, false);
       fail.querySelector('b').textContent = e && e.userMessage ? e.userMessage : 'We could not send it just now.';
-      fail.querySelector('.kw-fail-wa').href = 'https://wa.me/254708219112?text=' + encodeURIComponent(whatsapp);
+      fail.querySelector('.kw-fail-wa').href = document.querySelector('.kw-wa').href + '?text=' + encodeURIComponent(whatsapp);
       fail.hidden = false;
       fail.scrollIntoView({ block: 'center' });
     });
