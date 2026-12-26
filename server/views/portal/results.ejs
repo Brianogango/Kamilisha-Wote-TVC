@@ -1,5 +1,5 @@
 <%- include('top') %>
-<div class="pagehead"><div><h1>My results</h1><p><%= st.course %> · pass mark <%= PASS %>% · <%= r.practicalShare %>% practical</p></div><% if (st.certificate_no) { %><a class="btn" href="/portal/certificate"><%- u.icon('award') %> My certificate</a><% } %></div>
+<div class="pagehead"><div><h1>My results</h1><p><%= st.course %> · pass mark <%= PASS %>%<%= r.items.length ? ' · ' + r.practicalShare + '% practical' : '' %></p></div><% if (st.certificate_no) { %><a class="btn" href="/portal/certificate"><%- u.icon('award') %> My certificate</a><% } %></div>
 <div class="pstats">
   <div class="card hl"><span class="qi gold"><%- u.icon('award') %></span><span><span class="label">Final mark<%= r.complete ? '' : ' so far' %></span><span class="value"><%= r.pct == null ? '—' : r.pct + '%' %></span><span class="sub"><%= r.grade || (r.items.length ? r.entered + ' of ' + r.items.length + ' marked' : 'No assessments yet') %></span></span></div>
   <div class="card"><span class="qi green"><%- u.icon('check') %></span><span><span class="label">Marked</span><span class="value"><%= r.entered %> / <%= r.items.length %></span></span></div>

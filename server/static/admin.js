@@ -202,8 +202,10 @@
       var t = msg.value.replace(/\s+/g, ' ');
       var code = t.match(/\b([A-Z0-9]{10})\b(?=\s*Confirmed)/i) || t.match(/^\s*([A-Z0-9]{10})\b/i);
       var a = t.match(/Ksh\.?\s?([\d,]+(?:\.\d{1,2})?)/i);
-      if (code && !ref.value) ref.value = code[1].toUpperCase();
-      if (a && !amt.value) amt.value = String(Math.round(Number(a[1].replace(/,/g, ''))));
+      // keeps up while the message is typed or corrected, but never replaces what the student typed in the box
+      var put = function (box, v) { if (!box.value || box.value === box.getAttribute('data-read')) { box.value = v; box.setAttribute('data-read', v); } };
+      if (code) put(ref, code[1].toUpperCase());
+      if (a) put(amt, String(Math.round(Number(a[1].replace(/,/g, '')))));
     });
   });
 })();
