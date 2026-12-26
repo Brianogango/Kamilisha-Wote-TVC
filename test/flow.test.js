@@ -979,3 +979,37 @@ test('emails to the school inbox appear in Messages, once, without newsletters o
   assert.equal((await inbox.check({ client: refused })).refused, true);
   assert.match((await staff.req('/admin/settings')).text_, /refused the sign-in/);
 });
+
+test('the phone and WhatsApp numbers in Settings show on every page', async () => {
+  const page = async p => (await new Browser().req(p)).text_;
+  const before = await page('/contact');
+  assert.match(before, /Call or WhatsApp 0708 219 112/);
+  const kept = await db.all('SELECT * FROM settings');
+  const form = { ...(await require('../server/settings').all()), notify_emails: '', whatsapp: '0799 000 111' };
+  await staff.post('/admin/settings', form, '/admin/settings');
+  assert.equal(await db.val("SELECT value FROM settings WHERE `key` = 'whatsapp'"), '254799000111');
+
+  const contact = await page('/contact');
+  assert.match(contact, /Call us<\/div><div[^>]*>0708 219 112</);
+  assert.match(contact, /WhatsApp<\/div><div[^>]*>0799 000 111</);
+  for (const p of ['/', '/contact', '/admissions', '/apply', '/course-music', '/pay-fees', '/thank-you', '/print-fees', '/print-application', '/no-such-page']) {
+    const text = await page(p);
+    assert.ok(!/wa\.me\/254708219112|WhatsApp (to |us on )?(<b>)?0708|call or WhatsApp\)/i.test(text), p);
+    assert.ok(!/print/.test(p) || /0799 000 111/.test(text), p);
+  }
+  assert.match(await page('/admissions'), /Call us on 0708 219 112 or WhatsApp 0799 000 111/);
+  assert.match(await page('/contact'), /tel:\+254708219112/);
+  const forgot = await new Browser().post('/portal/forgot', { admission_no: 'none', email: 'none@example.com' }, '/portal/forgot');
+  assert.match(forgot.text_, /Call 0708 219 112 or WhatsApp 0799 000 111 and ask the office/);
+
+  // half a number is refused, and an empty box means the phone is also on WhatsApp
+  await staff.post('/admin/settings', { ...form, whatsapp: '0799' }, '/admin/settings');
+  assert.equal(await db.val("SELECT value FROM settings WHERE `key` = 'whatsapp'"), '254799000111');
+  await staff.post('/admin/settings', { ...form, whatsapp: '', phone: '0711 222 333' }, '/admin/settings');
+  assert.match(await page('/contact'), /wa\.me\/254711222333/);
+  assert.match(await page('/admissions'), /Call or WhatsApp us on 0711 222 333/);
+
+  await db.run('DELETE FROM settings');
+  for (const r of kept) await require('../server/settings').set({ [r.key]: r.value });
+  assert.equal((await page('/contact')).length, before.length);
+});

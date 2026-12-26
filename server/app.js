@@ -74,12 +74,14 @@ function createApp() {
   }));
   // On the server the GitHub Pages address in the files becomes PUBLIC_URL, so Google and WhatsApp previews point at the real domain.
   const { pagesAddress } = pages;
+  const contacts = require('./contacts');
   const sendPage = (file, maxAge) => (req, res, next) => {
-    fs.readFile(path.join(config.siteDir, file), 'utf8', (err, text) => {
+    fs.readFile(path.join(config.siteDir, file), 'utf8', async (err, text) => {
       if (err) return next();
       res.set('Cache-Control', 'public, max-age=' + (config.production ? maxAge : 0));
       if (file.endsWith('.html')) visits.count(req, file);
       text = file.endsWith('.html') ? pages.prepare(text) : pages.cleanAddresses(text);
+      text = await contacts.fillPage(text);
       res.type(path.extname(file)).send(config.publicUrl ? text.replaceAll(pagesAddress, () => config.publicUrl) : text);
     });
   };
@@ -103,9 +105,9 @@ function createApp() {
   app.use((req, res) => {
     res.status(404);
     if (!req.accepts('html')) return res.type('text').send('Not found');
-    fs.readFile(path.join(config.siteDir, '404.html'), 'utf8', (err, text) => {
+    fs.readFile(path.join(config.siteDir, '404.html'), 'utf8', async (err, text) => {
       if (err) return res.type('text').send('Page not found');
-      res.type('html').send(pages.prepare(text).replace(/<base href="[^"]*">/, '<base href="/">').replaceAll(pagesAddress, () => config.publicUrl || ''));
+      res.type('html').send(pages.prepare(await contacts.fillPage(text)).replace(/<base href="[^"]*">/, '<base href="/">').replaceAll(pagesAddress, () => config.publicUrl || ''));
     });
   });
 
