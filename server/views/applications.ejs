@@ -8,7 +8,7 @@
 <form class="filters" method="get" role="search">
   <% if (q.status) { %><input type="hidden" name="status" value="<%= q.status %>"><% } %>
   <div class="field wide"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q.q %>" placeholder="Name, phone, email or number"></div>
-  <div class="field"><label for="course">Course</label><select id="course" name="course"><option value="">All courses</option><% for (const c of courses) { %><option<%= q.course === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
+  <div class="field full"><label for="course">Course</label><select id="course" name="course"><option value="">All courses</option><% for (const c of courses) { %><option<%= q.course === c ? ' selected' : '' %>><%= c %></option><% } %></select></div>
   <div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="<%= q.from %>"></div>
   <div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="<%= q.to %>"></div>
   <button class="btn secondary" type="submit">Search</button>

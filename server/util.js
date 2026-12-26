@@ -147,8 +147,9 @@ function makeRef() {
 
 const clean = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : '');
 
+// Cents are dropped: "5,000.00" is 5000, not 500000.
 function toInt(v) {
-  const d = String(v ?? '').replace(/[^\d]/g, '');
+  const d = String(v ?? '').replace(/\.\d{0,2}\s*$/, '').replace(/[^\d]/g, '');
   return d === '' ? null : Math.min(Number(d), 100000000);
 }
 

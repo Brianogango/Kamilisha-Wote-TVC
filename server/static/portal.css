@@ -199,7 +199,8 @@ body.portal.signed-out{background:radial-gradient(ellipse at top,#FDF0C8 0%,var(
 @media (max-width:860px){
   .pstats.four .card.hl{grid-column:1 / -1}
   .pstats.four .card.hl .value{font-size:22px}
-  .portal .split{display:flex;flex-direction:column}
+  .portal .split{display:flex;flex-direction:column;align-items:stretch}
+  .portal .split>*{min-width:0}
   .portal .split>.paybox{order:-1}
   .instal li{grid-template-columns:12px minmax(0,1fr) auto;row-gap:4px}
   .instal li .badge{grid-column:2 / -1;justify-self:start}
@@ -228,3 +229,13 @@ body.portal.signed-out{background:radial-gradient(ellipse at top,#FDF0C8 0%,var(
 @media (max-width:520px){.fgrid.two{grid-template-columns:1fr}}
 @media (min-width:861px){.scrollbox{max-height:calc(100vh - 250px);overflow:auto}}
 [data-for][hidden]{display:none}
+/* the admin's payment boxes share this name and have less padding */
+.portal .card.paybox{padding:16px 18px 18px}
+body.portal{min-height:100vh}
+@media screen and (max-width:700px){
+  /* statement and receipt: the title sits under the school's name, so it lines up on the left */
+  .portal .card>.row.between>.right{text-align:left}
+  .portal table.cards td.blank{display:none}
+  .pstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pstats .sub{overflow-wrap:anywhere}
+}

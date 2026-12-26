@@ -45,7 +45,7 @@
       <div><dt>Being checked</dt><dd><%= u.money(fees.pending, s.currency) %></dd></div>
     </dl>
     <% } %>
-    <p class="regline"><%- u.icon('check') %> Registration fee <%= fees.registration.verified ? 'received' : fees.registration.pending ? 'being checked' : 'not on record' %>. It is separate from the course fee.</p>
+    <p class="regline"><%- u.icon(fees.registration.verified ? 'check' : 'clock') %> Registration fee <%= fees.registration.verified ? 'received' : fees.registration.pending ? 'being checked' : 'not on record yet' %>. It is separate from the course fee.</p>
     <a class="btn gold" href="/portal/fees">See payments and pay</a>
   </section>
 

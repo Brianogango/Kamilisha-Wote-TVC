@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#24170E">
 <title><%= title %> | <%= s.short_name %> student portal</title>
 <link rel="icon" href="/admin/logo.png">
-<link rel="stylesheet" href="/portal/static/admin.css">
-<link rel="stylesheet" href="/portal/static/portal.css">
+<link rel="stylesheet" href="/portal/static/admin.css?v=<%= assetVersion %>">
+<link rel="stylesheet" href="/portal/static/portal.css?v=<%= assetVersion %>">
 </head>
 <body class="portal<%= student ? ' signed-in' : ' signed-out' %>">
 <a class="skip" href="#main">Skip to content</a>

@@ -782,6 +782,16 @@ test('staff publish news, events, photos and trainers to the website', async () 
   for (const p of ['/admin/owed', '/admin/results', '/admin/content', '/admin/users/log']) assert.equal((await staff.req(p)).status, 200, p);
 });
 
+test('amounts typed with cents are not read as a hundred times more', () => {
+  const { toInt } = require('../server/util');
+  assert.equal(toInt('5,000.00'), 5000);
+  assert.equal(toInt('KES 5000.5'), 5000);
+  assert.equal(toInt('5000.'), 5000);
+  assert.equal(toInt('27,500'), 27500);
+  assert.equal(toInt(12), 12);
+  assert.equal(toInt(''), null);
+});
+
 test('student requests are carried out or declined from the admin, and refunds come off what was paid', async () => {
   await db.run('DELETE FROM hits');
   const students = require('../server/students');
@@ -849,6 +859,9 @@ test('student requests are carried out or declined from the admin, and refunds c
   assert.equal(refund.amount, 2000);
   assert.equal(refund.reference, 'TRF1REF001');
   assert.equal(refund.request_id, m3.id);
+  // the student's statement lists the refund, so its rows add up to the balance shown
+  const statement = (await stu.req('/portal/statement')).text_;
+  assert.match(statement, /Refund paid back to you \(M-Pesa\)[\s\S]*?TRF1REF001[\s\S]*?\+ KES 2,000/);
   assert.equal((await students.feeSummary(st)).paid, before.paid - 2000);
   assert.equal((await db.one('SELECT decision FROM messages WHERE id = ?', m3.id)).decision, 'done');
   await staff.post(`/admin/students/${st.id}/change`, { action: 'refund', amount: '100', method: 'M-Pesa', reference: 'TRF1REF001' }, '/admin/students/' + st.id);

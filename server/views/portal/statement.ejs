@@ -8,10 +8,15 @@
   <dl class="dl mt">
     <dt>Student</dt><dd><%= st.name %></dd><dt>Admission no.</dt><dd><%= st.admission_no %></dd><dt>Course</dt><dd><%= st.course %></dd><dt>Intake</dt><dd><%= st.intake || '—' %></dd>
   </dl>
-  <div class="mt" style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="right">Amount</th></tr></thead><tbody>
-    <tr><td></td><td><b>Course fee</b></td><td></td><td class="right num"><b><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></b></td></tr>
-    <% for (const p of fees.list.filter(x => x.status === 'verified' && x.purpose !== 'Registration fee').reverse()) { %><tr><td class="nowrap"><%= u.date(p.created_at, false) %></td><td><%= p.purpose %> (<%= p.method %>)</td><td><%= p.reference || '' %></td><td class="right num">− <%= u.money(p.amount, s.currency) %></td></tr><% } %>
-    <tr><td></td><td><b>Balance</b></td><td></td><td class="right num"><b><%= fees.balance == null ? '—' : u.money(fees.balance, s.currency) %></b></td></tr>
+  <div class="mt" style="overflow-x:auto"><table class="cards"><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="right">Amount</th></tr></thead><tbody>
+    <tr><td class="blank"></td><td><b>Course fee</b></td><td class="blank"></td><td class="right num"><b><%= fees.total == null ? '—' : u.money(fees.total, s.currency) %></b></td></tr>
+<%
+      // payments come off the fee and refunds go back on, oldest first, so the rows add up to the balance
+      const rows = fees.list.filter(x => x.status === 'verified' && x.purpose !== 'Registration fee').map(p => ({ at: p.created_at, what: p.purpose + ' (' + p.method + ')', ref: p.reference, sign: '−', amount: p.amount }))
+        .concat(fees.refunds.map(r => ({ at: r.created_at, what: 'Refund paid back to you (' + r.method + ')', ref: r.reference, sign: '+', amount: r.amount })))
+        .sort((a, b) => new Date(a.at) - new Date(b.at));
+      for (const r of rows) { %><tr><td class="nowrap"><%= u.date(r.at, false) %></td><td><%= r.what %></td><td data-label="Reference"><%= r.ref || '—' %></td><td data-label="Amount" class="right num nowrap"><%= r.sign %> <%= u.money(r.amount, s.currency) %></td></tr><% } %>
+    <tr><td class="blank"></td><td><b>Balance</b></td><td class="blank"></td><td class="right num"><b><%= fees.balance == null ? '—' : u.money(fees.balance, s.currency) %></b></td></tr>
   </tbody></table></div>
   <p class="small mt">Registration fee: <%= fees.registration.verified ? u.money(fees.registration.paid, s.currency) + ' received with the application' : 'not on record' %>. It is separate from the course fee and is not refundable.</p>
   <p class="small muted">Payments still being checked are not included. This statement comes from the student portal.</p>

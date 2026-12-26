@@ -25,6 +25,15 @@
     s.addEventListener('change', function () { s.form.submit(); });
   });
 
+  // iPhones show nothing in an empty date box, so mark the empty ones and the stylesheet adds a hint
+  document.querySelectorAll('input[type=date]').forEach(function (d) {
+    var mark = function () { d.classList.toggle('nodate', !d.value); };
+    d.addEventListener('input', mark);
+    d.addEventListener('change', mark);
+    if (d.form) d.form.addEventListener('reset', function () { setTimeout(mark); });
+    mark();
+  });
+
   // Reply templates: fill the subject and message boxes
   var data = document.getElementById('kw-templates');
   if (data) {
@@ -193,8 +202,10 @@
       var t = msg.value.replace(/\s+/g, ' ');
       var code = t.match(/\b([A-Z0-9]{10})\b(?=\s*Confirmed)/i) || t.match(/^\s*([A-Z0-9]{10})\b/i);
       var a = t.match(/Ksh\.?\s?([\d,]+(?:\.\d{1,2})?)/i);
-      if (code && !ref.value) ref.value = code[1].toUpperCase();
-      if (a && !amt.value) amt.value = String(Math.round(Number(a[1].replace(/,/g, ''))));
+      // keeps up while the message is typed or corrected, but never replaces what the student typed in the box
+      var put = function (box, v) { if (!box.value || box.value === box.getAttribute('data-read')) { box.value = v; box.setAttribute('data-read', v); } };
+      if (code) put(ref, code[1].toUpperCase());
+      if (a) put(amt, String(Math.round(Number(a[1].replace(/,/g, '')))));
     });
   });
 })();
