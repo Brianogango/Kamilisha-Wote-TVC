@@ -205,8 +205,8 @@ test('a payment confirmed on the website is checked by staff', async () => {
   assert.match((await staff.req('/admin/payments/' + p.id)).text_, /enrol them to give them an admission number/);
 });
 
-const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEElEQVQImWNYFaoERwzEcQDeYxIRoyyujQAAAABJRU5ErkJggg==', 'base64');
 
 test('staff upload, open and remove documents, checked by their content', async () => {
   const page = '/admin/applications/' + appId;
@@ -738,7 +738,7 @@ test('staff publish news, events, photos and trainers to the website', async () 
   await staff.post('/admin/content/posts/new', { kind: 'event', title: 'Open day', event_date: '2099-03-14', location: 'Main hall', published: '1' }, '/admin/content');
   await staff.post('/admin/content/posts/new', { kind: 'event', title: 'No date', published: '1' }, '/admin/content');
   assert.ok(!(await db.one("SELECT 1 FROM posts WHERE title = 'No date'")), 'an event needs a date');
-  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+  const png = PNG;
   // a file pretending to be a photo is refused
   await staff.upload('/admin/content/photos/new', { category: 'Graduation', caption: 'Fake' }, { data: Buffer.from('<script>alert(1)</script>'), type: 'image/png', name: 'x.png' }, '/admin/content');
   assert.ok(!(await db.one("SELECT 1 FROM gallery WHERE caption = 'Fake'")));

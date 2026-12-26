@@ -4,6 +4,7 @@ The public website is plain HTML, CSS and a little JavaScript. A Node.js server 
 
 - **Staff admin** at `/admin`: applications (view, status, notes, reply by email, WhatsApp or phone), students, messages,
   payments to verify, courses and fees, intakes, reply templates, settings, staff accounts with roles, two-step sign-in and a security log.
+  Every upload is opened and checked (server/inspect.js): photos are rebuilt from their pixels, and PDFs with scripts or hidden files are refused.
 - **Student portal** at `/portal`: after the registration fee is verified, staff send an invite link; the student sets a password
   and sees their details, fee balance, payments and fee statement, confirms M-Pesa payments and sends requests to the office.
 - **Website API** at `/api`: the forms save straight into the admin, and fees, intakes, payment details and notices on the pages come from the admin.

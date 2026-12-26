@@ -62,7 +62,7 @@ router.post('/posts/:id', async (req, res) => {
 router.post('/photos/new', async (req, res) => {
   if (req.uploadError) { req.flash(req.uploadError, 'warn'); return back(res, 'gallery'); }
   if (await db.val('SELECT COUNT(*) FROM gallery') >= 200) { req.flash('The gallery holds up to 200 photos. Remove some first.', 'warn'); return back(res, 'gallery'); }
-  const saved = media.save(req.file);
+  const saved = await media.save(req.file);
   if (saved.error) { req.flash(saved.error, 'warn'); return back(res, 'gallery'); }
   try {
     await db.run('INSERT INTO gallery (category, caption, stored_name, mime, published) VALUES (?, ?, ?, ?, ?)',
@@ -103,7 +103,7 @@ router.post('/pictures/:key', async (req, res) => {
     req.flash(`${place.label}: back to the built-in picture.`);
     return back(res, 'pictures');
   }
-  const saved = media.save(req.file);
+  const saved = await media.save(req.file);
   if (saved.error) { req.flash(saved.error, 'warn'); return back(res, 'pictures'); }
   try { await settings.set({ [setting]: saved.name }); } catch (e) { media.remove(saved.name); throw e; }
   media.remove(old);
@@ -127,7 +127,7 @@ router.post('/trainers/new', async (req, res) => {
   if (!v.name) { req.flash("Give the trainer's name.", 'warn'); return back(res, 'trainers'); }
   let photo = null;
   if (req.file && req.file.size) {
-    const saved = media.save(req.file);
+    const saved = await media.save(req.file);
     if (saved.error) { req.flash(saved.error, 'warn'); return back(res, 'trainers'); }
     photo = saved.name;
   }
@@ -152,7 +152,7 @@ router.post('/trainers/:id', async (req, res) => {
   const v = trainerValues(req.body);
   let photo = t.photo;
   if (req.file && req.file.size) {
-    const saved = media.save(req.file);
+    const saved = await media.save(req.file);
     if (saved.error) { req.flash(saved.error, 'warn'); return back(res, 'trainers'); }
     photo = saved.name;
   } else if (req.body.remove_photo === '1') photo = null;
