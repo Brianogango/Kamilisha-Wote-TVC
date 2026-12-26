@@ -180,6 +180,10 @@ window.kwSend = function (kind, data, subject, fields) {
       if (p.till) how.push('M-Pesa Till ' + p.till);
       if (p.bank) how.push(p.bank.name + (p.bank.branch ? ' (' + p.bank.branch + ')' : '') + ', account name ' + p.bank.accountName + ', account number ' + p.bank.account);
       if (how.length) document.querySelectorAll('[data-kw="paybill-text"]').forEach(function (el) { el.textContent = how.join('; or '); });
+      // the Pay fees page shows the Paybill in large type, so only the other ways to pay go under it
+      var other = p.paybill ? how.slice(1) : how;
+      if (other.length) document.querySelectorAll('[data-kw="other-pay"]').forEach(function (el) { el.textContent = 'You can also pay by ' + other.join('; or '); el.hidden = false; el.style.cssText = 'display:block;margin-top:8px'; });
+      if (p.account) document.querySelectorAll('[data-kw="account"]').forEach(function (el) { el.textContent = p.account; });
       if (p.paybill) document.querySelectorAll('[data-kw="paybill"]').forEach(function (el) { el.textContent = p.paybill; });
       // course lists in forms follow the admin's order
       document.querySelectorAll('select[data-kw-courses]').forEach(function (sel) {
@@ -264,6 +268,8 @@ window.kwSend = function (kind, data, subject, fields) {
         }
       }
       if (trainers && c.trainers && c.trainers.length) {
+        var box = trainers.closest('[data-kw-trainers]');
+        if (box) box.hidden = false;
         trainers.style.gridTemplateColumns = 'repeat(auto-fill,minmax(230px,1fr))';
         trainers.innerHTML = c.trainers.map(function (t) {
           var pic = src(t.photo) ? '<img src="' + esc(src(t.photo)) + '" alt="' + esc(t.name) + '" loading="lazy" style="width:100%;height:240px;object-fit:cover;border-radius:22px;display:block">'

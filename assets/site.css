@@ -188,3 +188,28 @@ button.kw-busy::after{content:"";width:18px;height:18px;box-sizing:border-box;bo
   .kw-course img[src*="music"]{object-position:16% 40%!important}
   .kw-why{min-height:340px!important}
 }
+
+/* ---------- Courses page: short rows on phones, like the home page ---------- */
+@media (max-width:640px){
+  .kw-crow{flex-direction:row!important}
+  .kw-crow > div:first-child{flex:0 0 112px}
+  .kw-crow > div:first-child img{position:absolute;inset:0;height:100%!important;min-height:150px}
+  .kw-crow > div:last-child{padding:14px 16px 12px!important;gap:5px!important;min-width:0}
+  .kw-crow > div:last-child > div:last-child{padding-top:4px!important}
+  .kw-crow img[src*="ministry"]{object-position:88% 40%!important}
+  .kw-crow img[src*="music"]{object-position:16% 40%!important}
+}
+
+/* ---------- About page: the values sit two to a row on phones ---------- */
+@media (max-width:640px){
+  .kw-values{grid-template-columns:1fr 1fr!important;gap:10px!important}
+  .kw-values > div{padding:16px!important;gap:6px!important;border-radius:16px!important}
+  .kw-values > div > div:first-child{font-size:15px!important}
+  .kw-values > div > div:last-child{font-size:14px!important}
+}
+
+/* ---------- Careers page: shorter pictures on phones ---------- */
+@media (max-width:640px){
+  .kw-path > img{flex:0 0 100%!important;width:100%!important;height:150px!important;min-height:0!important;object-position:50% 25%}
+  .kw-path > div{padding:20px 22px 24px!important;flex-basis:auto!important}
+}
