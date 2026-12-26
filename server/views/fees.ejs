@@ -121,7 +121,7 @@
         <div class="field"><label for="f<%= c.id %>">Course fee</label><input id="f<%= c.id %>" name="full_fee" type="text" inputmode="numeric" value="<%= c.full_fee ?? '' %>"></div>
         <div class="field"><label for="m<%= c.id %>">Monthly instalment</label><input id="m<%= c.id %>" name="monthly_fee" type="text" inputmode="numeric" value="<%= c.monthly_fee ?? '' %>"></div>
         <div class="field"><label for="e<%= c.id %>">Exam or certificate fee</label><input id="e<%= c.id %>" name="exam_fee" type="text" inputmode="numeric" value="<%= c.exam_fee ?? '' %>"></div>
-        <div class="field"><label for="p<%= c.id %>">Website page</label><input id="p<%= c.id %>" name="page" type="text" value="<%= c.page %>" placeholder="course-name.html"></div>
+        <div class="field"><label for="p<%= c.id %>">Website page</label><input id="p<%= c.id %>" name="page" type="text" value="<%= (c.page || '').replace(/\.html$/, '') %>" placeholder="course-name"></div>
         <div class="field span2"><label for="nt<%= c.id %>">Note shown with the fee</label><input id="nt<%= c.id %>" name="fee_note" type="text" value="<%= c.fee_note %>"></div>
         <div class="field wide"><label for="x<%= c.id %>">Extra fees or rate card</label><textarea id="x<%= c.id %>" name="extra_fees" rows="2" style="min-height:58px"><%= c.extra_fees %></textarea></div>
       </div>

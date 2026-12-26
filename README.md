@@ -40,6 +40,9 @@ The pages still work as a plain static site (for example on GitHub Pages): forms
 - privacy.html, terms.html
 - thank-you.html: shown after a form is sent; 404.html: shown for a wrong address
 
+On the Node.js server the addresses have no ".html": `courses.html` is shown at `/courses`. Old `.html` links are sent on to the new address, so nothing that was already shared breaks.
+Keep writing `courses.html` in the page files, sitemap.xml and llms.txt; the server takes it off (`server/pages.js`), and the pages still work on a plain static host.
+
 ## Website visits
 The admin page "Website visits" shows how often each page was opened and whether visitors came from Google, WhatsApp, Facebook and so on. Only daily totals are kept: no cookies and nothing about the visitor, so the site needs no cookie banner. If you ever add Google Analytics, a Facebook pixel or anything else that sets cookies, add a consent banner and update privacy.html.
 

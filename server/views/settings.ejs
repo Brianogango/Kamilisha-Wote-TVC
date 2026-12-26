@@ -29,7 +29,7 @@
         <div class="shead"><span class="sicon blue"><%- u.icon('globe') %></span><div><h2>Website</h2><p>Changes show on the website within a minute.</p></div></div>
         <div class="fgrid">
         <div class="field span2"><label for="announcement">Notice at the top of every page</label><input id="announcement" name="announcement" type="text" value="<%= s.announcement %>" maxlength="300" placeholder="e.g. January 2027 intake is open. Classes start 12 January."><div class="hint">Leave empty for no notice.</div></div>
-        <div class="field"><label for="announcement_link">Notice link (optional)</label><input id="announcement_link" name="announcement_link" type="text" value="<%= s.announcement_link %>" placeholder="apply.html"></div>
+        <div class="field"><label for="announcement_link">Notice link (optional)</label><input id="announcement_link" name="announcement_link" type="text" value="<%= s.announcement_link %>" placeholder="apply"></div>
         </div>
         <div class="noticebar" data-notice-preview hidden style="margin-bottom:16px"><span></span> <a href="#website" tabindex="-1">Find out more</a></div>
         <%- sw('applications_open', 'Take applications on the website', 'When off, the application form shows the message below instead.') %>

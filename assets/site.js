@@ -1,4 +1,6 @@
 document.documentElement.classList.add('kw-js');
+/* The address of a page: "apply" on the Kamilisha server, "apply.html" on a plain static host */
+window.kwPage = function (name) { return document.documentElement.hasAttribute('data-kw-clean') ? name : name + '.html'; };
 (function () {
   var btn = document.querySelector('.kw-menu'), nav = document.getElementById('kw-mnav');
   if (!btn || !nav) return;
@@ -97,7 +99,7 @@ window.kwSend = function (kind, data, subject, fields) {
       try { sessionStorage.setItem('kw-sent', whatsapp); } catch (e) { /* storage is off: the page just leaves out the WhatsApp copy */ }
       form.reset();
       window.kwBusy(btn, false);
-      location.href = 'thank-you.html?form=' + kind;
+      location.href = window.kwPage('thank-you') + '?form=' + kind;
     }).catch(function (e) {
       window.kwBusy(btn, false);
       fail.querySelector('b').textContent = e && e.userMessage ? e.userMessage : 'We could not send it just now.';
@@ -147,7 +149,7 @@ window.kwSend = function (kind, data, subject, fields) {
             cells[2].innerHTML = esc(main) + (extra.length ? '<br><small style="font-weight:400;color:#5A4430">' + esc(extra[0]) + '</small>' : '');
             var go = r.querySelector('.kw-fee-apply');
             if (go) {
-              go.href = 'apply.html?course=' + encodeURIComponent(c.slug);
+              go.href = window.kwPage('apply') + '?course=' + encodeURIComponent(c.slug);
               go.setAttribute('aria-label', 'Apply now for ' + c.name);
               go.style.visibility = c.open ? '' : 'hidden';
             }
@@ -332,11 +334,11 @@ window.kwSend = function (kind, data, subject, fields) {
   var wa = document.querySelector('.kw-wa'); if (!wa) return;
   var page = location.pathname.split('/').pop().replace(/\.html$/, '') || 'index', bar = null;
   if (/^(index|courses|course-.+|admissions|careers|about|intakes|news|gallery)$/.test(page)) {
-    var course = page.indexOf('course-') === 0 && document.querySelector('main a[href^="apply.html?course="]');
+    var course = page.indexOf('course-') === 0 && document.querySelector('main a[href^="' + window.kwPage('apply') + '?course="]');
     bar = document.createElement('div');
     bar.className = 'kw-cta';
     bar.innerHTML = '<a class="kw-cta-go">Apply now</a><a class="kw-cta-wa" target="_blank" rel="noopener">WhatsApp</a>';
-    bar.firstChild.href = course ? course.getAttribute('href') : 'apply.html';
+    bar.firstChild.href = course ? course.getAttribute('href') : window.kwPage('apply');
     bar.lastChild.href = wa.href;
     document.body.appendChild(bar);
     document.body.classList.add('kw-has-cta');

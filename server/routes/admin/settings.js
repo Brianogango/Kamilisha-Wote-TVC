@@ -46,7 +46,7 @@ router.post('/', async (req, res) => {
   if (bad) { req.flash(`"${bad}" is not a valid email address.`, 'error'); return res.redirect('/admin/settings'); }
   if (b.email && !mail.validEmail(b.email)) { req.flash('The school email is not valid.', 'error'); return res.redirect('/admin/settings'); }
   const link = clean(b.announcement_link, 300);
-  if (link && !/^(https?:\/\/|\/|[\w-]+\.html)/.test(link)) { req.flash('The notice link must be a web address or a page name like news.html.', 'error'); return res.redirect('/admin/settings'); }
+  if (link && !/^(https?:\/\/|\/|[\w-]+(\.html)?([?#]|$))/.test(link)) { req.flash('The notice link must be a web address or a page name like news.', 'error'); return res.redirect('/admin/settings'); }
   await settings.set({
     school_name: clean(b.school_name, 150) || settings.defaults.school_name,
     short_name: clean(b.short_name, 60) || settings.defaults.short_name,

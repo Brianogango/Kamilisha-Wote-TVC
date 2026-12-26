@@ -15,7 +15,8 @@ router.get('/', async (req, res) => {
 });
 
 const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'course';
-const pageOk = p => (/^[\w-]+\.html$/.test(p) ? p : null);
+// Staff may type the page as "course-music", "/course-music" or "course-music.html"; the file name is what is kept
+const pageOk = p => { const m = /^\/?([\w-]+)(?:\.html)?$/.exec(p); return m ? m[1] + '.html' : null; };
 
 function courseFromBody(b) {
   return {
