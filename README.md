@@ -64,4 +64,12 @@ Course fees, the registration fee, the Paybill or bank account, intakes and noti
 - Materials lists and rules (print-joining.html, print-rules.html)
 - Trainer names and photos (about.html)
 
-Photos and the logo were cut from the course posters. Swap in the original logo file and real photos of the institute when you have them (same file names in assets/).
+Photos and the logo were cut from the course posters. Swap in the original logo file and real photos of the institute when you have them (same file names in assets/). Then make the small copies the pages show:
+
+```bash
+npm install --no-save sharp
+node scripts/images.js
+```
+
+## Speed
+The server puts the style sheets into each page and adds a version to every picture, font and script address (`server/pages.js`), so browsers keep those files for a year and still get a new one as soon as it changes. The fonts are in `assets/fonts`, not on Google Fonts.

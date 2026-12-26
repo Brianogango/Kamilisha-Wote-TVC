@@ -85,6 +85,33 @@ test('public pages are served and private files are not', async () => {
   }
 });
 
+test('pages carry their styles and give every asset a version that can be cached for a year', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const config = require('../server/config');
+  const b = new Browser();
+  const pages = ['/', ...fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.html')).map(f => '/' + f)];
+  const assets = new Set();
+  for (const p of pages) {
+    const html = (await b.req(p)).text_;
+    assert.doesNotMatch(html, /<link rel="stylesheet"|fonts\.googleapis/, p);
+    for (const [a] of html.matchAll(/(?<![\w./-])assets\/[^\s"')<]+/g)) { assert.match(a, /\?v=[a-f0-9]{10}$/, p + ' ' + a); assets.add(a); }
+  }
+  const home = (await b.req('/')).text_;
+  assert.match(home, /<img class="kw-hero-img"[^>]*fetchpriority="high"/);
+  assert.match(home, /\/assets\/share\.jpg"/, 'link previews keep a plain address');
+  const was = config.production;
+  config.production = true;
+  try {
+    for (const a of assets) {
+      const r = await b.req('/' + a);
+      assert.equal(r.status, 200, a);
+      assert.match(r.headers.get('cache-control'), /max-age=31536000, immutable/, a);
+    }
+    assert.equal((await b.req('/assets/site.js')).headers.get('cache-control'), 'public, max-age=86400');
+    assert.equal((await b.req('/assets/site.js?v=0000000000')).headers.get('cache-control'), 'public, max-age=86400');
+  } finally { config.production = was; }
+});
+
 test('site API lists courses in the set order with fees and no secrets', async () => {
   const r = await new Browser().req('/api/site');
   const j = JSON.parse(r.text_);
